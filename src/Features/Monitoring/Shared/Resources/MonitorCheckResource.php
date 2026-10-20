@@ -1,0 +1,31 @@
+<?php
+
+namespace Features\Monitoring\Shared\Resources;
+
+use Features\Monitoring\Infrastructure\Eloquent\Models\MonitorCheck;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * @mixin MonitorCheck
+ */
+class MonitorCheckResource extends JsonResource
+{
+    /**
+     * Transform the resource into an array.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'monitor_id' => $this->monitor_id,
+            'status' => $this->status->value,
+            'status_code' => $this->status_code,
+            'response_time_ms' => $this->response_time_ms,
+            'error' => $this->error,
+            'checked_at' => $this->checked_at,
+        ];
+    }
+}

@@ -1,0 +1,81 @@
+<?php
+
+namespace Features\Monitoring\Infrastructure\Eloquent\Models;
+
+use App\Models\User;
+use Carbon\Carbon;
+use Features\Monitoring\Infrastructure\Eloquent\Factories\IncidentFactory;
+use Features\Monitoring\Shared\Enums\IncidentStatus;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
+
+/**
+ * @property string $id
+ * @property string $organization_id
+ * @property string $monitor_id
+ * @property IncidentStatus $status
+ * @property string|null $cause
+ * @property Carbon $started_at
+ * @property Carbon|null $resolved_at
+ * @property string|null $acknowledged_by
+ * @property Carbon|null $acknowledged_at
+ * @property string|null $acknowledgement_note
+ * @property Monitor $monitor
+ */
+class Incident extends Model
+{
+    use BelongsToOrganizationTrait, HasFactory, HasUuids;
+
+    protected static function newFactory(): IncidentFactory
+    {
+        return IncidentFactory::new();
+    }
+
+    protected $fillable = [
+        'organization_id',
+        'monitor_id',
+        'status',
+        'cause',
+        'started_at',
+        'resolved_at',
+        'acknowledged_by',
+        'acknowledged_at',
+        'acknowledgement_note',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => IncidentStatus::class,
+            'started_at' => 'datetime',
+            'resolved_at' => 'datetime',
+            'acknowledged_at' => 'datetime',
+        ];
+    }
+
+    public function monitor(): BelongsTo
+    {
+        return $this->belongsTo(Monitor::class)->withTrashed();
+    }
+
+    public function acknowledger(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'acknowledged_by');
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->status === IncidentStatus::OPEN;
+    }
+
+    /**
+     * Length of the incident in seconds (up to now while it is still open).
+     */
+    public function durationInSeconds(): int
+    {
+        return (int) $this->started_at->diffInSeconds($this->resolved_at ?? now(), true);
+    }
+}

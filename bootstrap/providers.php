@@ -106,4 +106,8 @@ return [
     WebhookServiceProvider::class,
     RemoveFromUserServiceProvider::class,
     SubscriptionServiceProvider::class,
+
+    // Application modules built on top of the boilerplate.
+    Features\Monitoring\MonitoringServiceProvider::class,
+    Features\StatusPage\StatusPageServiceProvider::class,
 ];

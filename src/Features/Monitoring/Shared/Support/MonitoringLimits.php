@@ -1,0 +1,77 @@
+<?php
+
+namespace Features\Monitoring\Shared\Support;
+
+use App\Models\Organization;
+use Features\Subscription\Shared\Support\ResourceLimits;
+
+/**
+ * Plan limits and features of the monitoring product, read through the
+ * boilerplate's ResourceLimits with this module's own defaults.
+ */
+final class MonitoringLimits
+{
+    public const string FEATURE_HEARTBEAT_MONITORS = 'heartbeat-monitors';
+
+    public const string FEATURE_STATUS_PAGE_BRANDING = 'status-page-branding';
+
+    private readonly ResourceLimits $limits;
+
+    public function __construct(private readonly Organization $organization)
+    {
+        $this->limits = new ResourceLimits($organization);
+    }
+
+    /**
+     * The plan's limit for the resource; negative means unlimited.
+     */
+    public function limit(string $resource): int
+    {
+        $default = config("monitoring.defaults.{$resource}");
+        $limit = $this->limits->getLimit($resource, $default);
+
+        return is_numeric($limit) ? (int) $limit : -1;
+    }
+
+    public function current(string $resource): int
+    {
+        return ResourceCounters::count($resource, $this->organization);
+    }
+
+    public function hasReached(string $resource): bool
+    {
+        $limit = $this->limit($resource);
+
+        return $limit >= 0 && $this->current($resource) >= $limit;
+    }
+
+    /**
+     * @return array{current: int, limit: int, remaining: int}
+     */
+    public function summary(string $resource): array
+    {
+        $limit = $this->limit($resource);
+        $current = $this->current($resource);
+
+        return [
+            'current' => $current,
+            'limit' => $limit,
+            'remaining' => $limit < 0 ? -1 : max(0, $limit - $current),
+        ];
+    }
+
+    public function minIntervalSeconds(): int
+    {
+        return max(1, $this->limit('min_interval_seconds'));
+    }
+
+    public function checkRetentionDays(): int
+    {
+        return $this->limit('check_retention_days');
+    }
+
+    public function hasFeature(string $feature): bool
+    {
+        return $this->limits->hasFeature($feature);
+    }
+}

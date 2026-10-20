@@ -1,0 +1,150 @@
+<?php
+
+namespace Features\Monitoring\Infrastructure\Eloquent\Models;
+
+use App\Models\User;
+use Carbon\Carbon;
+use Features\Monitoring\Infrastructure\Eloquent\Factories\MonitorFactory;
+use Features\Monitoring\Shared\Enums\MonitorStatus;
+use Features\Monitoring\Shared\Enums\MonitorType;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
+
+/**
+ * @property string $id
+ * @property string $organization_id
+ * @property string|null $created_by
+ * @property string $name
+ * @property MonitorType $type
+ * @property string|null $url
+ * @property string $method
+ * @property int|null $expected_status
+ * @property string|null $keyword
+ * @property int $timeout_seconds
+ * @property int $interval_seconds
+ * @property int $failure_threshold
+ * @property string|null $heartbeat_token
+ * @property int $heartbeat_grace_seconds
+ * @property array|null $allowed_ips
+ * @property MonitorStatus $status
+ * @property int $consecutive_failures
+ * @property bool $is_paused
+ * @property Carbon|null $last_checked_at
+ * @property Carbon|null $next_check_at
+ * @property Carbon|null $last_status_change_at
+ * @property Carbon|null $last_heartbeat_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ * @property Carbon|null $deleted_at
+ */
+class Monitor extends Model
+{
+    use BelongsToOrganizationTrait, HasFactory, HasUuids, SoftDeletes;
+
+    protected static function newFactory(): MonitorFactory
+    {
+        return MonitorFactory::new();
+    }
+
+    protected $fillable = [
+        'organization_id',
+        'created_by',
+        'name',
+        'type',
+        'url',
+        'method',
+        'expected_status',
+        'keyword',
+        'timeout_seconds',
+        'interval_seconds',
+        'failure_threshold',
+        'heartbeat_token',
+        'heartbeat_grace_seconds',
+        'allowed_ips',
+        'status',
+        'consecutive_failures',
+        'is_paused',
+        'last_checked_at',
+        'next_check_at',
+        'last_status_change_at',
+        'last_heartbeat_at',
+    ];
+
+    protected $attributes = [
+        'type' => 'http',
+        'method' => 'GET',
+        'status' => 'pending',
+        'timeout_seconds' => 10,
+        'interval_seconds' => 300,
+        'failure_threshold' => 2,
+        'heartbeat_grace_seconds' => 60,
+        'consecutive_failures' => 0,
+        'is_paused' => false,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'type' => MonitorType::class,
+            'status' => MonitorStatus::class,
+            'expected_status' => 'integer',
+            'timeout_seconds' => 'integer',
+            'interval_seconds' => 'integer',
+            'failure_threshold' => 'integer',
+            'heartbeat_grace_seconds' => 'integer',
+            'allowed_ips' => 'array',
+            'consecutive_failures' => 'integer',
+            'is_paused' => 'boolean',
+            'last_checked_at' => 'datetime',
+            'next_check_at' => 'datetime',
+            'last_status_change_at' => 'datetime',
+            'last_heartbeat_at' => 'datetime',
+        ];
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function checks(): HasMany
+    {
+        return $this->hasMany(MonitorCheck::class);
+    }
+
+    public function incidents(): HasMany
+    {
+        return $this->hasMany(Incident::class);
+    }
+
+    public function isHeartbeat(): bool
+    {
+        return $this->type === MonitorType::HEARTBEAT;
+    }
+
+    public function heartbeatUrl(): ?string
+    {
+        if (! $this->isHeartbeat() || ! $this->heartbeat_token) {
+            return null;
+        }
+
+        return rtrim((string) config('app.url'), '/').'/api/v1/heartbeats/'.$this->heartbeat_token;
+    }
+
+    /**
+     * When a monitor with the given settings must be checked next, counted
+     * from $from. Heartbeat monitors get their grace period on top: they are
+     * only "checked" once a ping is overdue.
+     */
+    public function nextCheckFrom(Carbon $from): Carbon
+    {
+        $seconds = $this->interval_seconds + ($this->isHeartbeat() ? $this->heartbeat_grace_seconds : 0);
+
+        return $from->copy()->addSeconds($seconds);
+    }
+}
