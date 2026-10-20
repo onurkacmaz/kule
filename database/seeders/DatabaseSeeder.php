@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -14,7 +15,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             PlanSeeder::class,
-            \Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder::class,
+            MonitoringSeeder::class,
         ]);
     }
 }

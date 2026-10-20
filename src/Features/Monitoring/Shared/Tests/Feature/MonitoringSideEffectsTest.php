@@ -4,6 +4,9 @@ use App\Models\OrganizationSetting;
 use Features\Audit\Infrastructure\Eloquent\Models\AuditLog;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Events\MonitorRecovered;
+use Features\Monitoring\Shared\Events\MonitorWentDown;
+use Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications;
 use Features\Monitoring\Shared\Notifications\MonitorDownNotification;
 use Features\Monitoring\Shared\Notifications\MonitorRecoveredNotification;
 use Features\Monitoring\Shared\Support\CheckResult;
@@ -87,12 +90,12 @@ it('respects the organization e-mail preference', function (): void {
 
 it('skips notifications for monitors of deleted organizations', function (): void {
     Notification::fake();
-    $listener = app(\Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications::class);
+    $listener = app(SendMonitorStatusNotifications::class);
     $incident = Incident::factory()->forMonitor($this->monitor)->create();
     $this->organization->delete();
 
-    $listener->handleDown(new \Features\Monitoring\Shared\Events\MonitorWentDown($this->monitor, $incident));
-    $listener->handleRecovered(new \Features\Monitoring\Shared\Events\MonitorRecovered($this->monitor, $incident));
+    $listener->handleDown(new MonitorWentDown($this->monitor, $incident));
+    $listener->handleRecovered(new MonitorRecovered($this->monitor, $incident));
 
     Notification::assertNothingSent();
 });
