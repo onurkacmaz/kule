@@ -1,5 +1,11 @@
 # SaaS Boilerplate
 
+> **Uptime Monitor** — this repository is a product built on top of the boilerplate below:
+> multi-tenant uptime monitoring with incidents, alerts and public status pages
+> (`src/Features/Monitoring`, `src/Features/StatusPage`). See [docs/UPTIME.md](docs/UPTIME.md)
+> for the product and [docs/BOILERPLATE_GAPS.md](docs/BOILERPLATE_GAPS.md) for what building it
+> without changing the boilerplate's core revealed.
+
 > An open-source, API-first, multi-tenant SaaS starter kit built with Laravel 12. It ships organizations, roles and permissions, Stripe billing, 2FA, outgoing webhooks, audit logs and GDPR tooling, organized as vertical feature slices.
 
 [![CI](https://github.com/onurkacmaz/laravel-saas-boilerplate/actions/workflows/ci.yml/badge.svg)](https://github.com/onurkacmaz/laravel-saas-boilerplate/actions/workflows/ci.yml)

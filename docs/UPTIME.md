@@ -1,0 +1,134 @@
+# Uptime Monitor
+
+A multi-tenant uptime monitoring and status page product built on top of
+[laravel-saas-boilerplate](https://github.com/onurkacmaz/laravel-saas-boilerplate).
+It adds two modules and leaves the boilerplate's own code untouched:
+
+| Module | What it does |
+|--------|--------------|
+| `src/Features/Monitoring` | HTTP and heartbeat monitors, scheduled checks, incidents, alerts, uptime statistics |
+| `src/Features/StatusPage` | Public status pages built from the organization's monitors |
+
+Both follow the boilerplate's vertical slice layout
+(`<Module>/<Feature>/{Application,Providers,Routes,Tests}`), with shared code in
+`<Module>/Shared` and persistence in `<Module>/Infrastructure`.
+
+## How the product uses the boilerplate
+
+| Boilerplate feature | Used for |
+|---------------------|----------|
+| Registration, login, 2FA | Accounts; every sign-up gets a personal organization on the free plan |
+| Organizations, invitations | Teams share monitors; on-call colleagues join through invitations |
+| Custom roles and permissions | `monitors.manage`, `incidents.manage` and `status-pages.manage` permissions, attachable to custom roles (e.g. "On-call") |
+| Plans (`limits`, `features`) | Monitor and status page quotas, minimum check interval, check retention, Pro-only heartbeat monitors and branding |
+| `subscription.required`, `rate.limit` | Creating monitors and status pages needs a subscription; every authenticated endpoint is rate limited per plan |
+| Usage tracking | Outgoing check requests are metered as `checks` |
+| Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate |
+| SSRF guard | Monitor URLs are validated when saved and re-checked before every request |
+| Audit trail | Every write request is audited automatically; state changes are audited by the module |
+| Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles) and `custom_branding` flags |
+| GDPR | Monitors created and incidents acknowledged by a user are part of their export; erased organizations stop being monitored |
+| Cache service | Public status pages are cached |
+| `security.check`, `throttle` | Public status pages |
+| Scramble | The new endpoints appear in `/docs/api` with the tenant header |
+
+## Plans
+
+`MonitoringSeeder` (called by `DatabaseSeeder`) merges these limits and features
+into the boilerplate's plans:
+
+| | Free | Pro |
+|---|---|---|
+| Monitors | 3 | 50 |
+| Status pages | 1 | 10 |
+| Shortest interval | 300 s | 30 s |
+| Check history | 7 days | 90 days |
+| Heartbeat monitors | – | ✓ |
+| Status page branding | – | ✓ |
+
+Organizations without a plan value fall back to `monitoring.defaults`
+(`src/Features/Monitoring/Config/monitoring.php`). A limit of `-1` means unlimited.
+
+## API
+
+All endpoints except the public ones need `Authorization: Bearer <token>` and
+`X-Organization-Id`. Reads are open to every member; writes need the permission
+shown (owners and admins hold every permission).
+
+| Method | Endpoint | Permission |
+|--------|----------|------------|
+| `GET` | `/api/v1/monitors` (`search`, `status`, `type`, `paused`) | – |
+| `POST` | `/api/v1/monitors` | `monitors.manage`, quota `monitors` |
+| `GET` | `/api/v1/monitors/{id}` (availability over 24 h / 7 d / 30 d) | – |
+| `PUT` | `/api/v1/monitors/{id}` | `monitors.manage` |
+| `DELETE` | `/api/v1/monitors/{id}` | `monitors.manage` |
+| `POST` | `/api/v1/monitors/{id}/pause`, `/resume` | `monitors.manage` |
+| `GET` | `/api/v1/monitors/{id}/checks` (`status`) | – |
+| `GET` | `/api/v1/monitors/{id}/uptime?days=30` (days in the organization timezone) | – |
+| `GET` | `/api/v1/incidents` (`status`, `monitor_id`), `/api/v1/incidents/{id}` | – |
+| `POST` | `/api/v1/incidents/{id}/acknowledge` | `incidents.manage` |
+| `GET` | `/api/v1/monitoring/usage` | – |
+| `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
+| `POST` | `/api/v1/status-pages` | `status-pages.manage`, quota `status_pages` |
+| `PUT`, `DELETE` | `/api/v1/status-pages/{id}` | `status-pages.manage` |
+| `GET` | `/api/v1/public/status-pages/{slug}` | public |
+| `GET`, `POST`, `HEAD` | `/api/v1/heartbeats/{token}` | public |
+
+### Monitors
+
+```bash
+curl -X POST http://localhost/api/v1/monitors \
+  -H "Authorization: Bearer <token>" -H "X-Organization-Id: <organization>" \
+  -d name=Shop -d url=https://shop.example.com/health -d keyword="All systems go" -d interval_seconds=300
+```
+
+- **HTTP** monitors request `url` with `method` (`GET`, `HEAD`, `POST`). A check
+  passes when the status equals `expected_status` (or is below 400 when unset)
+  and the body contains `keyword` (when set). Redirects are not followed.
+- **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
+  `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
+  `allowed_ips` restricts the senders (addresses or CIDR ranges).
+- A monitor goes **down** after `failure_threshold` consecutive failed checks,
+  which opens an incident. One successful check brings it **up** again and
+  resolves the incident.
+
+### Status pages
+
+A status page shows the chosen monitors in order, with their status, 30-day
+uptime and daily history, and the open and recently resolved incidents.
+Visitors never see URLs, error messages or identifiers of the checks.
+Branding (`logo_url`, `accent_color`) needs a Pro plan, and is shown once the
+organization turned the `custom_branding` flag on.
+
+## Background processing
+
+The module schedules its own commands; run the boilerplate's scheduler and
+queue worker as usual.
+
+| Command | Schedule | Purpose |
+|---------|----------|---------|
+| `monitors:dispatch` | every minute | Queues a `CheckMonitorJob` for every due monitor and meters the requests |
+| `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
+
+## Configuration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MONITORING_USER_AGENT` | `UptimeMonitor/1.0` | User agent of check requests |
+| `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
+| `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages |
+
+## Keeping up with the boilerplate
+
+The repository keeps the boilerplate's history; pull its improvements with:
+
+```bash
+git remote add upstream https://github.com/onurkacmaz/laravel-saas-boilerplate.git
+git fetch upstream
+git merge upstream/main
+```
+
+The only boilerplate files this product changes are `bootstrap/providers.php`
+and `database/seeders/DatabaseSeeder.php` (one line per module), so merges stay
+simple. See [BOILERPLATE_GAPS.md](BOILERPLATE_GAPS.md) for what building this
+product taught about the boilerplate.
