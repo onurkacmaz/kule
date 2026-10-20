@@ -1,0 +1,159 @@
+<?php
+
+use App\Models\Organization;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Features\Acl\Shared\Support\SystemRoles;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Infrastructure\Middleware\EnforceResourceQuota;
+use Features\Monitoring\Infrastructure\Middleware\RequireOrganizationPermission;
+use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
+use Features\Monitoring\Shared\Support\MonitoringPermissions;
+use Features\Monitoring\Shared\Support\ResourceCounters;
+use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
+use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Infrastructure\Tenant\TenantContext;
+use Tests\TestCase;
+
+uses(TestCase::class, RefreshDatabase::class);
+
+afterEach(fn () => TenantContext::clear());
+
+it('merges the monitoring catalogue into the plans', function (): void {
+    MonitoringFixtures::seedCatalogue();
+    (new MonitoringSeeder)->run();
+
+    $free = Plan::query()->where('slug', 'free')->sole();
+    $pro = Plan::query()->where('slug', 'pro-monthly')->sole();
+
+    expect($free->limits)->toMatchArray(['users' => 3, 'monitors' => 3, 'status_pages' => 1])
+        ->and($free->features)->toBe(['basic-support'])
+        ->and($pro->features)->toContain('webhooks', 'heartbeat-monitors', 'status-page-branding')
+        ->and(count($pro->features))->toBe(count(array_unique($pro->features)))
+        ->and(Permission::query()->withoutOrganization()->whereNull('organization_id')->whereIn('slug', array_keys(MonitoringPermissions::definitions()))->count())->toBe(3);
+});
+
+it('creates the system permissions outside of the current tenant', function (): void {
+    $organization = Organization::factory()->create();
+    TenantContext::setOrganization($organization);
+
+    MonitoringPermissions::ensureAll();
+
+    expect(Permission::query()->withoutOrganization()->where('slug', MonitoringPermissions::MANAGE_MONITORS)->sole()->organization_id)->toBeNull()
+        ->and(TenantContext::getOrganization()->is($organization))->toBeTrue();
+});
+
+it('resolves permissions from membership and assigned roles of the organization only', function (): void {
+    [, $organization] = MonitoringFixtures::organization();
+    [, $other] = MonitoringFixtures::organization();
+    $permission = Permission::query()->withoutOrganization()->where('slug', MonitoringPermissions::MANAGE_MONITORS)->sole();
+
+    $member = MonitoringFixtures::member($organization);
+    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+
+    // A role of another organization grants nothing here.
+    $foreignRole = Role::factory()->create(['organization_id' => $other->id]);
+    $foreignRole->permissions()->attach($permission->id);
+    $member->roles()->attach($foreignRole->id);
+    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+
+    // A role of this organization assigned through the ACL API does.
+    $role = Role::factory()->create(['organization_id' => $organization->id]);
+    $role->permissions()->attach($permission->id);
+    $member->roles()->attach($role->id);
+    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeTrue();
+
+    // Deleted roles grant nothing.
+    $role->delete();
+    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+
+    // Users outside the organization hold nothing.
+    expect(MonitoringPermissions::allows($organization, User::factory()->create(), MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+});
+
+it('grants permissions through the boilerplate ACL API', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization();
+    $member = MonitoringFixtures::member($organization);
+    $api = fn ($user) => $this->actingAs($user, 'sanctum')->withHeader('X-Organization-Id', $organization->id);
+
+    $role = $api($owner)->postJson('/api/v1/roles', ['name' => 'Operator', 'slug' => 'operator'])->assertCreated()->json('data');
+    $permission = collect($api($owner)->getJson('/api/v1/permissions?per_page=100')->assertOk()->json('data'))
+        ->firstWhere('slug', MonitoringPermissions::MANAGE_MONITORS);
+
+    $api($owner)->postJson("/api/v1/roles/{$role['id']}/permissions", ['permission_id' => $permission['id']])->assertSuccessful();
+    $api($owner)->putJson("/api/v1/organizations/{$organization->id}/users/{$member->id}/role", ['role_id' => $role['id']])->assertOk();
+
+    $api($member)->postJson('/api/v1/monitors', ['name' => 'Website', 'url' => 'https://example.com'])->assertCreated();
+});
+
+it('rejects permission and quota checks without a tenant', function (): void {
+    $request = Request::create('/');
+    $request->setUserResolver(fn () => User::factory()->create());
+    $next = fn () => response('ok');
+
+    expect((new RequireOrganizationPermission)->handle($request, $next, 'monitors.manage')->getStatusCode())->toBe(403)
+        ->and((new EnforceResourceQuota)->handle($request, $next, 'monitors')->getStatusCode())->toBe(403);
+});
+
+it('refuses to count unknown resources', function (): void {
+    ResourceCounters::count('projects', Organization::factory()->create());
+})->throws(InvalidArgumentException::class, 'No counter is registered for [projects].');
+
+it('retires the monitors of deleted organizations', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization();
+    $monitor = Monitor::factory()->forOrganization($organization)->create();
+    $survivor = Monitor::factory()->create();
+
+    $this->actingAs($owner, 'sanctum')->withHeader('X-Organization-Id', $organization->id)
+        ->deleteJson("/api/v1/organizations/{$organization->id}")
+        ->assertSuccessful();
+
+    expect($monitor->fresh()->trashed())->toBeTrue()
+        ->and($survivor->fresh()->trashed())->toBeFalse();
+});
+
+it('adds monitoring data to the GDPR export and download', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization();
+    $monitor = Monitor::factory()->forOrganization($organization)->create(['created_by' => $owner->id, 'name' => 'Website']);
+    Incident::factory()->forMonitor($monitor)->create(['acknowledged_by' => $owner->id, 'acknowledged_at' => now(), 'acknowledgement_note' => 'On it']);
+    Monitor::factory()->create(['created_by' => User::factory()->create()->id]);
+
+    $this->actingAs($owner, 'sanctum')->getJson('/api/v1/gdpr/export')
+        ->assertOk()
+        ->assertJsonPath('data.personal_information.id', $owner->id)
+        ->assertJsonCount(1, 'data.monitoring.monitors_created')
+        ->assertJsonPath('data.monitoring.monitors_created.0.name', 'Website')
+        ->assertJsonPath('data.monitoring.incidents_acknowledged.0.note', 'On it');
+
+    $this->actingAs($owner, 'sanctum')->get('/api/v1/gdpr/download')
+        ->assertOk()
+        ->assertJsonPath('monitoring.monitors_created.0.id', $monitor->id);
+});
+
+it('retires the monitors of organizations erased with their owner', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization();
+    $monitor = Monitor::factory()->forOrganization($organization)->create(['created_by' => $owner->id]);
+
+    $this->actingAs($owner, 'sanctum')->deleteJson('/api/v1/gdpr/delete', ['password' => 'password', 'confirmation' => 'DELETE'])
+        ->assertNoContent();
+
+    $monitor = Monitor::query()->withoutOrganization()->withTrashed()->find($monitor->id);
+
+    expect($monitor->trashed())->toBeTrue()
+        ->and($monitor->creator()->withTrashed()->first()->name)->toBe('Deleted User');
+});
+
+it('keeps monitors when ownership is handed over', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization();
+    MonitoringFixtures::member($organization, SystemRoles::ADMIN);
+    $monitor = Monitor::factory()->forOrganization($organization)->create();
+
+    $this->actingAs($owner, 'sanctum')->deleteJson('/api/v1/gdpr/delete', ['password' => 'password', 'confirmation' => 'DELETE'])
+        ->assertNoContent();
+
+    expect($monitor->fresh()->trashed())->toBeFalse();
+});

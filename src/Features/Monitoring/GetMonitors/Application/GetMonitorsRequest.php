@@ -1,0 +1,30 @@
+<?php
+
+namespace Features\Monitoring\GetMonitors\Application;
+
+use Features\Monitoring\Shared\Enums\MonitorStatus;
+use Features\Monitoring\Shared\Enums\MonitorType;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class GetMonitorsRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, ValidationRule|array|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'status' => ['sometimes', Rule::enum(MonitorStatus::class)],
+            'type' => ['sometimes', Rule::enum(MonitorType::class)],
+            'paused' => ['sometimes', 'boolean'],
+        ];
+    }
+}

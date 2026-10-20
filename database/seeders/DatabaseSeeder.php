@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             PlanSeeder::class,
+            \Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder::class,
         ]);
     }
 }

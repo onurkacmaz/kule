@@ -1,0 +1,42 @@
+<?php
+
+namespace Features\Monitoring\Shared\Compliance;
+
+use App\Models\User;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+
+/**
+ * Monitoring data linked to a user, added to the boilerplate's GDPR export.
+ */
+final class MonitoringDataExporter
+{
+    public function export(User $user): array
+    {
+        return [
+            'monitors_created' => Monitor::query()->withoutOrganization()->withTrashed()
+                ->where('created_by', $user->id)
+                ->latest()
+                ->get()
+                ->map(fn (Monitor $monitor) => [
+                    'id' => $monitor->id,
+                    'organization_id' => $monitor->organization_id,
+                    'name' => $monitor->name,
+                    'url' => $monitor->url,
+                    'created_at' => $monitor->created_at?->toIso8601String(),
+                    'deleted_at' => $monitor->deleted_at?->toIso8601String(),
+                ])->values()->all(),
+            'incidents_acknowledged' => Incident::query()->withoutOrganization()
+                ->where('acknowledged_by', $user->id)
+                ->latest('acknowledged_at')
+                ->get()
+                ->map(fn (Incident $incident) => [
+                    'id' => $incident->id,
+                    'organization_id' => $incident->organization_id,
+                    'monitor_id' => $incident->monitor_id,
+                    'note' => $incident->acknowledgement_note,
+                    'acknowledged_at' => $incident->acknowledged_at?->toIso8601String(),
+                ])->values()->all(),
+        ];
+    }
+}

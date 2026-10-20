@@ -1,0 +1,37 @@
+<?php
+
+use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
+use Features\Subscription\Shared\Support\UsageTracker;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+uses(TestCase::class, RefreshDatabase::class);
+
+it('reports usage against the plan limits', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization('free');
+    Monitor::factory()->count(2)->forOrganization($organization)->create();
+    (new UsageTracker($organization))->track('checks', 42);
+
+    $this->actingAs($owner, 'sanctum')->withHeader('X-Organization-Id', $organization->id)
+        ->getJson('/api/v1/monitoring/usage')
+        ->assertOk()
+        ->assertJsonPath('data.monitors', ['current' => 2, 'limit' => 3, 'remaining' => 1])
+        ->assertJsonPath('data.checks_this_month', 42)
+        ->assertJsonPath('data.min_interval_seconds', 300)
+        ->assertJsonPath('data.check_retention_days', 7)
+        ->assertJsonPath('data.features', ['heartbeat_monitors' => false, 'status_page_branding' => false]);
+});
+
+it('reports pro plan features and unlimited limits', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization('pro-monthly');
+    $plan = $organization->activeSubscription()->plan;
+    $plan->forceFill(['limits' => [...$plan->limits, 'monitors' => -1]])->save();
+
+    $this->actingAs($owner, 'sanctum')->withHeader('X-Organization-Id', $organization->id)
+        ->getJson('/api/v1/monitoring/usage')
+        ->assertOk()
+        ->assertJsonPath('data.monitors', ['current' => 0, 'limit' => -1, 'remaining' => -1])
+        ->assertJsonPath('data.min_interval_seconds', 30)
+        ->assertJsonPath('data.features', ['heartbeat_monitors' => true, 'status_page_branding' => true]);
+});

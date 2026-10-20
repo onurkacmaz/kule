@@ -1,0 +1,31 @@
+<?php
+
+namespace Features\StatusPage\Shared\Support;
+
+use Illuminate\Validation\Rule;
+
+final class StatusPageRules
+{
+    /**
+     * Validation rules shared by the create and update requests.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function rules(bool $creating, ?string $ignoreId = null): array
+    {
+        $required = $creating ? 'required' : 'sometimes';
+
+        return [
+            'title' => [$required, 'string', 'max:255'],
+            // Slugs are public addresses: unique across organizations, deleted pages included.
+            'slug' => [$required, 'string', 'max:60', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('status_pages', 'slug')->ignore($ignoreId)],
+            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'is_public' => ['sometimes', 'boolean'],
+            'monitor_ids' => ['sometimes', 'array', 'max:100'],
+            'monitor_ids.*' => ['required', 'uuid', 'distinct'],
+            'branding' => ['sometimes', 'nullable', 'array:logo_url,accent_color'],
+            'branding.logo_url' => ['sometimes', 'nullable', 'string', 'url:https', 'max:2048'],
+            'branding.accent_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ];
+    }
+}
