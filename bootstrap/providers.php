@@ -29,6 +29,8 @@ use Features\Compliance\GdprDelete\Providers\GdprDeleteServiceProvider;
 use Features\Compliance\GdprDownload\Providers\GdprDownloadServiceProvider;
 use Features\Compliance\GdprExport\Providers\GdprExportServiceProvider;
 use Features\Compliance\GdprRequestDeletion\Providers\GdprRequestDeletionServiceProvider;
+use Features\Monitoring\MonitoringServiceProvider;
+use Features\StatusPage\StatusPageServiceProvider;
 use Features\Subscription\SubscriptionServiceProvider;
 use Features\Tenant\AcceptInvitation\Providers\AcceptInvitationServiceProvider;
 use Features\Tenant\AddUserToOrganization\Providers\AddUserToOrganizationServiceProvider;
@@ -110,6 +112,6 @@ return [
     SubscriptionServiceProvider::class,
 
     // Application modules built on top of the boilerplate.
-    Features\Monitoring\MonitoringServiceProvider::class,
-    Features\StatusPage\StatusPageServiceProvider::class,
+    MonitoringServiceProvider::class,
+    StatusPageServiceProvider::class,
 ];

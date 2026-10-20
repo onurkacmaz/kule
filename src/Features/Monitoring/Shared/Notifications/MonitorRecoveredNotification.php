@@ -2,6 +2,7 @@
 
 namespace Features\Monitoring\Shared\Notifications;
 
+use Carbon\CarbonInterface;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Illuminate\Bus\Queueable;
@@ -53,6 +54,6 @@ class MonitorRecoveredNotification extends Notification implements ShouldQueue
 
     private function formatDuration(int $seconds): string
     {
-        return now()->subSeconds($seconds)->diffForHumans(syntax: \Carbon\CarbonInterface::DIFF_ABSOLUTE, parts: 2);
+        return now()->subSeconds($seconds)->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE, parts: 2);
     }
 }

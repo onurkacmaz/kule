@@ -2,6 +2,7 @@
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\CheckStatus;
+use Features\Monitoring\Shared\Support\CheckResult;
 use Features\Monitoring\Shared\Support\MonitorProbe;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -11,7 +12,7 @@ use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-function probe(array $attributes): \Features\Monitoring\Shared\Support\CheckResult
+function probe(array $attributes): CheckResult
 {
     return app(MonitorProbe::class)->probe(Monitor::factory()->make(['url' => 'https://status.example.com/health', ...$attributes]));
 }
