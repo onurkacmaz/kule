@@ -8,6 +8,10 @@ use Tests\TestCase;
 uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function (): void {
+    // Assertions compare timestamps computed by the code under test and by
+    // the test itself: keep both on the same second.
+    $this->freezeTime();
+
     [$this->owner, $this->organization] = MonitoringFixtures::organization('pro-monthly');
     $this->api = fn ($user = null) => $this->actingAs($user ?? $this->owner, 'sanctum')->withHeader('X-Organization-Id', $this->organization->id);
 });

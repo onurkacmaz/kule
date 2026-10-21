@@ -12,6 +12,12 @@ use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
+beforeEach(function (): void {
+    // Assertions compare timestamps computed by the code under test and by
+    // the test itself: keep both on the same second.
+    $this->freezeTime();
+});
+
 function probe(array $attributes): CheckResult
 {
     return app(MonitorProbe::class)->probe(Monitor::factory()->make(['url' => 'https://status.example.com/health', ...$attributes]));
