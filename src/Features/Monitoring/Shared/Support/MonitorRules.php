@@ -4,9 +4,9 @@ namespace Features\Monitoring\Shared\Support;
 
 use App\Models\Organization;
 use Features\Monitoring\Shared\Enums\MonitorType;
-use Features\Monitoring\Shared\Rules\IpOrCidr;
-use Features\Webhooks\Shared\Rules\SafeWebhookUrl;
 use Illuminate\Validation\Rule;
+use Infrastructure\Security\Rules\IpOrCidr;
+use Infrastructure\Security\Rules\SafeUrl;
 
 final class MonitorRules
 {
@@ -40,7 +40,7 @@ final class MonitorRules
 
         // Heartbeat monitors have no URL to request.
         if (! $isHeartbeat) {
-            $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeWebhookUrl];
+            $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeUrl];
             $rules['method'] = ['sometimes', Rule::in(self::METHODS)];
         }
 

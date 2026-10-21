@@ -11,7 +11,9 @@ use Features\StatusPage\GetStatusPage\Providers\GetStatusPageServiceProvider;
 use Features\StatusPage\GetStatusPages\Providers\GetStatusPagesServiceProvider;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
 use Features\StatusPage\Shared\Support\StatusPageCache;
+use Features\StatusPage\Shared\Support\StatusPagePlanReconciler;
 use Features\StatusPage\UpdateStatusPage\Providers\UpdateStatusPageServiceProvider;
+use Features\Subscription\Shared\Events\OrganizationSubscriptionChanged;
 use Features\Subscription\Shared\Support\UsageTracker;
 use Features\Tenant\DeleteOrganization\Events\OrganizationDeleted;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -49,6 +51,8 @@ class StatusPageServiceProvider extends ServiceProvider
         Event::listen(OrganizationDeleted::class, function (OrganizationDeleted $event): void {
             StatusPage::query()->forOrganization($event->organization->id)->delete();
         });
+
+        Event::listen(OrganizationSubscriptionChanged::class, fn (OrganizationSubscriptionChanged $event) => app(StatusPagePlanReconciler::class)->reconcile($event->organization));
 
         // Status changes show on the public pages right away.
         Monitor::saved(function (Monitor $monitor): void {

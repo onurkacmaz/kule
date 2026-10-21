@@ -3,6 +3,8 @@
 namespace Features\Monitoring;
 
 use App\Models\Organization;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\PlanSeeder;
 use Features\Compliance\Shared\Support\UserDataExporter;
 use Features\Monitoring\AcknowledgeIncident\Providers\AcknowledgeIncidentServiceProvider;
 use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
@@ -15,7 +17,7 @@ use Features\Monitoring\GetMonitoringUsage\Providers\GetMonitoringUsageServicePr
 use Features\Monitoring\GetMonitors\Providers\GetMonitorsServiceProvider;
 use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvider;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
-use Features\Monitoring\Infrastructure\Middleware\EnforceResourceQuota;
+use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Features\Monitoring\PauseMonitor\Providers\PauseMonitorServiceProvider;
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
@@ -24,15 +26,17 @@ use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
 use Features\Monitoring\Shared\Listeners\AuditMonitoringEvents;
 use Features\Monitoring\Shared\Listeners\DispatchMonitoringWebhooks;
+use Features\Monitoring\Shared\Listeners\ReconcileMonitorsWithPlan;
 use Features\Monitoring\Shared\Listeners\RetireMonitorsOfDeletedOrganization;
 use Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications;
 use Features\Monitoring\UpdateMonitor\Providers\UpdateMonitorServiceProvider;
+use Features\Subscription\Shared\Events\OrganizationSubscriptionChanged;
+use Features\Subscription\Shared\Support\ResourceLimits;
 use Features\Subscription\Shared\Support\UsageTracker;
 use Features\Tenant\DeleteOrganization\Events\OrganizationDeleted;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -64,6 +68,7 @@ class MonitoringServiceProvider extends ServiceProvider
         ]);
 
         $this->app->tag([MonitoringDataExporter::class], UserDataExporter::CONTRIBUTORS);
+        $this->app->tag([MonitoringSeeder::class], DatabaseSeeder::MODULE_SEEDERS);
 
         $this->app->register(CreateMonitorServiceProvider::class);
         $this->app->register(GetMonitorsServiceProvider::class);
@@ -83,8 +88,8 @@ class MonitoringServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->registerMiddleware();
         $this->registerRateLimiters();
+        $this->registerPlanCatalogue();
 
         UsageTracker::registerCounter('monitors', fn (Organization $organization) => Monitor::query()->forOrganization($organization->id)->count());
 
@@ -92,6 +97,7 @@ class MonitoringServiceProvider extends ServiceProvider
         Event::subscribe(SendMonitorStatusNotifications::class);
         Event::subscribe(AuditMonitoringEvents::class);
         Event::listen(OrganizationDeleted::class, RetireMonitorsOfDeletedOrganization::class);
+        Event::listen(OrganizationSubscriptionChanged::class, ReconcileMonitorsWithPlan::class);
 
         // Advertise the new events next to the boilerplate's ones.
         config(['webhooks.events' => array_values(array_unique([
@@ -112,12 +118,19 @@ class MonitoringServiceProvider extends ServiceProvider
         });
     }
 
-    private function registerMiddleware(): void
+    /**
+     * The module's limits: the fallback of plans that do not define them, and
+     * what the plan seeder adds to the boilerplate's plans.
+     */
+    private function registerPlanCatalogue(): void
     {
-        /** @var Router $router */
-        $router = $this->app['router'];
+        foreach (config('monitoring.defaults', []) as $resource => $limit) {
+            ResourceLimits::registerDefault($resource, $limit);
+        }
 
-        $router->aliasMiddleware('quota', EnforceResourceQuota::class);
+        foreach (config('monitoring.plans', []) as $slug => $catalogue) {
+            PlanSeeder::extend($slug, $catalogue['limits'] ?? [], $catalogue['features'] ?? []);
+        }
     }
 
     private function registerRateLimiters(): void

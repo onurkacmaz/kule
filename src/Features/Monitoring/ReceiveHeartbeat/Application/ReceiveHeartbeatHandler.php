@@ -6,8 +6,8 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Support\CheckResult;
 use Features\Monitoring\Shared\Support\MonitorStatusRecorder;
+use Infrastructure\Security\Middleware\IpWhitelist;
 use InvalidArgumentException;
-use Symfony\Component\HttpFoundation\IpUtils;
 
 class ReceiveHeartbeatHandler
 {
@@ -31,11 +31,9 @@ class ReceiveHeartbeatHandler
             ->whereHas('organization', fn ($query) => $query->where('is_active', true))
             ->firstOrFail();
 
-        // Same matching as the boilerplate's ip.whitelist middleware, but the
-        // allow-list belongs to each monitor.
-        $allowedIps = $monitor->allowed_ips ?? [];
-
-        if ($allowedIps !== [] && (! $command->ip || ! IpUtils::checkIp($command->ip, $allowedIps))) {
+        // The allow-list belongs to each monitor; ip.whitelist only takes lists
+        // written in the route.
+        if (! IpWhitelist::allows($command->ip, $monitor->allowed_ips ?? [])) {
             throw new InvalidArgumentException('This IP address is not allowed to send heartbeats for this monitor.', 403);
         }
 

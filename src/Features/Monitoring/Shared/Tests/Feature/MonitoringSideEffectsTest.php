@@ -134,6 +134,11 @@ it('sends signed monitor webhooks', function (): void {
 });
 
 it('lists the monitoring events with the boilerplate events', function (): void {
+    $this->actingAs($this->owner, 'sanctum')->withHeader('X-Organization-Id', $this->organization->id)
+        ->getJson('/api/v1/webhooks/events')
+        ->assertOk()
+        ->assertJsonFragment(['data' => collect([...config('webhooks.events')])->unique()->sort()->values()->all()]);
+
     expect(config('webhooks.events'))->toContain('member.added', 'monitor.down', 'monitor.up', 'incident.acknowledged');
 });
 

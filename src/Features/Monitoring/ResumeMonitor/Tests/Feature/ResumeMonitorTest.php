@@ -27,6 +27,8 @@ it('resumes an http monitor and checks it right away', function (): void {
 });
 
 it('gives resumed heartbeat monitors a full interval', function (): void {
+    // Heartbeat monitors are a Pro feature.
+    [$this->owner, $this->organization] = MonitoringFixtures::organization('pro-monthly');
     $monitor = Monitor::factory()->forOrganization($this->organization)->heartbeat()->paused()->create(['interval_seconds' => 600]);
 
     ($this->api)()->postJson("/api/v1/monitors/{$monitor->id}/resume")->assertOk();
