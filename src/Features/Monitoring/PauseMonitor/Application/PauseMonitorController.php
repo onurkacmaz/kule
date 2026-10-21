@@ -26,7 +26,7 @@ class PauseMonitorController
 
         return (new MonitorResource($monitor))->additional([
             'status' => 'success',
-            'message' => 'Monitor paused successfully',
+            'message' => __('Monitor paused successfully'),
         ]);
     }
 }

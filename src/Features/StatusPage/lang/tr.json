@@ -1,0 +1,11 @@
+{
+    "Custom branding is not included in your plan.": "Planınız özel markayı içermiyor.",
+    "Status page created successfully": "Durum sayfası oluşturuldu",
+    "Status page fetched successfully": "Durum sayfası getirildi",
+    "Status page updated successfully": "Durum sayfası güncellendi",
+    "Status pages fetched successfully": "Durum sayfaları getirildi",
+    "Unknown monitors: :monitors.": "Bilinmeyen monitörler: :monitors.",
+    "Your plan does not allow more public status pages.": "Planınız daha fazla herkese açık durum sayfasına izin vermiyor.",
+    "status page branding": "durum sayfası markalama",
+    "status pages": "durum sayfası"
+}

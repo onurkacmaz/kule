@@ -46,6 +46,7 @@ class StatusPageServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadJsonTranslationsFrom(__DIR__.'/lang');
         UsageTracker::registerCounter('status_pages', fn (Organization $organization) => StatusPage::query()->forOrganization($organization->id)->count());
 
         Event::listen(OrganizationDeleted::class, function (OrganizationDeleted $event): void {

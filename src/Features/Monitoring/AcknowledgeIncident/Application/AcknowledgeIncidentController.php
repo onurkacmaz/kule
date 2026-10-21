@@ -36,7 +36,7 @@ class AcknowledgeIncidentController
 
         return (new IncidentResource($incident))->additional([
             'status' => 'success',
-            'message' => 'Incident acknowledged successfully',
+            'message' => __('Incident acknowledged successfully'),
         ]);
     }
 }

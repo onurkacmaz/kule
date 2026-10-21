@@ -25,6 +25,7 @@ instead of its workaround:
 |-------|---------------------------|
 | Gaps 1–9 | [#11](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/11) to [#16](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/16) |
 | Smaller points | [#17](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/17) to [#20](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/20) |
+| Found while building the frontend | [#21](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/21) to [#23](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/23) |
 
 Legend: 🔴 the feature looked available but did not work for applications ·
 🟠 an extension point was missing, so a workaround was needed · 🟡 friction or
@@ -71,6 +72,21 @@ documentation.
 | Scramble | Form request rules are resolved without a tenant; a failing query there aborts the PostgreSQL test transaction. | [boilerplate#20](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/20) | CONTRIBUTING note. The product's rules already cope with it. |
 | Test fixtures | `OrganizationSettingFactory` randomized preferences and flags (flaky tests), and `userInOrganization()` created organization-scoped "owner"/"admin" roles. Core tests also assumed no module registers limits. | [boilerplate#20](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/20) | Production defaults and system roles; core tests pass inside this product. Product-specific fixtures (plans, custom roles with permissions) stay in `Monitoring/Shared/Tests/Support`, which is where they belong. |
 
+## Found while building the frontend
+
+A Next.js frontend talks to the API through its own server (a
+backend-for-frontend). Building it showed three more gaps:
+
+| Gap | Problem | Fixed upstream | What the product uses now |
+|-----|---------|----------------|---------------------------|
+| 🟠 Proxies | Requests through a proxy all came from its address: rate limits, IP allow-lists, sign-ins and audit logs saw the frontend server. | [boilerplate#21](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/21) | `TRUSTED_PROXIES` set to the frontend server. |
+| 🟠 Profile | A user could not change their name or e-mail address. | [boilerplate#22](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/22) | `PUT /api/v1/auth/profile` |
+| 🟠 Language | Every message, validation error and e-mail was in English. | [boilerplate#23](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/23) | Answers follow `Accept-Language`; the modules ship their Turkish texts in `lang/tr.json` (loaded with `loadJsonTranslationsFrom()`), and alerts follow each recipient's language. |
+
+One gap was the product's own: listing monitors gave no availability, so the
+frontend fetched it once per row. `GET /monitors?include=uptime` now adds 30
+days per monitor, computed for the whole page with one query.
+
 ### Plan downgrades
 
 On `OrganizationSubscriptionChanged`, the product brings existing resources in
@@ -96,7 +112,9 @@ requires.
 | Audit | ✅ Works for requests and background events |
 | GDPR | ✅ Export contributors, erasure observable |
 | Settings and feature flags | ✅ Configurable flag list |
-| Security | ✅ Configurable `security.check`, shared SSRF guard and IP allow-list helpers |
+| Security | ✅ Configurable `security.check`, shared SSRF guard and IP allow-list helpers, trusted proxies |
+| Accounts | ✅ Profile changes with re-verification of a new e-mail address |
+| Localization | ✅ Answers, validation and e-mails in the client's or user's language; modules add their own translations |
 
 No gap remains open. The product's glue code is down to what is genuinely its
 own: its plan catalogue (`monitoring.defaults`, `monitoring.plans`), its

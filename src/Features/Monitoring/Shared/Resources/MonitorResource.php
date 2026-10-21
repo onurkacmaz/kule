@@ -13,12 +13,24 @@ class MonitorResource extends JsonResource
 {
     private ?array $stats = null;
 
+    private ?array $uptime = null;
+
     /**
      * Include availability statistics in the payload.
      */
     public function withStats(array $stats): static
     {
         $this->stats = $stats;
+
+        return $this;
+    }
+
+    /**
+     * Include daily availability in the payload.
+     */
+    public function withUptime(array $uptime): static
+    {
+        $this->uptime = $uptime;
 
         return $this;
     }
@@ -58,6 +70,7 @@ class MonitorResource extends JsonResource
             'last_status_change_at' => $this->last_status_change_at,
             'created_by' => $this->created_by,
             'stats' => $this->when($this->stats !== null, fn () => $this->stats),
+            'uptime' => $this->when($this->uptime !== null, fn () => $this->uptime),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

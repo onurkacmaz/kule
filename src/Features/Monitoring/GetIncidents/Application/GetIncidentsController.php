@@ -30,7 +30,7 @@ class GetIncidentsController
 
         return $incidents->toResourceCollection(IncidentResource::class)->additional([
             'status' => 'success',
-            'message' => 'Incidents fetched successfully',
+            'message' => __('Incidents fetched successfully'),
         ]);
     }
 }

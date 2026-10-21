@@ -52,7 +52,7 @@ final class StatusPageEditor
             $unknown = array_values(array_diff($monitorIds, $known));
 
             if ($unknown !== []) {
-                throw new InvalidArgumentException('Unknown monitors: '.implode(', ', $unknown).'.', 422);
+                throw new InvalidArgumentException(__('Unknown monitors: :monitors.', ['monitors' => implode(', ', $unknown)]), 422);
             }
         }
 

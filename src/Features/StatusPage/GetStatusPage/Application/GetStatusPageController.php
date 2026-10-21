@@ -24,7 +24,7 @@ class GetStatusPageController
 
         return (new StatusPageResource($page))->additional([
             'status' => 'success',
-            'message' => 'Status page fetched successfully',
+            'message' => __('Status page fetched successfully'),
         ]);
     }
 }

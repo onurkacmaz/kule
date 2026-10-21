@@ -64,7 +64,7 @@ final class MonitorRules
     public static function messages(int $minIntervalSeconds): array
     {
         return [
-            'interval_seconds.min' => "Your plan allows checks every {$minIntervalSeconds} seconds at most.",
+            'interval_seconds.min' => __('Your plan allows checks every :seconds seconds at most.', ['seconds' => $minIntervalSeconds]),
         ];
     }
 }

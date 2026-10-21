@@ -27,7 +27,7 @@ class UpdateMonitorController
 
         return (new MonitorResource($monitor))->additional([
             'status' => 'success',
-            'message' => 'Monitor updated successfully',
+            'message' => __('Monitor updated successfully'),
         ]);
     }
 }

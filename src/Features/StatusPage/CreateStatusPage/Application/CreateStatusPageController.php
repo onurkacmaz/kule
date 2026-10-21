@@ -34,7 +34,7 @@ class CreateStatusPageController
 
         return (new StatusPageResource($page))->additional([
             'status' => 'success',
-            'message' => 'Status page created successfully',
+            'message' => __('Status page created successfully'),
         ])->response()->setStatusCode(Response::HTTP_CREATED);
     }
 }

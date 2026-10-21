@@ -25,6 +25,8 @@ class GetMonitorsRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(MonitorStatus::class)],
             'type' => ['sometimes', Rule::enum(MonitorType::class)],
             'paused' => ['sometimes', 'boolean'],
+            // Comma-separated extras; "uptime" adds the last 30 days per monitor.
+            'include' => ['sometimes', 'string', 'in:uptime'],
         ];
     }
 }

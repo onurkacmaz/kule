@@ -31,6 +31,7 @@ Both follow the boilerplate's vertical slice layout
 | Cache service | Public status pages are cached and forgotten when the page or its monitors change |
 | `security.check`, `throttle` | Public status pages |
 | Scramble | The new endpoints appear in `/docs/api` with the tenant header |
+| Localization | Answers in English or Turkish (`Accept-Language`); the modules' texts are in `src/Features/*/lang/tr.json`, and alerts follow each recipient's language |
 
 ## Plans
 
@@ -73,7 +74,7 @@ shown (owners and admins hold every permission).
 
 | Method | Endpoint | Permission |
 |--------|----------|------------|
-| `GET` | `/api/v1/monitors` (`search`, `status`, `type`, `paused`) | – |
+| `GET` | `/api/v1/monitors` (`search`, `status`, `type`, `paused`; `include=uptime` adds 30 days of daily availability per monitor) | – |
 | `POST` | `/api/v1/monitors` | `monitors.manage`, `limit:monitors` |
 | `GET` | `/api/v1/monitors/{id}` (availability over 24 h / 7 d / 30 d) | – |
 | `PUT` | `/api/v1/monitors/{id}` | `monitors.manage` |

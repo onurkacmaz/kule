@@ -35,7 +35,7 @@ class ReceiveHeartbeatController
 
         return response()->json([
             'status' => 'success',
-            'message' => $recorded ? 'Heartbeat received' : 'Monitor is paused; heartbeat ignored',
+            'message' => $recorded ? __('Heartbeat received') : __('Monitor is paused; heartbeat ignored'),
         ], Response::HTTP_ACCEPTED);
     }
 }
