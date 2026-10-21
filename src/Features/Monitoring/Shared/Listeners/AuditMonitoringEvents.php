@@ -7,7 +7,6 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
 use Illuminate\Events\Dispatcher;
-use Infrastructure\Tenant\TenantContext;
 
 /**
  * Records state changes, which happen without a user request, in the
@@ -45,15 +44,8 @@ class AuditMonitoringEvents
 
     private function log(Monitor $monitor, string $action, array $metadata): void
     {
-        // The audit logger reads the organization from the tenant context,
-        // which is empty in queued jobs and public endpoints.
-        $previous = TenantContext::getOrganization();
-        TenantContext::setOrganization($monitor->organization()->first());
-
-        try {
-            rescue(fn () => $this->auditLogger->action($action, $monitor, $metadata));
-        } finally {
-            TenantContext::setOrganization($previous);
-        }
+        // Checks run in queued jobs and heartbeats on public endpoints, where
+        // there is no tenant to read the organization from.
+        rescue(fn () => $this->auditLogger->action($action, $monitor, $metadata, $monitor->organization_id));
     }
 }

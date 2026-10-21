@@ -14,13 +14,13 @@ are registration points:
 | `bootstrap/providers.php` | Registers `MonitoringServiceProvider` and `StatusPageServiceProvider` |
 | `database/seeders/DatabaseSeeder.php` | Calls `MonitoringSeeder` |
 
-The full suite (the boilerplate's 355 tests plus 154 for the product) passes on
-SQLite and PostgreSQL. With the product, line coverage is 92.4%, above the CI
-gate of 90%.
+The full suite (the boilerplate's 387 tests plus 154 for the product) passes on
+SQLite and PostgreSQL, above the CI coverage gate of 90%.
 
 It was not free, though. In 9 places the product had to work around the core
-(🔴 / 🟠 below). Each one is a candidate for a small, backward compatible
-improvement upstream.
+(🔴 / 🟠 below). Each one became a small, backward compatible improvement
+upstream ([boilerplate#11](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/11) to [boilerplate#16](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/16)), and the product now uses them instead of
+its workarounds. Each gap below ends with its **status**.
 
 Legend: 🔴 the feature looks available but does not work for applications ·
 🟠 an extension point is missing, so a workaround was needed · 🟡 friction or
@@ -55,6 +55,7 @@ Which one should grant access is undefined.
 
 - **Workaround.** `MonitoringPermissions::allows()` and a `tenant.permission:<slug>` middleware. Owners and admins always pass. Otherwise the user needs the permission through the membership role or through a `user_roles` role of the same organization. Deleted roles and permissions are ignored.
 - **Suggested fix.** Move this into `Infrastructure/Tenant`: `Organization::userHasPermission()`, a `tenant.permission` alias, and documentation of which assignment counts.
+- **Status: fixed** in [boilerplate#11](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/11), exactly as suggested. A `user_roles` role only counts while the user is still a member. The product's routes use the core `tenant.permission`, its alert recipients `Organization::userHasPermission()`; `MonitoringPermissions` only defines and seeds the permissions.
 
 ### 🔴 2. `limit:<resource>` only works for `users` and `api_calls`
 
@@ -64,6 +65,7 @@ result, `limit:monitors` (or the seeded `projects` limit) never blocks, and
 
 - **Workaround.** A `ResourceCounters` registry, where each module registers a counter, and a `quota:<resource>` middleware with the same 429 response shape.
 - **Suggested fix.** Add `UsageTracker::registerCounter(string $resource, Closure $counter)` and use it in `getCurrentCount()`.
+- **Status: fixed** in [boilerplate#12](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/12). The product registers its `monitors` and `status_pages` counters there, so `GET /api/v1/usage` reports them, and `ResourceCounters` is gone. `quota:<resource>` stays, as a thin middleware: `limit:<resource>` treats a plan without the limit as unlimited, while the product falls back to `monitoring.defaults` (see the smaller points).
 
 ### 🟠 3. No route guard for plan features
 
@@ -71,6 +73,7 @@ result, `limit:monitors` (or the seeded `projects` limit) never blocks, and
 
 - **Workaround.** Handlers check the feature and answer `402` with `upgrade_required`.
 - **Suggested fix.** Add a `plan.feature:<name>` middleware.
+- **Status: fixed** in [boilerplate#13](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/13). The product cannot use it yet: its paid features depend on the request body (`type=heartbeat`, `branding`), not on the route, so the handlers keep checking them.
 
 ### 🟠 4. Organization feature flags are a closed list
 
@@ -79,6 +82,7 @@ result, `limit:monitors` (or the seeded `projects` limit) never blocks, and
 
 - **Workaround.** The product reuses the existing flags (`advanced_analytics` unlocks percentiles, `custom_branding` shows status page branding).
 - **Suggested fix.** Read the allowed flags from `config('settings.feature_flags')`.
+- **Status: fixed** in [boilerplate#13](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/13). The product keeps the existing flags, which fit; a new flag is now one config entry.
 
 ### 🟠 5. The GDPR export cannot be extended
 
@@ -87,6 +91,7 @@ the export.
 
 - **Workaround.** `GdprExportHandler` and `GdprDownloadHandler` are rebound in the container to subclasses that append a `monitoring` section. This works, but it breaks if the handlers change.
 - **Suggested fix.** An exporter contributor registry (or an event) that `UserDataExporter` collects from.
+- **Status: fixed** in [boilerplate#14](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/14). `MonitoringDataExporter` implements `ExportsUserData` and is tagged `UserDataExporter::CONTRIBUTORS`; the two handler subclasses are gone.
 
 ### 🟠 6. Deleting an organization is not observable from GDPR erasure
 
@@ -96,6 +101,7 @@ cascade, so the monitors of an erased organization would keep running.
 
 - **Workaround.** Listen to the Eloquent `eloquent.deleted: App\Models\Organization` event.
 - **Suggested fix.** Dispatch `OrganizationDeleted` from `GdprDeleteHandler` too.
+- **Status: fixed** in [boilerplate#14](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/14). Both modules listen to `OrganizationDeleted` instead of the Eloquent event.
 
 ### 🟠 7. `AuditLogger` cannot log for an organization outside a request
 
@@ -104,6 +110,7 @@ in queued jobs and public endpoints.
 
 - **Workaround.** Set `TenantContext` temporarily around `AuditLogger::action()`.
 - **Suggested fix.** An optional `organizationId` argument.
+- **Status: fixed** in [boilerplate#15](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/15). `AuditMonitoringEvents` passes the monitor's organization and no longer touches `TenantContext`.
 
 ### 🟠 8. `CacheService` cannot forget custom keys
 
@@ -112,6 +119,7 @@ cached with `remember()` cannot be invalidated.
 
 - **Workaround.** Public status pages are cached for 30 seconds instead of being invalidated on change.
 - **Suggested fix.** `CacheService::forget(string $key)`.
+- **Status: fixed** in [boilerplate#15](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/15). `StatusPageCache` forgets a page when it is edited or one of its monitors changes status, name or pause state, so outages show at once. The cache lifetime now only bounds how old the uptime figures get.
 
 ### 🟠 9. `security.check` is not configurable
 
@@ -121,6 +129,7 @@ sending heartbeats would be locked out for a day.
 
 - **Workaround.** The heartbeat endpoint uses only `throttle`. The public status page puts a stricter `throttle` (60/min) in front of `security.check`.
 - **Suggested fix.** Move the thresholds and block duration to config.
+- **Status: fixed** in [boilerplate#16](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/16) (`config/security.php`, `security.check:<requests per minute>`). The product keeps its routes as they are: even with `security.check:0`, a heartbeat whose body looks suspicious would count towards a one-day IP block.
 
 ### 🟡 10. Smaller points
 
@@ -135,6 +144,8 @@ sending heartbeats would be locked out for a day.
   - The product keeps its own fixtures in `Monitoring/Shared/Tests/Support`.
 - **Scramble.** It resolves `FormRequest::rules()` without a tenant. A rule that queries the database must cope with a missing tenant, or it aborts the test transaction on PostgreSQL. Worth a note in CONTRIBUTING.
 - **Plan downgrades.** Nothing reconciles resources above a new, lower limit (extra monitors, intervals below the new minimum). The product does not handle it either.
+- **Default limits.** `ResourceLimits` only has hard-coded defaults for organizations without a subscription. A plan without a limit is unlimited, and a module cannot supply its own default, which is why `quota:<resource>` remains.
+- **System records.** Creating a system permission (`organization_id = NULL`) while a tenant is set stamps the tenant on it, so `MonitoringPermissions::ensureAll()` clears `TenantContext` around it.
 
 ## Summary
 
@@ -142,13 +153,14 @@ sending heartbeats would be locked out for a day.
 |------|---------|
 | Structure, slices, routing | ✅ Works |
 | Tenancy and isolation | ✅ Works |
-| Plans and limits | ⚠️ Limits for custom resources need a counter (gap 2) |
-| Roles and permissions | ❌ Permissions are not enforced (gap 1) |
+| Plans and limits | ✅ Counters for custom resources; ⚠️ no per-module default limits |
+| Roles and permissions | ✅ Enforced with `tenant.permission` |
 | Webhooks | ✅ Works |
-| Audit | ✅ Works for requests; ⚠️ background events (gap 7) |
-| GDPR | ⚠️ Export and erasure need hooks (gaps 5, 6) |
-| Settings and feature flags | ⚠️ Closed flag list (gap 4) |
-| Security middleware | ⚠️ Not configurable (gap 9) |
+| Audit | ✅ Works for requests and background events |
+| GDPR | ✅ Export contributors, erasure observable |
+| Settings and feature flags | ✅ Configurable flag list |
+| Security middleware | ✅ Configurable |
 
-Fixing gaps 1, 2, 5 and 6 upstream would remove most of the glue code in
-`src/Features/Monitoring/Shared/Support` and `.../Compliance`.
+With the upstream fixes, the product dropped its permission checks, resource
+counter registry, GDPR handler overrides, tenant juggling around audit logs and
+its status page cache workaround. What remains is listed in the smaller points.

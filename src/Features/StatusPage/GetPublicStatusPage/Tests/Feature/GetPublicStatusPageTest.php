@@ -112,22 +112,45 @@ it('hides private pages, pages of inactive organizations and unknown slugs', fun
     $this->getJson('/api/v1/public/status-pages/NOT_A_SLUG')->assertNotFound();
 });
 
-it('caches the public page for a short time', function (): void {
-    config(['monitoring.status_page_cache_seconds' => 30]);
-    $monitor = Monitor::factory()->forOrganization($this->organization)->up()->create();
+it('caches the public page until the page or its monitors change', function (): void {
+    config(['monitoring.status_page_cache_seconds' => 300]);
+    $monitor = Monitor::factory()->forOrganization($this->organization)->up()->create(['name' => 'Website']);
+    $other = Monitor::factory()->forOrganization($this->organization)->up()->create();
     showOnPage($this->page, $monitor);
+    $show = fn () => $this->getJson('/api/v1/public/status-pages/acme')->assertOk();
 
-    $this->getJson('/api/v1/public/status-pages/acme')->assertJsonPath('data.status', 'operational');
+    $show()->assertJsonPath('data.monitors.0.uptime_percentage', null);
 
+    // New check results only show once the cache expires.
+    MonitorCheck::factory()->forMonitor($monitor)->create(['checked_at' => now()->subMinute()]);
+    $show()->assertJsonPath('data.monitors.0.uptime_percentage', null);
+
+    // A status change of a monitor on the page shows right away.
     $monitor->forceFill(['status' => 'down'])->save();
-    $this->getJson('/api/v1/public/status-pages/acme')->assertJsonPath('data.status', 'operational');
+    $show()->assertJsonPath('data.status', 'major_outage')
+        ->assertJsonPath('data.monitors.0.uptime_percentage', 100);
 
-    $this->travel(31)->seconds();
-    $this->getJson('/api/v1/public/status-pages/acme')->assertJsonPath('data.status', 'major_outage');
+    $monitor->forceFill(['name' => 'Shop'])->save();
+    $show()->assertJsonPath('data.monitors.0.name', 'Shop');
+
+    // Monitors that are not on the page leave it cached.
+    MonitorCheck::factory()->forMonitor($monitor)->failed()->create(['checked_at' => now()->subMinute()]);
+    $other->forceFill(['status' => 'down'])->save();
+    $show()->assertJsonPath('data.monitors.0.uptime_percentage', 100);
+
+    $this->actingAs($this->owner, 'sanctum')->withHeader('X-Organization-Id', $this->organization->id)
+        ->putJson("/api/v1/status-pages/{$this->page->id}", ['title' => 'Acme Systems'])
+        ->assertOk();
+    $show()->assertJsonPath('data.title', 'Acme Systems');
+
+    $monitor->delete();
+    $show()->assertJsonPath('data.monitors', []);
 });
 
 it('removes the status pages of deleted organizations', function (): void {
-    $this->organization->delete();
+    $this->actingAs($this->owner, 'sanctum')->withHeader('X-Organization-Id', $this->organization->id)
+        ->deleteJson("/api/v1/organizations/{$this->organization->id}")
+        ->assertSuccessful();
 
     expect($this->page->fresh()->trashed())->toBeTrue();
     $this->getJson('/api/v1/public/status-pages/acme')->assertNotFound();

@@ -78,7 +78,7 @@ class SendMonitorStatusNotifications
             ->push($organization->owner)
             ->filter()
             ->unique('id')
-            ->filter(fn (User $user) => MonitoringPermissions::allows($organization, $user, MonitoringPermissions::MANAGE_INCIDENTS))
+            ->filter(fn (User $user) => $organization->userHasPermission($user, MonitoringPermissions::MANAGE_INCIDENTS))
             ->values();
     }
 }

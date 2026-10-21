@@ -14,7 +14,9 @@ class EnforceResourceQuota
     /**
      * Refuse to create a resource once the organization reached its plan's
      * limit for it. Same contract as the boilerplate's `limit:<resource>`
-     * middleware, but counts resources through the ResourceCounters registry.
+     * middleware, which counts the same way (UsageTracker counters), but a
+     * plan without the limit falls back to `monitoring.defaults` instead of
+     * being unlimited.
      *
      * Usage: ->middleware('quota:monitors')
      */
