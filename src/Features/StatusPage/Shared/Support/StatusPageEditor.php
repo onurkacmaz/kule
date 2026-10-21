@@ -53,6 +53,8 @@ final class StatusPageEditor
             );
         }
 
+        StatusPageCache::forget($page->id);
+
         return $page->fresh('monitors');
     }
 }

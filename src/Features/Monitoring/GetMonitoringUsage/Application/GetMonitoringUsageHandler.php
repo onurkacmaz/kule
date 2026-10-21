@@ -3,7 +3,6 @@
 namespace Features\Monitoring\GetMonitoringUsage\Application;
 
 use Features\Monitoring\Shared\Support\MonitoringLimits;
-use Features\Monitoring\Shared\Support\ResourceCounters;
 use Features\Subscription\Shared\Support\UsageTracker;
 
 class GetMonitoringUsageHandler
@@ -15,7 +14,7 @@ class GetMonitoringUsageHandler
         $resources = [];
 
         foreach (['monitors', 'status_pages'] as $resource) {
-            if (ResourceCounters::has($resource)) {
+            if (UsageTracker::hasCounter($resource)) {
                 $resources[$resource] = $limits->summary($resource);
             }
         }

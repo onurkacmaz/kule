@@ -8,11 +8,10 @@ use Features\Acl\Shared\Support\SystemRoles;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Middleware\EnforceResourceQuota;
-use Features\Monitoring\Infrastructure\Middleware\RequireOrganizationPermission;
 use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Features\Monitoring\Shared\Support\MonitoringPermissions;
-use Features\Monitoring\Shared\Support\ResourceCounters;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
+use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
 use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -47,32 +46,32 @@ it('creates the system permissions outside of the current tenant', function (): 
         ->and(TenantContext::getOrganization()->is($organization))->toBeTrue();
 });
 
-it('resolves permissions from membership and assigned roles of the organization only', function (): void {
+it('grants the product permissions through membership and assigned roles of the organization only', function (): void {
     [, $organization] = MonitoringFixtures::organization();
     [, $other] = MonitoringFixtures::organization();
     $permission = Permission::query()->withoutOrganization()->where('slug', MonitoringPermissions::MANAGE_MONITORS)->sole();
 
     $member = MonitoringFixtures::member($organization);
-    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+    expect($organization->userHasPermission($member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
 
     // A role of another organization grants nothing here.
     $foreignRole = Role::factory()->create(['organization_id' => $other->id]);
     $foreignRole->permissions()->attach($permission->id);
     $member->roles()->attach($foreignRole->id);
-    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+    expect($organization->userHasPermission($member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
 
     // A role of this organization assigned through the ACL API does.
     $role = Role::factory()->create(['organization_id' => $organization->id]);
     $role->permissions()->attach($permission->id);
     $member->roles()->attach($role->id);
-    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeTrue();
+    expect($organization->userHasPermission($member, MonitoringPermissions::MANAGE_MONITORS))->toBeTrue();
 
     // Deleted roles grant nothing.
     $role->delete();
-    expect(MonitoringPermissions::allows($organization, $member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+    expect($organization->userHasPermission($member, MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
 
     // Users outside the organization hold nothing.
-    expect(MonitoringPermissions::allows($organization, User::factory()->create(), MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
+    expect($organization->userHasPermission(User::factory()->create(), MonitoringPermissions::MANAGE_MONITORS))->toBeFalse();
 });
 
 it('grants permissions through the boilerplate ACL API', function (): void {
@@ -90,18 +89,26 @@ it('grants permissions through the boilerplate ACL API', function (): void {
     $api($member)->postJson('/api/v1/monitors', ['name' => 'Website', 'url' => 'https://example.com'])->assertCreated();
 });
 
-it('rejects permission and quota checks without a tenant', function (): void {
+it('rejects quota checks without a tenant', function (): void {
     $request = Request::create('/');
-    $request->setUserResolver(fn () => User::factory()->create());
-    $next = fn () => response('ok');
 
-    expect((new RequireOrganizationPermission)->handle($request, $next, 'monitors.manage')->getStatusCode())->toBe(403)
-        ->and((new EnforceResourceQuota)->handle($request, $next, 'monitors')->getStatusCode())->toBe(403);
+    expect((new EnforceResourceQuota)->handle($request, fn () => response('ok'), 'monitors')->getStatusCode())->toBe(403);
 });
 
-it('refuses to count unknown resources', function (): void {
-    ResourceCounters::count('projects', Organization::factory()->create());
-})->throws(InvalidArgumentException::class, 'No counter is registered for [projects].');
+it('counts monitors and status pages in the boilerplate usage summary', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization();
+    Monitor::factory()->forOrganization($organization)->count(2)->create();
+    StatusPage::factory()->forOrganization($organization)->create();
+    Monitor::factory()->create();
+
+    $this->actingAs($owner, 'sanctum')->withHeader('X-Organization-Id', $organization->id)
+        ->getJson('/api/v1/usage')
+        ->assertOk()
+        ->assertJsonPath('data.monitors.current', 2)
+        ->assertJsonPath('data.monitors.remaining', 1)
+        ->assertJsonPath('data.status_pages.current', 1)
+        ->assertJsonPath('data.status_pages.can_add', false);
+});
 
 it('retires the monitors of deleted organizations', function (): void {
     [$owner, $organization] = MonitoringFixtures::organization();

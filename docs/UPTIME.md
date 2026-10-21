@@ -19,16 +19,16 @@ Both follow the boilerplate's vertical slice layout
 |---------------------|----------|
 | Registration, login, 2FA | Accounts; every sign-up gets a personal organization on the free plan |
 | Organizations, invitations | Teams share monitors; on-call colleagues join through invitations |
-| Custom roles and permissions | `monitors.manage`, `incidents.manage` and `status-pages.manage` permissions, attachable to custom roles (e.g. "On-call") |
+| Custom roles and permissions | `monitors.manage`, `incidents.manage` and `status-pages.manage` permissions, attachable to custom roles (e.g. "On-call") and required with `tenant.permission` |
 | Plans (`limits`, `features`) | Monitor and status page quotas, minimum check interval, check retention, Pro-only heartbeat monitors and branding |
 | `subscription.required`, `rate.limit` | Creating monitors and status pages needs a subscription; every authenticated endpoint is rate limited per plan |
-| Usage tracking | Outgoing check requests are metered as `checks` |
+| Usage tracking | Outgoing check requests are metered as `checks`; monitors and status pages are counted in `GET /api/v1/usage` |
 | Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate |
 | SSRF guard | Monitor URLs are validated when saved and re-checked before every request |
 | Audit trail | Every write request is audited automatically; state changes are audited by the module |
 | Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles) and `custom_branding` flags |
 | GDPR | Monitors created and incidents acknowledged by a user are part of their export; erased organizations stop being monitored |
-| Cache service | Public status pages are cached |
+| Cache service | Public status pages are cached and forgotten when the page or its monitors change |
 | `security.check`, `throttle` | Public status pages |
 | Scramble | The new endpoints appear in `/docs/api` with the tenant header |
 
@@ -116,7 +116,7 @@ queue worker as usual.
 |----------|---------|-------------|
 | `MONITORING_USER_AGENT` | `UptimeMonitor/1.0` | User agent of check requests |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
-| `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages |
+| `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 
 ## Keeping up with the boilerplate
 

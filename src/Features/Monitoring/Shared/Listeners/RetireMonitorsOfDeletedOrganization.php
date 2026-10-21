@@ -2,8 +2,8 @@
 
 namespace Features\Monitoring\Shared\Listeners;
 
-use App\Models\Organization;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Tenant\DeleteOrganization\Events\OrganizationDeleted;
 
 /**
  * Organizations are soft deleted (through the API or a GDPR erasure), which
@@ -11,8 +11,8 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
  */
 class RetireMonitorsOfDeletedOrganization
 {
-    public function handle(Organization $organization): void
+    public function handle(OrganizationDeleted $event): void
     {
-        Monitor::query()->forOrganization($organization->id)->delete();
+        Monitor::query()->forOrganization($event->organization->id)->delete();
     }
 }

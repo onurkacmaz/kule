@@ -3,14 +3,21 @@
 namespace Features\Monitoring\Shared\Compliance;
 
 use App\Models\User;
+use Features\Compliance\Shared\Contracts\ExportsUserData;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 
 /**
- * Monitoring data linked to a user, added to the boilerplate's GDPR export.
+ * Monitoring data linked to a user, added to the boilerplate's GDPR export
+ * (export and download) as the "monitoring" section.
  */
-final class MonitoringDataExporter
+final class MonitoringDataExporter implements ExportsUserData
 {
+    public function section(): string
+    {
+        return 'monitoring';
+    }
+
     public function export(User $user): array
     {
         return [

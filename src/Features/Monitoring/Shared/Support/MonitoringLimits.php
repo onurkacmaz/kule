@@ -4,6 +4,7 @@ namespace Features\Monitoring\Shared\Support;
 
 use App\Models\Organization;
 use Features\Subscription\Shared\Support\ResourceLimits;
+use Features\Subscription\Shared\Support\UsageTracker;
 
 /**
  * Plan limits and features of the monitoring product, read through the
@@ -35,7 +36,7 @@ final class MonitoringLimits
 
     public function current(string $resource): int
     {
-        return ResourceCounters::count($resource, $this->organization);
+        return (new UsageTracker($this->organization))->getCurrentCount($resource);
     }
 
     public function hasReached(string $resource): bool

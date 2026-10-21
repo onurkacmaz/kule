@@ -3,14 +3,17 @@
 namespace Features\StatusPage;
 
 use App\Models\Organization;
-use Features\Monitoring\Shared\Support\ResourceCounters;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\StatusPage\CreateStatusPage\Providers\CreateStatusPageServiceProvider;
 use Features\StatusPage\DeleteStatusPage\Providers\DeleteStatusPageServiceProvider;
 use Features\StatusPage\GetPublicStatusPage\Providers\GetPublicStatusPageServiceProvider;
 use Features\StatusPage\GetStatusPage\Providers\GetStatusPageServiceProvider;
 use Features\StatusPage\GetStatusPages\Providers\GetStatusPagesServiceProvider;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
+use Features\StatusPage\Shared\Support\StatusPageCache;
 use Features\StatusPage\UpdateStatusPage\Providers\UpdateStatusPageServiceProvider;
+use Features\Subscription\Shared\Support\UsageTracker;
+use Features\Tenant\DeleteOrganization\Events\OrganizationDeleted;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -41,11 +44,19 @@ class StatusPageServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        ResourceCounters::register('status_pages', fn (Organization $organization) => StatusPage::query()->forOrganization($organization->id)->count());
+        UsageTracker::registerCounter('status_pages', fn (Organization $organization) => StatusPage::query()->forOrganization($organization->id)->count());
 
-        Event::listen('eloquent.deleted: '.Organization::class, function (Organization $organization): void {
-            StatusPage::query()->forOrganization($organization->id)->delete();
+        Event::listen(OrganizationDeleted::class, function (OrganizationDeleted $event): void {
+            StatusPage::query()->forOrganization($event->organization->id)->delete();
         });
+
+        // Status changes show on the public pages right away.
+        Monitor::saved(function (Monitor $monitor): void {
+            if ($monitor->wasChanged(['status', 'name', 'is_paused'])) {
+                StatusPageCache::forgetForMonitor($monitor->id);
+            }
+        });
+        Monitor::deleted(fn (Monitor $monitor) => StatusPageCache::forgetForMonitor($monitor->id));
 
         RateLimiter::for('status-page', fn (Request $request) => Limit::perMinute(60)->by('status-page:'.$request->ip()));
     }
