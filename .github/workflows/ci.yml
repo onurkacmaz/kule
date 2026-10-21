@@ -132,32 +132,19 @@ jobs:
       - tests
       - code-quality
       - security
-    # Only deploy from the upstream repository (forks have no deploy hook).
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/laravel-saas-boilerplate'
+    # Deploy main once every check passed. Forks have no deploy hook.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/uptime-monitor'
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
 
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, xml, ctype, iconv, intl, bcmath, pdo_pgsql
-
-      - name: Install Dependencies
-        run: composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
-
-      - name: Build Complete
-        run: |
-          echo "Build and dependency installation completed successfully!"
-          echo "Ready for deployment."
-
-      - name: Trigger Laravel Cloud Deployment
+      - name: Trigger Laravel Cloud deployment
         env:
           DEPLOY_HOOK_URL: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
         run: |
           if [ -z "$DEPLOY_HOOK_URL" ]; then
-            echo "::warning::LARAVEL_CLOUD_DEPLOY_HOOK is not set; skipping deployment."
-            exit 0
+            echo "::error::The LARAVEL_CLOUD_DEPLOY_HOOK secret is not set, so nothing was deployed."
+            exit 1
           fi
-          curl -fsS -o /dev/null -X POST "$DEPLOY_HOOK_URL"
+          curl -fsS --retry 3 -o /dev/null -X POST "$DEPLOY_HOOK_URL"
