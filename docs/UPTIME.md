@@ -135,6 +135,21 @@ queue worker as usual.
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 
+## Deployment
+
+The product runs on Laravel Cloud. The `deploy` job of the CI workflow calls
+the environment's deploy hook after every push to `main`, once tests, code
+style and the security audit passed; a red check deploys nothing.
+
+1. In Laravel Cloud, copy the environment's deploy hook URL and turn off
+   push-to-deploy, so a push is not deployed twice (and not before CI).
+2. Add the URL as the `LARAVEL_CLOUD_DEPLOY_HOOK` repository secret. Without
+   it the job fails, so a missed deployment shows.
+3. Deploy commands: `php artisan migrate --force && php artisan db:seed --force`
+   (the seeders only create or update roles, permissions and plans).
+4. Turn on the scheduler and run a queue worker: checks, alerts and webhooks
+   go through the queue.
+
 ## Keeping up with the boilerplate
 
 The repository keeps the boilerplate's history; pull its improvements with:
@@ -145,6 +160,7 @@ git fetch upstream
 git merge upstream/main
 ```
 
-The only boilerplate file this product changes is `bootstrap/providers.php`
-(one line per module), so merges stay simple. See [BOILERPLATE_GAPS.md](BOILERPLATE_GAPS.md) for what building this
+The only boilerplate files this product changes are `bootstrap/providers.php`
+(one line per module) and the CI workflow (its `deploy` job), so merges stay
+simple. See [BOILERPLATE_GAPS.md](BOILERPLATE_GAPS.md) for what building this
 product taught about the boilerplate.
