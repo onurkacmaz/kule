@@ -17,6 +17,12 @@ use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
+beforeEach(function (): void {
+    // Assertions compare timestamps computed by the code under test and by
+    // the test itself: keep both on the same second.
+    $this->freezeTime();
+});
+
 it('queues a check for every due monitor and meters the requests', function (): void {
     Queue::fake();
 
