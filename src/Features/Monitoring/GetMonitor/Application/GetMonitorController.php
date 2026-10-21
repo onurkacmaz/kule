@@ -27,7 +27,7 @@ class GetMonitorController
 
         return (new MonitorResource($monitor))->withStats($stats)->additional([
             'status' => 'success',
-            'message' => 'Monitor fetched successfully',
+            'message' => __('Monitor fetched successfully'),
         ]);
     }
 }

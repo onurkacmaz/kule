@@ -26,7 +26,7 @@ class GetPublicStatusPageController
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Status page fetched successfully',
+            'message' => __('Status page fetched successfully'),
             'data' => $page,
         ]);
     }

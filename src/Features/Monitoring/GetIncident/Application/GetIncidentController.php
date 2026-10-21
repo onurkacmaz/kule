@@ -24,7 +24,7 @@ class GetIncidentController
 
         return (new IncidentResource($incident))->additional([
             'status' => 'success',
-            'message' => 'Incident fetched successfully',
+            'message' => __('Incident fetched successfully'),
         ]);
     }
 }

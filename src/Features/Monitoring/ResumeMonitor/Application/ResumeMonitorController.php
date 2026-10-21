@@ -34,7 +34,7 @@ class ResumeMonitorController
 
         return (new MonitorResource($monitor))->additional([
             'status' => 'success',
-            'message' => 'Monitor resumed successfully',
+            'message' => __('Monitor resumed successfully'),
         ]);
     }
 }

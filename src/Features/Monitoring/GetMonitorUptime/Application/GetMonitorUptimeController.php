@@ -27,7 +27,7 @@ class GetMonitorUptimeController
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Uptime fetched successfully',
+            'message' => __('Uptime fetched successfully'),
             'data' => $uptime,
         ]);
     }

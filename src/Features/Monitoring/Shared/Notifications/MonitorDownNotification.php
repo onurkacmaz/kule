@@ -27,14 +27,14 @@ class MonitorDownNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("[Down] {$this->monitor->name}")
+            ->subject(__('[Down] :monitor', ['monitor' => $this->monitor->name]))
             ->error()
-            ->greeting('Hello '.$notifiable->name.',')
-            ->line("Your monitor **{$this->monitor->name}** is down.")
-            ->line('Target: '.($this->monitor->url ?? 'heartbeat'))
-            ->line('Cause: '.($this->incident->cause ?? 'Unknown'))
-            ->line("Started at: {$this->startedAt}")
-            ->action('View incident', rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/').'/incidents/'.$this->incident->id);
+            ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
+            ->line(__('Your monitor **:monitor** is down.', ['monitor' => $this->monitor->name]))
+            ->line(__('Target: :target', ['target' => $this->monitor->url ?? __('heartbeat')]))
+            ->line(__('Cause: :cause', ['cause' => $this->incident->cause ?? __('Unknown')]))
+            ->line(__('Started at: :time', ['time' => $this->startedAt]))
+            ->action(__('View incident'), rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/').'/incidents/'.$this->incident->id);
     }
 
     public function toArray(object $notifiable): array

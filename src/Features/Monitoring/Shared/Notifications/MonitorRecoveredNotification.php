@@ -28,14 +28,14 @@ class MonitorRecoveredNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $message = (new MailMessage)
-            ->subject("[Up] {$this->monitor->name}")
+            ->subject(__('[Up] :monitor', ['monitor' => $this->monitor->name]))
             ->success()
-            ->greeting('Hello '.$notifiable->name.',')
-            ->line("Your monitor **{$this->monitor->name}** is back up.")
-            ->line("Recovered at: {$this->recoveredAt}");
+            ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
+            ->line(__('Your monitor **:monitor** is back up.', ['monitor' => $this->monitor->name]))
+            ->line(__('Recovered at: :time', ['time' => $this->recoveredAt]));
 
         if ($this->incident) {
-            $message->line('Downtime: '.$this->formatDuration($this->incident->durationInSeconds()));
+            $message->line(__('Downtime: :duration', ['duration' => $this->formatDuration($this->incident->durationInSeconds())]));
         }
 
         return $message;

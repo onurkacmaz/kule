@@ -27,7 +27,7 @@ class GetStatusPagesController
 
         return $pages->toResourceCollection(StatusPageResource::class)->additional([
             'status' => 'success',
-            'message' => 'Status pages fetched successfully',
+            'message' => __('Status pages fetched successfully'),
         ]);
     }
 }

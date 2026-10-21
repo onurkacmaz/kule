@@ -40,7 +40,7 @@ class CreateMonitorController
 
         return (new MonitorResource($monitor))->additional([
             'status' => 'success',
-            'message' => 'Monitor created successfully',
+            'message' => __('Monitor created successfully'),
         ])->response()->setStatusCode(Response::HTTP_CREATED);
     }
 }

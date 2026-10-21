@@ -34,7 +34,7 @@ class UpdateStatusPageController
 
         return (new StatusPageResource($page))->additional([
             'status' => 'success',
-            'message' => 'Status page updated successfully',
+            'message' => __('Status page updated successfully'),
         ]);
     }
 }

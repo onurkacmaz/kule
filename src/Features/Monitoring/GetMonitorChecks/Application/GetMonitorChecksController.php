@@ -30,7 +30,7 @@ class GetMonitorChecksController
 
         return $checks->toResourceCollection(MonitorCheckResource::class)->additional([
             'status' => 'success',
-            'message' => 'Checks fetched successfully',
+            'message' => __('Checks fetched successfully'),
         ]);
     }
 }

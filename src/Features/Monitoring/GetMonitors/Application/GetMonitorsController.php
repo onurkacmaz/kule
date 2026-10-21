@@ -51,7 +51,7 @@ class GetMonitorsController
 
         return $resources->additional([
             'status' => 'success',
-            'message' => 'Monitors fetched successfully',
+            'message' => __('Monitors fetched successfully'),
         ]);
     }
 

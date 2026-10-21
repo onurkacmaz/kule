@@ -24,7 +24,7 @@ class GetMonitoringUsageController
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Monitoring usage fetched successfully',
+            'message' => __('Monitoring usage fetched successfully'),
             'data' => $usage,
         ]);
     }
