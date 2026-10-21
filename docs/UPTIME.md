@@ -23,8 +23,8 @@ Both follow the boilerplate's vertical slice layout
 | Plans (`limits`, `features`) | Monitor and status page quotas, minimum check interval, check retention, Pro-only heartbeat monitors and branding |
 | `subscription.required`, `rate.limit` | Creating monitors and status pages needs a subscription; every authenticated endpoint is rate limited per plan |
 | Usage tracking | Outgoing check requests are metered as `checks`; monitors and status pages are counted in `GET /api/v1/usage` |
-| Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate |
-| SSRF guard | Monitor URLs are validated when saved and re-checked before every request |
+| Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate, listed by `GET /api/v1/webhooks/events` |
+| SSRF guard | Monitor URLs are validated when saved (`SafeUrl`) and re-checked before every request (`UrlGuard`) |
 | Audit trail | Every write request is audited automatically; state changes are audited by the module |
 | Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles) and `custom_branding` flags |
 | GDPR | Monitors created and incidents acknowledged by a user are part of their export; erased organizations stop being monitored |
@@ -34,8 +34,9 @@ Both follow the boilerplate's vertical slice layout
 
 ## Plans
 
-`MonitoringSeeder` (called by `DatabaseSeeder`) merges these limits and features
-into the boilerplate's plans:
+The module adds these limits and features to the boilerplate's plans
+(`PlanSeeder::extend()`), and `MonitoringSeeder`, which `db:seed` runs after the
+core seeders, creates the permissions:
 
 | | Free | Pro |
 |---|---|---|
@@ -46,8 +47,23 @@ into the boilerplate's plans:
 | Heartbeat monitors | – | ✓ |
 | Status page branding | – | ✓ |
 
-Organizations without a plan value fall back to `monitoring.defaults`
-(`src/Features/Monitoring/Config/monitoring.php`). A limit of `-1` means unlimited.
+Plans without one of these limits, and organizations without a subscription,
+fall back to `monitoring.defaults` (`src/Features/Monitoring/Config/monitoring.php`,
+registered with `ResourceLimits::registerDefault()`). A limit of `-1` means
+unlimited. Monitors and status pages also appear in the boilerplate's
+`GET /api/v1/usage`.
+
+### Plan changes
+
+When an organization's plan changes (`OrganizationSubscriptionChanged`), its
+monitors and status pages are brought in line with the new plan. Nothing is
+deleted:
+- Monitors above the limit are paused, newest first, and so are heartbeat monitors on plans without them. Each is audited as `monitor.paused_by_plan`.
+- Intervals below the plan's minimum are raised to it.
+- Public status pages above the limit are unpublished, newest first.
+
+Resuming such a monitor or publishing such a page answers `402` until the plan
+allows it; an upgrade does not resume anything by itself.
 
 ## API
 
@@ -58,18 +74,18 @@ shown (owners and admins hold every permission).
 | Method | Endpoint | Permission |
 |--------|----------|------------|
 | `GET` | `/api/v1/monitors` (`search`, `status`, `type`, `paused`) | – |
-| `POST` | `/api/v1/monitors` | `monitors.manage`, quota `monitors` |
+| `POST` | `/api/v1/monitors` | `monitors.manage`, `limit:monitors` |
 | `GET` | `/api/v1/monitors/{id}` (availability over 24 h / 7 d / 30 d) | – |
 | `PUT` | `/api/v1/monitors/{id}` | `monitors.manage` |
 | `DELETE` | `/api/v1/monitors/{id}` | `monitors.manage` |
-| `POST` | `/api/v1/monitors/{id}/pause`, `/resume` | `monitors.manage` |
+| `POST` | `/api/v1/monitors/{id}/pause`, `/resume` (`402` when the plan does not cover the monitor) | `monitors.manage` |
 | `GET` | `/api/v1/monitors/{id}/checks` (`status`) | – |
 | `GET` | `/api/v1/monitors/{id}/uptime?days=30` (days in the organization timezone) | – |
 | `GET` | `/api/v1/incidents` (`status`, `monitor_id`), `/api/v1/incidents/{id}` | – |
 | `POST` | `/api/v1/incidents/{id}/acknowledge` | `incidents.manage` |
 | `GET` | `/api/v1/monitoring/usage` | – |
 | `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
-| `POST` | `/api/v1/status-pages` | `status-pages.manage`, quota `status_pages` |
+| `POST` | `/api/v1/status-pages` | `status-pages.manage`, `limit:status_pages` |
 | `PUT`, `DELETE` | `/api/v1/status-pages/{id}` | `status-pages.manage` |
 | `GET` | `/api/v1/public/status-pages/{slug}` | public |
 | `GET`, `POST`, `HEAD` | `/api/v1/heartbeats/{token}` | public |
@@ -128,7 +144,6 @@ git fetch upstream
 git merge upstream/main
 ```
 
-The only boilerplate files this product changes are `bootstrap/providers.php`
-and `database/seeders/DatabaseSeeder.php` (one line per module), so merges stay
-simple. See [BOILERPLATE_GAPS.md](BOILERPLATE_GAPS.md) for what building this
+The only boilerplate file this product changes is `bootstrap/providers.php`
+(one line per module), so merges stay simple. See [BOILERPLATE_GAPS.md](BOILERPLATE_GAPS.md) for what building this
 product taught about the boilerplate.

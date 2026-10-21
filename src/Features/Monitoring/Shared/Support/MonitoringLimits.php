@@ -8,7 +8,7 @@ use Features\Subscription\Shared\Support\UsageTracker;
 
 /**
  * Plan limits and features of the monitoring product, read through the
- * boilerplate's ResourceLimits with this module's own defaults.
+ * boilerplate's ResourceLimits (with the defaults the module registers).
  */
 final class MonitoringLimits
 {
@@ -28,8 +28,7 @@ final class MonitoringLimits
      */
     public function limit(string $resource): int
     {
-        $default = config("monitoring.defaults.{$resource}");
-        $limit = $this->limits->getLimit($resource, $default);
+        $limit = $this->limits->getLimit($resource);
 
         return is_numeric($limit) ? (int) $limit : -1;
     }

@@ -1,10 +1,14 @@
 <?php
 
-namespace Features\Monitoring\Shared\Rules;
+namespace Infrastructure\Security\Rules;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
+/**
+ * An IPv4 or IPv6 address, or a CIDR range, as accepted by `ip.whitelist`
+ * and IpWhitelist::allows().
+ */
 class IpOrCidr implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void

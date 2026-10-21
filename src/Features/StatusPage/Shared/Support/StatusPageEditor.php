@@ -14,13 +14,24 @@ use InvalidArgumentException;
  */
 final class StatusPageEditor
 {
+    public function __construct(
+        private readonly StatusPagePlanReconciler $reconciler
+    ) {}
+
     /**
      * @throws InvalidArgumentException
      */
     public function apply(Organization $organization, StatusPage $page, array $data): StatusPage
     {
+        $wasPublic = $page->exists && $page->getOriginal('is_public');
+
         $page->fill(Arr::only($data, ['title', 'slug', 'description', 'is_public']));
         $page->organization_id = $organization->id;
+
+        // Pages unpublished after a downgrade stay private until the plan allows them.
+        if ($page->is_public && ! $wasPublic && ! $this->reconciler->canPublish($organization, $page)) {
+            throw new InvalidArgumentException('Your plan does not allow more public status pages.', 402);
+        }
 
         if (array_key_exists('branding', $data)) {
             $branding = array_filter((array) $data['branding'], fn ($value) => $value !== null && $value !== '');

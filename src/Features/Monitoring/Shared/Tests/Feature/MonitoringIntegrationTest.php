@@ -4,17 +4,17 @@ use App\Models\Organization;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Features\Acl\Shared\Support\SystemRoles;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
-use Features\Monitoring\Infrastructure\Middleware\EnforceResourceQuota;
 use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Features\Monitoring\Shared\Support\MonitoringPermissions;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
 use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
+use Features\Subscription\Infrastructure\Eloquent\Models\Subscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Infrastructure\Tenant\TenantContext;
 use Tests\TestCase;
 
@@ -89,10 +89,24 @@ it('grants permissions through the boilerplate ACL API', function (): void {
     $api($member)->postJson('/api/v1/monitors', ['name' => 'Website', 'url' => 'https://example.com'])->assertCreated();
 });
 
-it('rejects quota checks without a tenant', function (): void {
-    $request = Request::create('/');
+it('falls back to the module limits for plans that do not define them', function (): void {
+    [$owner, $organization] = MonitoringFixtures::organization();
+    $plan = Plan::factory()->create(['limits' => ['users' => 10], 'features' => []]);
+    Subscription::query()->where('organization_id', $organization->id)->update(['plan_id' => $plan->id]);
+    Monitor::factory()->count(3)->forOrganization($organization)->create();
 
-    expect((new EnforceResourceQuota)->handle($request, fn () => response('ok'), 'monitors')->getStatusCode())->toBe(403);
+    $this->actingAs($owner, 'sanctum')->withHeader('X-Organization-Id', $organization->id)
+        ->postJson('/api/v1/monitors', ['name' => 'Fourth', 'url' => 'https://example.com'])
+        ->assertStatus(429)
+        ->assertJsonPath('resource', 'monitors')
+        ->assertJsonPath('limit', 3);
+});
+
+it('seeds the module through the boilerplate seeder', function (): void {
+    $this->seed(DatabaseSeeder::class);
+
+    expect(Plan::query()->where('slug', 'pro-monthly')->sole()->limits['monitors'])->toBe(50)
+        ->and(Permission::query()->withoutOrganization()->whereNull('organization_id')->whereIn('slug', array_keys(MonitoringPermissions::definitions()))->count())->toBe(3);
 });
 
 it('counts monitors and status pages in the boilerplate usage summary', function (): void {

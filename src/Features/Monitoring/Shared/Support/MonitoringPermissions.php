@@ -49,10 +49,7 @@ final class MonitoringPermissions
     {
         // System permissions have no organization; the tenant context would
         // otherwise stamp the current organization on the new records.
-        $organization = TenantContext::getOrganization();
-        TenantContext::setOrganization(null);
-
-        try {
+        TenantContext::runWithoutTenant(function (): void {
             foreach (self::definitions() as $slug => $definition) {
                 Permission::query()
                     ->withoutOrganization()
@@ -61,8 +58,6 @@ final class MonitoringPermissions
                         $definition,
                     );
             }
-        } finally {
-            TenantContext::setOrganization($organization);
-        }
+        });
     }
 }

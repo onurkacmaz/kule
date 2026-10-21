@@ -3,9 +3,9 @@
 namespace Features\Monitoring\Shared\Support;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
-use Features\Webhooks\Shared\Support\WebhookUrlGuard;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Infrastructure\Security\Support\UrlGuard;
 use Throwable;
 
 /**
@@ -42,7 +42,7 @@ class MonitorProbe
     {
         // The URL was validated when the monitor was saved, but DNS may have
         // changed since: refuse to reach private networks (SSRF).
-        if (! $monitor->url || ! WebhookUrlGuard::isAllowed($monitor->url)) {
+        if (! $monitor->url || ! UrlGuard::isAllowed($monitor->url)) {
             return CheckResult::down('The URL is not a public http(s) address.');
         }
 
