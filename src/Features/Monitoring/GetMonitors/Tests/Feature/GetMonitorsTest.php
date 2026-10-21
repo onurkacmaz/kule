@@ -1,8 +1,12 @@
 <?php
 
+use App\Models\OrganizationSetting;
+use Carbon\Carbon;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Infrastructure\Eloquent\Models\MonitorCheck;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -49,4 +53,49 @@ it('paginates', function (): void {
         ->assertJsonPath('meta.per_page', 2)
         ->assertJsonPath('meta.current_page', 2)
         ->assertJsonCount(1, 'data');
+});
+
+it('leaves uptime out unless it is asked for', function (): void {
+    Monitor::factory()->forOrganization($this->organization)->create();
+
+    expect(($this->api)()->getJson('/api/v1/monitors')->json('data.0'))->not->toHaveKey('uptime');
+
+    ($this->api)()->getJson('/api/v1/monitors?include=everything')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('include');
+});
+
+it('includes 30 days of uptime per monitor in the organization timezone', function (): void {
+    // 2026-10-20 00:10 in Kolkata (UTC+5:30) is 2026-10-19 18:40 UTC.
+    $this->travelTo(Carbon::parse('2026-10-20 12:00:00', 'UTC'));
+    OrganizationSetting::factory()->create(['organization_id' => $this->organization->id, 'timezone' => 'Asia/Kolkata', 'feature_flags' => null]);
+
+    $website = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'A Website']);
+    $api = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'B API']);
+
+    MonitorCheck::factory()->forMonitor($website)->create(['checked_at' => Carbon::parse('2026-10-19 18:40:00', 'UTC')]);
+    MonitorCheck::factory()->forMonitor($website)->failed()->create(['checked_at' => Carbon::parse('2026-10-20 09:00:00', 'UTC')]);
+    MonitorCheck::factory()->forMonitor($website)->create(['checked_at' => Carbon::parse('2026-10-19 18:20:00', 'UTC')]);
+    MonitorCheck::factory()->forMonitor($website)->create(['checked_at' => Carbon::parse('2026-08-01 12:00:00', 'UTC')]);
+
+    $response = ($this->api)()->getJson('/api/v1/monitors?include=uptime')->assertOk();
+
+    expect($response->json('data.0.uptime.timezone'))->toBe('Asia/Kolkata')
+        ->and($response->json('data.0.uptime.days'))->toHaveCount(30)
+        ->and($response->json('data.0.uptime.uptime_percentage'))->toEqual(66.667)
+        ->and($response->json('data.0.uptime.days.28'))->toBe(['date' => '2026-10-19', 'checks' => 1, 'failed' => 0, 'uptime_percentage' => 100])
+        ->and($response->json('data.0.uptime.days.29'))->toBe(['date' => '2026-10-20', 'checks' => 2, 'failed' => 1, 'uptime_percentage' => 50])
+        ->and($response->json('data.1.uptime.uptime_percentage'))->toBeNull()
+        ->and(collect($response->json('data.1.uptime.days'))->sum('checks'))->toBe(0);
+});
+
+it('computes the uptime of a whole page with one query', function (): void {
+    $monitors = Monitor::factory()->count(5)->forOrganization($this->organization)->create();
+    $monitors->each(fn (Monitor $monitor) => MonitorCheck::factory()->forMonitor($monitor)->create(['checked_at' => now()->subDay()]));
+
+    DB::enableQueryLog();
+    ($this->api)()->getJson('/api/v1/monitors?include=uptime')->assertOk()->assertJsonCount(5, 'data');
+    $checkQueries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'monitor_checks'));
+
+    expect($checkQueries)->toHaveCount(1);
 });

@@ -35,6 +35,7 @@ class PublicStatusPageBuilder
 
         /** @var Collection<int, Monitor> $monitors */
         $monitors = $page->monitors()->withoutOrganization()->where('is_paused', false)->get();
+        $history = $this->calculator->dailyFor($monitors->pluck('id'), self::HISTORY_DAYS, $preferences->timezone());
 
         return [
             'title' => $page->title,
@@ -50,7 +51,7 @@ class PublicStatusPageBuilder
                 'uptime_percentage' => $this->calculator->stats($monitor, now()->subDays(self::HISTORY_DAYS), now())['uptime_percentage'],
                 'history' => array_map(
                     fn (array $day) => ['date' => $day['date'], 'uptime_percentage' => $day['uptime_percentage']],
-                    $this->calculator->daily($monitor, self::HISTORY_DAYS, $preferences->timezone()),
+                    $history[$monitor->id],
                 ),
             ])->values()->all(),
             'incidents' => $this->incidents($monitors),

@@ -71,17 +71,73 @@ class UptimeCalculator
      */
     public function daily(Monitor $monitor, int $days, string $timezone): array
     {
-        $today = CarbonImmutable::now($timezone)->startOfDay();
-        $result = [];
+        return $this->dailyFor([$monitor->id], $days, $timezone)[$monitor->id];
+    }
 
+    /**
+     * Availability per calendar day of several monitors, with one query.
+     *
+     * Each check is put in its day by comparing it with the day boundaries of
+     * the timezone (computed here, so it works on every database and for
+     * timezones with half-hour offsets).
+     *
+     * @param  iterable<string>  $monitorIds
+     * @return array<string, list<array{date: string, checks: int, failed: int, uptime_percentage: float|null, avg_response_time_ms: int|null}>>
+     */
+    public function dailyFor(iterable $monitorIds, int $days, string $timezone): array
+    {
+        $ids = collect($monitorIds)->values()->all();
+        $today = CarbonImmutable::now($timezone)->startOfDay();
+
+        /** @var list<array{date: string, from: CarbonImmutable, to: CarbonImmutable}> $windows */
+        $windows = [];
         for ($offset = $days - 1; $offset >= 0; $offset--) {
             $start = $today->subDays($offset);
-            $end = $start->endOfDay();
+            $windows[] = ['date' => $start->toDateString(), 'from' => $start->utc(), 'to' => $start->endOfDay()->utc()];
+        }
 
-            $result[] = [
-                'date' => $start->toDateString(),
-                ...$this->stats($monitor, $start->utc(), $end->utc()),
-            ];
+        $rows = collect();
+
+        if ($ids !== [] && $windows !== []) {
+            $cases = [];
+            $bindings = [];
+            foreach ($windows as $index => $window) {
+                $cases[] = "when checked_at >= ? and checked_at <= ? then {$index}";
+                array_push($bindings, $window['from'], $window['to']);
+            }
+
+            $rows = MonitorCheck::query()
+                ->withoutOrganization()
+                ->whereIn('monitor_id', $ids)
+                ->whereBetween('checked_at', [$windows[0]['from'], end($windows)['to']])
+                ->selectRaw(
+                    'monitor_id, case '.implode(' ', $cases).' end as day_index, count(*) as total, '
+                    .'sum(case when status = ? then 1 else 0 end) as up_count, avg(response_time_ms) as avg_ms',
+                    [...$bindings, CheckStatus::UP->value]
+                )
+                ->groupByRaw('monitor_id, day_index')
+                ->toBase()
+                ->get()
+                ->groupBy('monitor_id');
+        }
+
+        $result = [];
+        foreach ($ids as $id) {
+            $byDay = ($rows[$id] ?? collect())->keyBy(fn ($row) => (int) $row->day_index);
+
+            $result[$id] = array_map(function (int $index) use ($windows, $byDay) {
+                $row = $byDay[$index] ?? null;
+                $total = (int) ($row->total ?? 0);
+                $up = (int) ($row->up_count ?? 0);
+
+                return [
+                    'date' => $windows[$index]['date'],
+                    'checks' => $total,
+                    'failed' => $total - $up,
+                    'uptime_percentage' => $total > 0 ? round($up / $total * 100, 3) : null,
+                    'avg_response_time_ms' => $row?->avg_ms !== null ? (int) round((float) $row->avg_ms) : null,
+                ];
+            }, array_keys($windows));
         }
 
         return $result;
