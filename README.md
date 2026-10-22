@@ -298,7 +298,10 @@ Tests check that every message, in the core and in modules, has a Turkish transl
 4. Call `POST /api/v1/subscriptions` with a `plan_id`:
    - Paid plans return a Stripe Checkout URL.
    - Free plans are activated immediately.
-   - New organizations are subscribed to the free plan automatically when one exists.
+   - New organizations are subscribed to the free plan automatically when one exists. When none does (the
+     plans were seeded after the first sign-ups), a warning is logged; seed the plans, then run
+     `php artisan subscriptions:assign-free-plan` (`--dry-run` lists them first) to put every organization
+     without an active plan on the free plan.
 
 ### Plan limits for your own resources
 
