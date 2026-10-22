@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Placeholder `broadcastOn()` methods were removed from events that are not broadcastable.
 - Feature routes skipped the `api` middleware group. Malformed UUIDs caused database errors instead of 404 responses.
 - Error responses could use an invalid HTTP status code (`0`). Unbounded `per_page` values were accepted.
+- An organization created while no free plan existed (the plan catalogue not seeded yet) was left without a plan, silently. A warning is now logged, and `php artisan subscriptions:assign-free-plan` puts such organizations on the free plan. A failed free-plan subscription can no longer abort the registration's transaction.
 
 ### Added
 - Logout, password reset, e-mail verification and change-password endpoints.
