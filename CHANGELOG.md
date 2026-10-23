@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- The product is named Kule (kule.watch). `.env.example` sets `APP_NAME` (used by e-mails) and `WEBHOOKS_USER_AGENT`, and uptime checks identify themselves as `Kule/1.0 (+https://kule.watch)`, so the owners of monitored sites can see where the requests come from.
+
 ### Removed
 - The deploy job of the CI workflow (a Laravel Cloud deploy hook). Laravel Cloud deploys on push by itself, and an application built on the boilerplate has its own deployment.
 

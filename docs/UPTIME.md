@@ -1,4 +1,4 @@
-# Uptime Monitor
+# Kule
 
 A multi-tenant uptime monitoring and status page product built on top of
 [laravel-saas-boilerplate](https://github.com/onurkacmaz/laravel-saas-boilerplate).
@@ -131,7 +131,7 @@ queue worker as usual.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MONITORING_USER_AGENT` | `UptimeMonitor/1.0` | User agent of check requests |
+| `MONITORING_USER_AGENT` | `Kule/1.0 (+https://kule.watch)` | User agent of check requests |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 

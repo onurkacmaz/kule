@@ -8,7 +8,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'user_agent' => env('MONITORING_USER_AGENT', 'UptimeMonitor/1.0'),
+    'user_agent' => env('MONITORING_USER_AGENT', 'Kule/1.0 (+https://kule.watch)'),
 
     // Number of due monitors dispatched per scheduler run.
     'dispatch_batch_size' => (int) env('MONITORING_DISPATCH_BATCH_SIZE', 500),
