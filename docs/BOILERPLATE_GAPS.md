@@ -26,6 +26,7 @@ instead of its workaround:
 | Gaps 1–9 | [#11](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/11) to [#16](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/16) |
 | Smaller points | [#17](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/17) to [#20](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/20) |
 | Found while building the frontend | [#21](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/21) to [#23](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/23) |
+| Found in a billing review | [#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26) |
 
 Legend: 🔴 the feature looked available but did not work for applications ·
 🟠 an extension point was missing, so a workaround was needed · 🟡 friction or
@@ -86,6 +87,23 @@ backend-for-frontend). Building it showed three more gaps:
 One gap was the product's own: listing monitors gave no availability, so the
 frontend fetched it once per row. `GET /monitors?include=uptime` now adds 30
 days per monitor, computed for the whole page with one query.
+
+## Found in a billing review
+
+Preparing Kule for paid customers, a review of the Stripe integration found
+four problems in the boilerplate's Subscription module. All four were fixed
+upstream in [boilerplate#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26), and the product takes them as they are:
+
+| Gap | Problem | What the product uses now |
+|-----|---------|---------------------------|
+| 🔴 Plan changes | Moving between paid plans (monthly to yearly) opened a second checkout and canceled the old subscription at once: the unused part was lost. Cashier 16 could not swap prices at all, since `subscription_items` lacked its meter columns. | The price changes in place, prorated by Stripe. |
+| 🔴 Downgrades | Moving to the free plan canceled the paid subscription at once, and an organization whose paid subscription ended had no plan. | The paid plan runs to the end of its period; then the free plan takes over, and the downgrade listeners pause what no longer fits. |
+| 🟠 Customer portal | Customers could not update their card or download invoices. | `POST /api/v1/subscriptions/portal`, behind the "Manage billing" button. |
+| 🟠 Webhook signatures | Unsigned Stripe webhooks were accepted when `STRIPE_WEBHOOK_SECRET` was empty. | Production refuses them until it is set. |
+
+The free-plan fallback uses `AssignFreePlan`, which the product had already
+built (for organizations created before the plans were seeded). It now lives
+upstream too.
 
 ### Plan downgrades
 

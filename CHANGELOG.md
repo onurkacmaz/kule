@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- The billing fixes of [boilerplate#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26):
+  - Paid plans now change in place, prorated.
+  - A downgrade to Free takes effect at the end of the paid period, and the free plan takes over when a paid subscription ends.
+  - `POST /api/v1/subscriptions/portal` opens the Stripe Customer Portal.
+  - Production refuses unsigned Stripe webhooks.
+  - `subscription_items` gets the meter columns Cashier 16 needs to swap prices.
 - Incidents can be renamed (`PUT /api/v1/incidents/{id}` with `title`); the title is shown instead of the monitor's name, `null` goes back to it.
 - Incident updates: `POST /api/v1/incidents/{id}/updates` posts a status (`investigating`, `identified`, `monitoring`, `resolved`) and a message, `PUT` and `DELETE /api/v1/incidents/{id}/updates/{update}` fix or remove one. `GET /api/v1/incidents/{id}` lists them, and the public status pages show each incident's title and updates, refreshed at once. They need the `incidents.manage` permission and are part of the author's GDPR export.
 
