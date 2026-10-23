@@ -27,8 +27,8 @@ Both follow the boilerplate's vertical slice layout
 | SSRF guard | Monitor URLs are validated when saved (`SafeUrl`) and re-checked before every request (`UrlGuard`) |
 | Audit trail | Every write request is audited automatically; state changes are audited by the module |
 | Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles) and `custom_branding` flags |
-| GDPR | Monitors created and incidents acknowledged by a user are part of their export; erased organizations stop being monitored |
-| Cache service | Public status pages are cached and forgotten when the page or its monitors change |
+| GDPR | Monitors created, incidents acknowledged and incident updates posted by a user are part of their export; erased organizations stop being monitored |
+| Cache service | Public status pages are cached and forgotten when the page, its monitors or their incidents' titles and updates change |
 | `security.check`, `throttle` | Public status pages |
 | Scramble | The new endpoints appear in `/docs/api` with the tenant header |
 | Localization | Answers in English or Turkish (`Accept-Language`); the modules' texts are in `src/Features/*/lang/tr.json`, and alerts follow each recipient's language |
@@ -84,6 +84,9 @@ shown (owners and admins hold every permission).
 | `GET` | `/api/v1/monitors/{id}/uptime?days=30` (days in the organization timezone) | – |
 | `GET` | `/api/v1/incidents` (`status`, `monitor_id`), `/api/v1/incidents/{id}` | – |
 | `POST` | `/api/v1/incidents/{id}/acknowledge` | `incidents.manage` |
+| `PUT` | `/api/v1/incidents/{id}` (`title`, `null` for the monitor's name) | `incidents.manage` |
+| `POST` | `/api/v1/incidents/{id}/updates` (`status`, `message`) | `incidents.manage` |
+| `PUT`, `DELETE` | `/api/v1/incidents/{id}/updates/{update}` | `incidents.manage` |
 | `GET` | `/api/v1/monitoring/usage` | – |
 | `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
 | `POST` | `/api/v1/status-pages` | `status-pages.manage`, `limit:status_pages` |
@@ -109,11 +112,22 @@ curl -X POST http://localhost/api/v1/monitors \
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
 
+### Incidents
+
+An incident can be given a `title`, shown instead of the monitor's name. The
+team keeps visitors informed by posting **updates** on it: a `status`
+(`investigating`, `identified`, `monitoring` or `resolved`) and a `message` of
+up to 5,000 characters. Updates can be posted on open and resolved incidents,
+edited and deleted; `GET /api/v1/incidents/{id}` lists them newest first. The
+status of an update is what the team says: the incident itself is still
+resolved by the monitor coming back up.
+
 ### Status pages
 
 A status page shows the chosen monitors in order, with their status, 30-day
-uptime and daily history, and the open and recently resolved incidents.
-Visitors never see URLs, error messages or identifiers of the checks.
+uptime and daily history, and the open and recently resolved incidents with
+their title and updates. Visitors never see URLs, error messages or
+identifiers of the checks.
 Branding (`logo_url`, `accent_color`) needs a Pro plan, and is shown once the
 organization turned the `custom_branding` flag on.
 

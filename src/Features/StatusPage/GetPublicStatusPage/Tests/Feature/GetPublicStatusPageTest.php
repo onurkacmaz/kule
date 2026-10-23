@@ -2,6 +2,7 @@
 
 use App\Models\OrganizationSetting;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Infrastructure\Eloquent\Models\IncidentUpdate;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\MonitorCheck;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
@@ -60,6 +61,29 @@ it('shows the public status without authentication', function (): void {
     expect($response->getContent())->not->toContain('internal-name')
         ->not->toContain('10.0.0.12')
         ->not->toContain($this->organization->id);
+});
+
+it('shows the title of incidents and the updates posted on them', function (): void {
+    $api = Monitor::factory()->forOrganization($this->organization)->down()->create(['name' => 'API']);
+    showOnPage($this->page, $api);
+    $incident = Incident::factory()->forMonitor($api)->create(['title' => 'Payments are failing', 'started_at' => now()->subHour()]);
+    IncidentUpdate::factory()->forIncident($incident)->create(['status' => 'investigating', 'message' => 'Looking into it.', 'created_at' => now()->subMinutes(50)]);
+    IncidentUpdate::factory()->forIncident($incident)->create(['status' => 'identified', 'message' => 'A bad deploy, rolling back.', 'created_at' => now()->subMinutes(20)]);
+    Incident::factory()->forMonitor($api)->resolved()->create(['started_at' => now()->subDays(2)]);
+
+    $this->getJson('/api/v1/public/status-pages/acme')
+        ->assertOk()
+        ->assertJsonPath('data.incidents.0.title', 'Payments are failing')
+        ->assertJsonPath('data.incidents.0.monitor', 'API')
+        ->assertJsonCount(2, 'data.incidents.0.updates')
+        ->assertJsonPath('data.incidents.0.updates.0', [
+            'status' => 'identified',
+            'message' => 'A bad deploy, rolling back.',
+            'created_at' => now()->subMinutes(20)->toIso8601String(),
+        ])
+        ->assertJsonPath('data.incidents.0.updates.1.status', 'investigating')
+        ->assertJsonPath('data.incidents.1.title', null)
+        ->assertJsonPath('data.incidents.1.updates', []);
 });
 
 it('summarizes the overall status', function (array $statuses, string $expected): void {
@@ -145,6 +169,31 @@ it('caches the public page until the page or its monitors change', function (): 
 
     $monitor->delete();
     $show()->assertJsonPath('data.monitors', []);
+});
+
+it('shows renamed incidents and their updates right away', function (): void {
+    config(['monitoring.status_page_cache_seconds' => 300]);
+    $monitor = Monitor::factory()->forOrganization($this->organization)->down()->create();
+    showOnPage($this->page, $monitor);
+    $incident = Incident::factory()->forMonitor($monitor)->create();
+    $api = fn () => $this->actingAs($this->owner, 'sanctum')->withHeader('X-Organization-Id', $this->organization->id);
+    $show = fn () => $this->getJson('/api/v1/public/status-pages/acme')->assertOk();
+
+    $show()->assertJsonPath('data.incidents.0.title', null);
+
+    $api()->putJson("/api/v1/incidents/{$incident->id}", ['title' => 'Website is down'])->assertOk();
+    $show()->assertJsonPath('data.incidents.0.title', 'Website is down');
+
+    $updateId = $api()->postJson("/api/v1/incidents/{$incident->id}/updates", ['status' => 'investigating', 'message' => 'Looking into it.'])
+        ->assertCreated()
+        ->json('data.id');
+    $show()->assertJsonPath('data.incidents.0.updates.0.message', 'Looking into it.');
+
+    $api()->putJson("/api/v1/incidents/{$incident->id}/updates/{$updateId}", ['status' => 'monitoring'])->assertOk();
+    $show()->assertJsonPath('data.incidents.0.updates.0.status', 'monitoring');
+
+    $api()->deleteJson("/api/v1/incidents/{$incident->id}/updates/{$updateId}")->assertNoContent();
+    $show()->assertJsonPath('data.incidents.0.updates', []);
 });
 
 it('removes the status pages of deleted organizations', function (): void {

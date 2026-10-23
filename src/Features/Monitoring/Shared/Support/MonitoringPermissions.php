@@ -33,7 +33,7 @@ final class MonitoringPermissions
             ],
             self::MANAGE_INCIDENTS => [
                 'name' => 'Manage incidents',
-                'description' => 'Acknowledge incidents.',
+                'description' => 'Acknowledge, rename and post updates on incidents.',
             ],
             self::MANAGE_STATUS_PAGES => [
                 'name' => 'Manage status pages',

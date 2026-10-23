@@ -5,6 +5,7 @@ namespace Features\Monitoring\Shared\Compliance;
 use App\Models\User;
 use Features\Compliance\Shared\Contracts\ExportsUserData;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Infrastructure\Eloquent\Models\IncidentUpdate;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 
 /**
@@ -43,6 +44,18 @@ final class MonitoringDataExporter implements ExportsUserData
                     'monitor_id' => $incident->monitor_id,
                     'note' => $incident->acknowledgement_note,
                     'acknowledged_at' => $incident->acknowledged_at?->toIso8601String(),
+                ])->values()->all(),
+            'incident_updates_posted' => IncidentUpdate::query()->withoutOrganization()
+                ->where('created_by', $user->id)
+                ->latest()
+                ->get()
+                ->map(fn (IncidentUpdate $update) => [
+                    'id' => $update->id,
+                    'organization_id' => $update->organization_id,
+                    'incident_id' => $update->incident_id,
+                    'status' => $update->status->value,
+                    'message' => $update->message,
+                    'created_at' => $update->created_at?->toIso8601String(),
                 ])->values()->all(),
         ];
     }

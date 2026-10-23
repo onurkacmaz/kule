@@ -7,6 +7,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Features\Acl\Shared\Support\SystemRoles;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Infrastructure\Eloquent\Models\IncidentUpdate;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Features\Monitoring\Shared\Support\MonitoringPermissions;
@@ -140,7 +141,9 @@ it('retires the monitors of deleted organizations', function (): void {
 it('adds monitoring data to the GDPR export and download', function (): void {
     [$owner, $organization] = MonitoringFixtures::organization();
     $monitor = Monitor::factory()->forOrganization($organization)->create(['created_by' => $owner->id, 'name' => 'Website']);
-    Incident::factory()->forMonitor($monitor)->create(['acknowledged_by' => $owner->id, 'acknowledged_at' => now(), 'acknowledgement_note' => 'On it']);
+    $incident = Incident::factory()->forMonitor($monitor)->create(['acknowledged_by' => $owner->id, 'acknowledged_at' => now(), 'acknowledgement_note' => 'On it']);
+    IncidentUpdate::factory()->forIncident($incident)->create(['created_by' => $owner->id, 'message' => 'Rolling back']);
+    IncidentUpdate::factory()->forIncident($incident)->create();
     Monitor::factory()->create(['created_by' => User::factory()->create()->id]);
 
     $this->actingAs($owner, 'sanctum')->getJson('/api/v1/gdpr/export')
@@ -148,7 +151,9 @@ it('adds monitoring data to the GDPR export and download', function (): void {
         ->assertJsonPath('data.personal_information.id', $owner->id)
         ->assertJsonCount(1, 'data.monitoring.monitors_created')
         ->assertJsonPath('data.monitoring.monitors_created.0.name', 'Website')
-        ->assertJsonPath('data.monitoring.incidents_acknowledged.0.note', 'On it');
+        ->assertJsonPath('data.monitoring.incidents_acknowledged.0.note', 'On it')
+        ->assertJsonCount(1, 'data.monitoring.incident_updates_posted')
+        ->assertJsonPath('data.monitoring.incident_updates_posted.0.message', 'Rolling back');
 
     $this->actingAs($owner, 'sanctum')->get('/api/v1/gdpr/download')
         ->assertOk()
