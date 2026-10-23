@@ -4,6 +4,7 @@ namespace Features\StatusPage\Shared\Support;
 
 use App\Models\Organization;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Infrastructure\Eloquent\Models\IncidentUpdate;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Enums\MonitorStatus;
@@ -106,7 +107,8 @@ class PublicStatusPageBuilder
     }
 
     /**
-     * Open incidents and the ones resolved recently, without their cause.
+     * Open incidents and the ones resolved recently, with the updates posted
+     * on them but without their cause.
      *
      * @param  Collection<int, Monitor>  $monitors
      */
@@ -119,15 +121,22 @@ class PublicStatusPageBuilder
             ->whereIn('monitor_id', $names->keys())
             ->where(fn ($query) => $query->where('status', IncidentStatus::OPEN->value)
                 ->orWhere('resolved_at', '>=', now()->subDays(self::INCIDENT_DAYS)))
+            ->with(['updates' => fn ($query) => $query->withoutOrganization()])
             ->latest('started_at')
             ->limit(20)
             ->get()
             ->map(fn (Incident $incident) => [
+                'title' => $incident->title,
                 'monitor' => $names[$incident->monitor_id],
                 'status' => $incident->status->value,
                 'started_at' => $incident->started_at->toIso8601String(),
                 'resolved_at' => $incident->resolved_at?->toIso8601String(),
                 'duration_seconds' => $incident->durationInSeconds(),
+                'updates' => $incident->updates->map(fn (IncidentUpdate $update) => [
+                    'status' => $update->status->value,
+                    'message' => $update->message,
+                    'created_at' => $update->created_at->toIso8601String(),
+                ])->values()->all(),
             ])->values()->all();
     }
 }

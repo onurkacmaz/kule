@@ -6,16 +6,19 @@ use App\Models\User;
 use Carbon\Carbon;
 use Features\Monitoring\Infrastructure\Eloquent\Factories\IncidentFactory;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
 
 /**
  * @property string $id
  * @property string $organization_id
  * @property string $monitor_id
+ * @property string|null $title
  * @property IncidentStatus $status
  * @property string|null $cause
  * @property Carbon $started_at
@@ -24,6 +27,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property Carbon|null $acknowledged_at
  * @property string|null $acknowledgement_note
  * @property Monitor $monitor
+ * @property Collection<int, IncidentUpdate> $updates
  */
 class Incident extends Model
 {
@@ -37,6 +41,7 @@ class Incident extends Model
     protected $fillable = [
         'organization_id',
         'monitor_id',
+        'title',
         'status',
         'cause',
         'started_at',
@@ -64,6 +69,14 @@ class Incident extends Model
     public function acknowledger(): BelongsTo
     {
         return $this->belongsTo(User::class, 'acknowledged_by');
+    }
+
+    /**
+     * The updates posted on the incident, newest first.
+     */
+    public function updates(): HasMany
+    {
+        return $this->hasMany(IncidentUpdate::class)->latest()->latest('id');
     }
 
     public function isOpen(): bool

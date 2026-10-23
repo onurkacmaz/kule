@@ -8,7 +8,9 @@ use Database\Seeders\PlanSeeder;
 use Features\Compliance\Shared\Support\UserDataExporter;
 use Features\Monitoring\AcknowledgeIncident\Providers\AcknowledgeIncidentServiceProvider;
 use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
+use Features\Monitoring\DeleteIncidentUpdate\Providers\DeleteIncidentUpdateServiceProvider;
 use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
+use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
 use Features\Monitoring\GetIncident\Providers\GetIncidentServiceProvider;
 use Features\Monitoring\GetIncidents\Providers\GetIncidentsServiceProvider;
 use Features\Monitoring\GetMonitor\Providers\GetMonitorServiceProvider;
@@ -19,7 +21,9 @@ use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvid
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Features\Monitoring\PauseMonitor\Providers\PauseMonitorServiceProvider;
+use Features\Monitoring\PostIncidentUpdate\Providers\PostIncidentUpdateServiceProvider;
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
+use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
@@ -65,6 +69,7 @@ class MonitoringServiceProvider extends ServiceProvider
         Route::patterns([
             'monitor' => self::UUID_PATTERN,
             'incident' => self::UUID_PATTERN,
+            'incidentUpdate' => self::UUID_PATTERN,
         ]);
 
         $this->app->tag([MonitoringDataExporter::class], UserDataExporter::CONTRIBUTORS);
@@ -83,6 +88,10 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(GetIncidentsServiceProvider::class);
         $this->app->register(GetIncidentServiceProvider::class);
         $this->app->register(AcknowledgeIncidentServiceProvider::class);
+        $this->app->register(RenameIncidentServiceProvider::class);
+        $this->app->register(PostIncidentUpdateServiceProvider::class);
+        $this->app->register(EditIncidentUpdateServiceProvider::class);
+        $this->app->register(DeleteIncidentUpdateServiceProvider::class);
         $this->app->register(GetMonitoringUsageServiceProvider::class);
     }
 

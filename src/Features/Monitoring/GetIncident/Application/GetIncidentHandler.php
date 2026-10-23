@@ -11,7 +11,7 @@ class GetIncidentHandler
         /** @var Incident $incident */
         $incident = Incident::query()
             ->forOrganization($command->organization->id)
-            ->with('monitor')
+            ->with(['monitor', 'updates'])
             ->findOrFail($command->incidentId);
 
         return $incident;

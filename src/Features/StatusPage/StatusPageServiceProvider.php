@@ -3,6 +3,8 @@
 namespace Features\StatusPage;
 
 use App\Models\Organization;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Infrastructure\Eloquent\Models\IncidentUpdate;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\StatusPage\CreateStatusPage\Providers\CreateStatusPageServiceProvider;
 use Features\StatusPage\DeleteStatusPage\Providers\DeleteStatusPageServiceProvider;
@@ -62,6 +64,22 @@ class StatusPageServiceProvider extends ServiceProvider
             }
         });
         Monitor::deleted(fn (Monitor $monitor) => StatusPageCache::forgetForMonitor($monitor->id));
+
+        // So do the incidents' titles and the updates posted on them.
+        Incident::saved(function (Incident $incident): void {
+            if ($incident->wasChanged('title')) {
+                StatusPageCache::forgetForMonitor($incident->monitor_id);
+            }
+        });
+        $forgetUpdate = function (IncidentUpdate $update): void {
+            $monitorId = Incident::query()->withoutOrganization()->whereKey($update->incident_id)->value('monitor_id');
+
+            if ($monitorId !== null) {
+                StatusPageCache::forgetForMonitor($monitorId);
+            }
+        };
+        IncidentUpdate::saved($forgetUpdate);
+        IncidentUpdate::deleted($forgetUpdate);
 
         RateLimiter::for('status-page', fn (Request $request) => Limit::perMinute(60)->by('status-page:'.$request->ip()));
     }

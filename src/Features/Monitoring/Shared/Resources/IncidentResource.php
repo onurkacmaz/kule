@@ -27,6 +27,7 @@ class IncidentResource extends JsonResource
                 'url' => $this->monitor->url,
             ]),
             'monitor_id' => $this->monitor_id,
+            'title' => $this->title,
             'status' => $this->status->value,
             'cause' => $this->cause,
             'started_at' => $this->started_at,
@@ -35,6 +36,7 @@ class IncidentResource extends JsonResource
             'acknowledged_by' => $this->acknowledged_by,
             'acknowledged_at' => $this->acknowledged_at,
             'acknowledgement_note' => $this->acknowledgement_note,
+            'updates' => IncidentUpdateResource::collection($this->whenLoaded('updates')),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
