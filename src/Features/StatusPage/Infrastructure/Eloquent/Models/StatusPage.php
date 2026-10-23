@@ -5,6 +5,7 @@ namespace Features\StatusPage\Infrastructure\Eloquent\Models;
 use Carbon\Carbon;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\StatusPage\Infrastructure\Eloquent\Factories\StatusPageFactory;
+use Features\StatusPage\Shared\Enums\CustomDomainStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,15 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property bool $is_public
  * @property string|null $logo_url
  * @property string|null $accent_color
+ * @property string|null $custom_domain
+ * @property CustomDomainStatus|null $custom_domain_status
+ * @property string|null $custom_domain_token
+ * @property string|null $custom_domain_provider_id
+ * @property list<array{type: string, name: string, value: string}>|null $custom_domain_records
+ * @property string|null $custom_domain_error
+ * @property Carbon|null $custom_domain_requested_at
+ * @property Carbon|null $custom_domain_checked_at
+ * @property Carbon|null $custom_domain_verified_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Carbon|null $deleted_at
@@ -52,6 +62,11 @@ class StatusPage extends Model
     {
         return [
             'is_public' => 'boolean',
+            'custom_domain_status' => CustomDomainStatus::class,
+            'custom_domain_records' => 'array',
+            'custom_domain_requested_at' => 'datetime',
+            'custom_domain_checked_at' => 'datetime',
+            'custom_domain_verified_at' => 'datetime',
         ];
     }
 
@@ -62,8 +77,21 @@ class StatusPage extends Model
             ->orderByPivot('sort_order');
     }
 
+    public function hasActiveCustomDomain(): bool
+    {
+        return $this->custom_domain !== null && $this->custom_domain_status === CustomDomainStatus::ACTIVE;
+    }
+
+    /**
+     * The custom domain once it serves the page, the page's address on the
+     * frontend otherwise.
+     */
     public function publicUrl(): string
     {
+        if ($this->hasActiveCustomDomain()) {
+            return 'https://'.$this->custom_domain;
+        }
+
         return rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/').'/status/'.$this->slug;
     }
 }

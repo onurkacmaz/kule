@@ -27,6 +27,7 @@ class GetMonitoringUsageHandler
             'features' => [
                 'heartbeat_monitors' => $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS),
                 'status_page_branding' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_BRANDING),
+                'status_page_custom_domain' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_CUSTOM_DOMAIN),
             ],
         ];
     }

@@ -9,16 +9,26 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\StatusPage\CreateStatusPage\Providers\CreateStatusPageServiceProvider;
 use Features\StatusPage\DeleteStatusPage\Providers\DeleteStatusPageServiceProvider;
 use Features\StatusPage\GetPublicStatusPage\Providers\GetPublicStatusPageServiceProvider;
+use Features\StatusPage\GetPublicStatusPageByDomain\Providers\GetPublicStatusPageByDomainServiceProvider;
 use Features\StatusPage\GetStatusPage\Providers\GetStatusPageServiceProvider;
 use Features\StatusPage\GetStatusPages\Providers\GetStatusPagesServiceProvider;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
+use Features\StatusPage\RemoveCustomDomain\Providers\RemoveCustomDomainServiceProvider;
+use Features\StatusPage\SetCustomDomain\Providers\SetCustomDomainServiceProvider;
+use Features\StatusPage\Shared\Commands\CheckCustomDomains;
+use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainManager;
+use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainProvisioner;
+use Features\StatusPage\Shared\Support\CustomDomains\LaravelCloudProvisioner;
+use Features\StatusPage\Shared\Support\CustomDomains\UnmanagedProvisioner;
 use Features\StatusPage\Shared\Support\StatusPageCache;
 use Features\StatusPage\Shared\Support\StatusPagePlanReconciler;
 use Features\StatusPage\UpdateStatusPage\Providers\UpdateStatusPageServiceProvider;
+use Features\StatusPage\VerifyCustomDomain\Providers\VerifyCustomDomainServiceProvider;
 use Features\Subscription\Shared\Events\OrganizationSubscriptionChanged;
 use Features\Subscription\Shared\Support\UsageTracker;
 use Features\Tenant\DeleteOrganization\Events\OrganizationDeleted;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,6 +42,8 @@ class StatusPageServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__.'/Config/status_pages.php', 'status_pages');
+
         $this->loadMigrationsFrom([
             __DIR__.'/Infrastructure/Eloquent/Migrations',
         ]);
@@ -44,6 +56,23 @@ class StatusPageServiceProvider extends ServiceProvider
         $this->app->register(UpdateStatusPageServiceProvider::class);
         $this->app->register(DeleteStatusPageServiceProvider::class);
         $this->app->register(GetPublicStatusPageServiceProvider::class);
+        $this->app->register(GetPublicStatusPageByDomainServiceProvider::class);
+        $this->app->register(SetCustomDomainServiceProvider::class);
+        $this->app->register(RemoveCustomDomainServiceProvider::class);
+        $this->app->register(VerifyCustomDomainServiceProvider::class);
+
+        $this->app->bind(CustomDomainProvisioner::class, function () {
+            $config = config('status_pages.custom_domains');
+
+            return match ($config['provisioner'] ?? 'none') {
+                'laravel_cloud' => new LaravelCloudProvisioner(
+                    baseUrl: (string) $config['laravel_cloud']['base_url'],
+                    token: (string) $config['laravel_cloud']['token'],
+                    environmentId: (string) $config['laravel_cloud']['environment'],
+                ),
+                default => new UnmanagedProvisioner,
+            };
+        });
     }
 
     public function boot(): void
@@ -52,10 +81,25 @@ class StatusPageServiceProvider extends ServiceProvider
         UsageTracker::registerCounter('status_pages', fn (Organization $organization) => StatusPage::query()->forOrganization($organization->id)->count());
 
         Event::listen(OrganizationDeleted::class, function (OrganizationDeleted $event): void {
+            // Free the custom domains first: a mass delete fires no model events.
+            StatusPage::query()->forOrganization($event->organization->id)->whereNotNull('custom_domain')
+                ->each(fn (StatusPage $page) => app(CustomDomainManager::class)->remove($page));
+
             StatusPage::query()->forOrganization($event->organization->id)->delete();
         });
 
-        Event::listen(OrganizationSubscriptionChanged::class, fn (OrganizationSubscriptionChanged $event) => app(StatusPagePlanReconciler::class)->reconcile($event->organization));
+        Event::listen(OrganizationSubscriptionChanged::class, function (OrganizationSubscriptionChanged $event): void {
+            app(StatusPagePlanReconciler::class)->reconcile($event->organization);
+            app(CustomDomainManager::class)->reconcile($event->organization);
+        });
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([CheckCustomDomains::class]);
+        }
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            $schedule->command('status-pages:check-domains')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+        });
 
         // Status changes show on the public pages right away.
         Monitor::saved(function (Monitor $monitor): void {
@@ -82,5 +126,6 @@ class StatusPageServiceProvider extends ServiceProvider
         IncidentUpdate::deleted($forgetUpdate);
 
         RateLimiter::for('status-page', fn (Request $request) => Limit::perMinute(60)->by('status-page:'.$request->ip()));
+        RateLimiter::for('custom-domain-check', fn (Request $request) => Limit::perMinute(6)->by('custom-domain-check:'.$request->route('statusPage')));
     }
 }

@@ -47,6 +47,7 @@ core seeders, creates the permissions:
 | Check history | 7 days | 90 days |
 | Heartbeat monitors | – | ✓ |
 | Status page branding | – | ✓ |
+| Custom status page domains | – | ✓ |
 
 Plans without one of these limits, and organizations without a subscription,
 fall back to `monitoring.defaults` (`src/Features/Monitoring/Config/monitoring.php`,
@@ -62,6 +63,7 @@ deleted:
 - Monitors above the limit are paused, newest first, and so are heartbeat monitors on plans without them. Each is audited as `monitor.paused_by_plan`.
 - Intervals below the plan's minimum are raised to it.
 - Public status pages above the limit are unpublished, newest first.
+- Custom domains are suspended on plans without them and removed from the hosting provider; an upgrade brings them back, checking the ownership record again.
 
 Resuming such a monitor or publishing such a page answers `402` until the plan
 allows it; an upgrade does not resume anything by itself.
@@ -91,7 +93,11 @@ shown (owners and admins hold every permission).
 | `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
 | `POST` | `/api/v1/status-pages` | `status-pages.manage`, `limit:status_pages` |
 | `PUT`, `DELETE` | `/api/v1/status-pages/{id}` | `status-pages.manage` |
+| `PUT` | `/api/v1/status-pages/{id}/domain` (`domain`) | `status-pages.manage`, `plan.feature:status-page-custom-domain` |
+| `POST` | `/api/v1/status-pages/{id}/domain/verify` (6 per minute) | `status-pages.manage`, `plan.feature:status-page-custom-domain` |
+| `DELETE` | `/api/v1/status-pages/{id}/domain` | `status-pages.manage` |
 | `GET` | `/api/v1/public/status-pages/{slug}` | public |
+| `GET` | `/api/v1/public/status-pages/domains/{domain}` (active custom domains) | public |
 | `GET`, `POST`, `HEAD` | `/api/v1/heartbeats/{token}` | public |
 
 ### Monitors
@@ -131,6 +137,37 @@ identifiers of the checks.
 Branding (`logo_url`, `accent_color`) needs a Pro plan, and is shown once the
 organization turned the `custom_branding` flag on.
 
+#### Custom domains
+
+On Pro, a page can also be served on the organization's own domain, one per
+page. Only subdomains are accepted (`status.example.com`): an apex domain
+cannot be a CNAME. The domain is normalized (lower case, punycode), must be
+unique across organizations and cannot be one of the product's own domains.
+`custom_domain.dns_records` lists what the customer creates:
+
+| Record | Name | Value | Purpose |
+|--------|------|-------|---------|
+| `TXT` | `_kule-challenge.status.example.com` | the page's token | Proves ownership, so a domain left pointing at us cannot be claimed by another organization |
+| `CNAME` | `status.example.com` | `STATUS_PAGE_DOMAIN_CNAME_TARGET` | Routes the domain to the frontend |
+| any | | | Records the hosting provider asks for, if any |
+
+The domain moves through these `custom_domain.status` values:
+
+1. `pending`: waiting for the TXT record.
+2. `provisioning`: ownership proven; the domain is added at the hosting provider, which routes it and issues its certificate.
+3. `active`: the page is served on the domain, and `public_url` points to it.
+4. `failed`: a step did not complete within `STATUS_PAGE_DOMAIN_VERIFICATION_HOURS`, or the provider refused the domain. `error` says why; verifying or setting the same domain again retries it with the same token.
+5. `suspended`: the plan lost the feature.
+
+`status-pages:check-domains` checks pending and provisioning domains every
+five minutes; `POST …/domain/verify` checks one at once. Removing the domain,
+deleting the page or the organization releases the domain at the provider and
+frees it for others.
+
+The frontend serves `GET /api/v1/public/status-pages/domains/{domain}` on
+requests for hosts other than its own. The public page names its active
+custom domain (`custom_domain`), so the slug address can declare it canonical.
+
 ## Background processing
 
 The module schedules its own commands; run the boilerplate's scheduler and
@@ -140,6 +177,7 @@ queue worker as usual.
 |---------|----------|---------|
 | `monitors:dispatch` | every minute | Queues a `CheckMonitorJob` for every due monitor and meters the requests |
 | `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
+| `status-pages:check-domains` | every five minutes | Queues a `CheckCustomDomainJob` for every custom domain waiting for its DNS records |
 
 ## Configuration
 
@@ -148,6 +186,14 @@ queue worker as usual.
 | `MONITORING_USER_AGENT` | `Kule/1.0 (+https://kule.watch)` | User agent of check requests |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
+| `STATUS_PAGE_DOMAIN_PROVISIONER` | `none` | `laravel_cloud` adds custom domains to the frontend's Laravel Cloud environment; `none` leaves routing and certificates to the infrastructure (e.g. a reverse proxy with on-demand TLS) |
+| `STATUS_PAGE_DOMAIN_CNAME_TARGET` | host of `FRONTEND_URL` | Where customers point their domain |
+| `STATUS_PAGE_DOMAIN_CHALLENGE_PREFIX` | `_kule-challenge` | Name of the ownership TXT record, before the domain |
+| `STATUS_PAGE_RESERVED_DOMAINS` | `kule.watch` | Comma-separated domains that cannot be claimed, with their subdomains (the hosts of `APP_URL` and `FRONTEND_URL` always are) |
+| `STATUS_PAGE_DOMAIN_VERIFICATION_HOURS` | `72` | Time each step of a custom domain may take before it fails |
+| `LARAVEL_CLOUD_API_TOKEN` | – | Laravel Cloud API token, for the `laravel_cloud` provisioner |
+| `LARAVEL_CLOUD_ENVIRONMENT_ID` | – | The frontend's Laravel Cloud environment, which receives the custom domains |
+| `LARAVEL_CLOUD_API_URL` | `https://cloud.laravel.com/api` | Laravel Cloud API |
 
 ## Deployment
 
@@ -163,6 +209,11 @@ style and the security audit passed; a red check deploys nothing.
    (the seeders only create or update roles, permissions and plans).
 4. Turn on the scheduler and run a queue worker: checks, alerts and webhooks
    go through the queue.
+5. For custom domains, set `STATUS_PAGE_DOMAIN_PROVISIONER=laravel_cloud`, a
+   Laravel Cloud API token and the frontend environment's id, and
+   `STATUS_PAGE_DOMAIN_CNAME_TARGET` to a hostname of the frontend
+   environment. Laravel Cloud limits the custom domains per environment by
+   plan (Business: 200) and bills the ones above the included amount.
 
 ## Keeping up with the boilerplate
 

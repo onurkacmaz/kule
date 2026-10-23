@@ -3,6 +3,7 @@
 namespace Features\StatusPage\Shared\Resources;
 
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
+use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainManager;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,6 +30,14 @@ class StatusPageResource extends JsonResource
             'branding' => [
                 'logo_url' => $this->logo_url,
                 'accent_color' => $this->accent_color,
+            ],
+            'custom_domain' => $this->custom_domain === null ? null : [
+                'domain' => $this->custom_domain,
+                'status' => $this->custom_domain_status?->value,
+                'error' => $this->custom_domain_error === null ? null : __($this->custom_domain_error),
+                'dns_records' => app(CustomDomainManager::class)->dnsRecords($this->resource),
+                'checked_at' => $this->custom_domain_checked_at,
+                'verified_at' => $this->custom_domain_verified_at,
             ],
             'monitors' => $this->whenLoaded('monitors', fn () => $this->monitors->map(fn ($monitor) => [
                 'id' => $monitor->id,
