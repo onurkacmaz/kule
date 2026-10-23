@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Incident updates: `POST /api/v1/incidents/{id}/updates` posts a status (`investigating`, `identified`, `monitoring`, `resolved`) and a message, `PUT` and `DELETE /api/v1/incidents/{id}/updates/{update}` fix or remove one. `GET /api/v1/incidents/{id}` lists them, and the public status pages show each incident's title and updates, refreshed at once. They need the `incidents.manage` permission and are part of the author's GDPR export.
 
 ### Changed
+- From [boilerplate#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27): `POST /api/v1/subscriptions` grants the plan's trial unless the request sends `use_trial: false`. The Pro trial was never granted, because the frontend left `use_trial` out.
 - E-mails carry the new Kule brand: the bar-tower symbol (`public/images/email/logo.png`) and the "kule." wordmark with its green full stop, as in the web app.
 - E-mails carry the Kule design: the logo and name in the header, the web app's palette (near-black buttons, rounded card, neutral greys) and a translated footer. The header and footer link to `FRONTEND_URL` instead of the API. The templates are in `resources/views/vendor/mail`, the logo in `public/images/email`.
 - The product is named Kule (kule.watch). `.env.example` sets `APP_NAME` (used by e-mails) and `WEBHOOKS_USER_AGENT`, and uptime checks identify themselves as `Kule/1.0 (+https://kule.watch)`, so the owners of monitored sites can see where the requests come from.

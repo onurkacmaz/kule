@@ -27,6 +27,7 @@ instead of its workaround:
 | Smaller points | [#17](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/17) to [#20](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/20) |
 | Found while building the frontend | [#21](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/21) to [#23](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/23) |
 | Found in a billing review | [#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26) |
+| Found in the first test checkout | [#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27) |
 
 Legend: 🔴 the feature looked available but did not work for applications ·
 🟠 an extension point was missing, so a workaround was needed · 🟡 friction or
@@ -104,6 +105,15 @@ upstream in [boilerplate#26](https://github.com/onurkacmaz/laravel-saas-boilerpl
 The free-plan fallback uses `AssignFreePlan`, which the product had already
 built (for organizations created before the plans were seeded). It now lives
 upstream too.
+
+## Found in the first test checkout
+
+The first Stripe test-mode checkout of Pro charged at once, although the plan
+has a 14-day trial:
+
+| Gap | Problem | What the product uses now |
+|-----|---------|---------------------------|
+| 🟡 Trials | `POST /api/v1/subscriptions` granted the plan's trial only when the request sent `use_trial`, and the README did not mention it. The frontend left it out. | Fixed upstream in [boilerplate#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27): the trial applies unless `use_trial: false`. The frontend also sends `use_trial: true`. |
 
 ### Plan downgrades
 
