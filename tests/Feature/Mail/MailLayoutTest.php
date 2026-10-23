@@ -22,6 +22,7 @@ it('brands e-mails and links their header and footer to the frontend', function 
 
     expect($html)
         ->toContain(asset('images/email/logo.png'))
+        ->toMatch('/>kule<span class="brand-dot"[^>]*>\.<\/span><\/a>/')
         ->toContain('href="https://kule.watch"')
         ->toContain('kule.watch</a>')
         ->toContain('Uptime checks, alerts and status pages.')
