@@ -66,6 +66,6 @@ it('dispatches webhook deliveries for subscribed events', function (): void {
     Http::assertSent(function ($request) use ($webhook, $payload) {
         return $request->url() === $webhook->url
             && $request['foo'] === $payload['foo']
-            && $request->header('User-Agent')[0] === 'SaaS-Webhooks/1.0';
+            && $request->header('User-Agent')[0] === config('webhooks.user_agent');
     });
 });

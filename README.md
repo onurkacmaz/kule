@@ -1,6 +1,6 @@
 # SaaS Boilerplate
 
-> **Uptime Monitor** — this repository is a product built on top of the boilerplate below:
+> **[Kule](https://kule.watch)** — this repository is a product built on top of the boilerplate below:
 > multi-tenant uptime monitoring with incidents, alerts and public status pages
 > (`src/Features/Monitoring`, `src/Features/StatusPage`). See [docs/UPTIME.md](docs/UPTIME.md)
 > for the product and [docs/BOILERPLATE_GAPS.md](docs/BOILERPLATE_GAPS.md) for what building it
