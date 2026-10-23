@@ -95,6 +95,15 @@ class Plan extends Model
         return $this->price === 0;
     }
 
+    /**
+     * A paid plan that is listed but cannot be subscribed to yet, while paid
+     * plans are turned off (STRIPE_PAID_PLANS_ENABLED).
+     */
+    public function isComingSoon(): bool
+    {
+        return ! $this->isFree() && ! config('services.stripe.paid_plans_enabled');
+    }
+
     public static function newFactory(): PlanFactory
     {
         return PlanFactory::new();

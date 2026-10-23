@@ -39,6 +39,12 @@ class SubscribeHandler
             ]);
         }
 
+        if ($plan->isComingSoon()) {
+            throw ValidationException::withMessages([
+                'plan_id' => __('Paid plans are coming soon.'),
+            ]);
+        }
+
         $subscriptionName = 'default';
         $activeSubscription = $organization->subscription($subscriptionName);
 

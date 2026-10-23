@@ -20,6 +20,7 @@ class PlanResource extends JsonResource
             'interval' => $this->interval->value,
             'trial_days' => $this->trial_days,
             'is_active' => $this->is_active,
+            'coming_soon' => $this->isComingSoon(),
             'stripe_product_id' => $this->stripe_product_id,
             'stripe_price_id' => $this->stripe_price_id,
             'features' => $this->features,
