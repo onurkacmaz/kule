@@ -152,6 +152,7 @@
     "This password reset link will expire in :count minutes.": "Bu şifre sıfırlama bağlantısının süresi :count dakika içinde dolacak.",
     "This password reset token is invalid or has expired.": "Bu şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş.",
     "This plan is not currently available.": "Bu plan şu anda kullanılamıyor.",
+    "Paid plans are coming soon.": "Ücretli planlar çok yakında.",
     "To continue enjoying all the features without interruption, please add a payment method.": "Tüm özellikleri kesintisiz kullanmaya devam etmek için bir ödeme yöntemi ekleyin.",
     "Too Many Attempts.": "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.",
     "Too many requests": "Çok fazla istek",

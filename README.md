@@ -309,7 +309,9 @@ Tests check that every message, in the core and in modules, has a Turkish transl
      `php artisan subscriptions:assign-free-plan` (`--dry-run` lists them first) to put every organization
      without an active plan on the free plan. An organization whose paid subscription ends (canceled, downgraded,
      unpaid) is put back on the free plan.
-5. `POST /api/v1/subscriptions/portal` returns the address of a Stripe Customer Portal session, where admins
+5. Until the Stripe account is live, set `STRIPE_PAID_PLANS_ENABLED=false`: the paid plans are still listed, with
+   `coming_soon: true`, and subscribing to one is a 422. The free plan works as usual.
+6. `POST /api/v1/subscriptions/portal` returns the address of a Stripe Customer Portal session, where admins
    update the payment method, download invoices and manage the subscription. It sends them back to
    `FRONTEND_URL` + `STRIPE_PORTAL_RETURN_PATH` (`/settings/billing`). Configure the portal's features in the
    Stripe Dashboard (Settings › Billing › Customer portal).
@@ -407,6 +409,7 @@ Each contributor adds one section, named by its `section()` method. Names alread
 | `DB_*`, `REDIS_*`, `QUEUE_CONNECTION`, `CACHE_STORE` | Infrastructure settings. |
 | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` | Stripe credentials. The webhook secret is required in production. |
 | `STRIPE_PORTAL_RETURN_PATH` | Page of the frontend the Stripe Customer Portal returns to (`/settings/billing`). |
+| `STRIPE_PAID_PLANS_ENABLED` | `false` lists the paid plans as coming soon (`coming_soon: true`) and refuses to subscribe to them. Use it until the Stripe account is live. Default `true`. |
 | `STRIPE_PRODUCT_PRO`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_YEARLY` | Stripe identifiers used by the plan seeder. |
 | `AUTH_TOKEN_LIFETIME` | API token lifetime in minutes. |
 | `JWT_SECRET`, `JWT_TTL` | Signing key (defaults to `APP_KEY`) and lifetime in minutes of the 2FA challenge tokens. |

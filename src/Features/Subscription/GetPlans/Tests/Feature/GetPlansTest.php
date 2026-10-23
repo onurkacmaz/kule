@@ -23,3 +23,17 @@ it('returns only active subscription plans', function (): void {
 
     expect($returnedIds)->toEqual($expectedIds);
 });
+
+it('lists the paid plans as coming soon while paid plans are turned off', function (): void {
+    config(['services.stripe.paid_plans_enabled' => false]);
+
+    $user = User::factory()->create();
+    $free = Plan::factory()->create(['price' => 0, 'stripe_price_id' => null]);
+    $paid = Plan::factory()->create(['price' => 2900]);
+
+    $plans = collect($this->actingAs($user, 'sanctum')->getJson('/api/v1/plans')->assertOk()->json('data'))
+        ->keyBy('id');
+
+    expect($plans[$free->id]['coming_soon'])->toBeFalse()
+        ->and($plans[$paid->id]['coming_soon'])->toBeTrue();
+});

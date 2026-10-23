@@ -295,3 +295,23 @@ it('forbids members from changing the subscription', function (): void {
         ->deleteJson('/api/v1/subscriptions')
         ->assertForbidden();
 });
+
+it('refuses paid plans while they are coming soon', function (): void {
+    config(['services.stripe.paid_plans_enabled' => false]);
+
+    subscribeTo($this->plan)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('plan_id');
+
+    expect($this->stripe->lastCall('checkout.sessions.create'))->toBeNull()
+        ->and($this->organization->subscriptions()->count())->toBe(0);
+});
+
+it('still activates the free plan while paid plans are coming soon', function (): void {
+    config(['services.stripe.paid_plans_enabled' => false]);
+    $free = Plan::factory()->create(['price' => 0, 'stripe_price_id' => null]);
+
+    subscribeTo($free)
+        ->assertCreated()
+        ->assertJsonPath('data.action', 'activated');
+});
