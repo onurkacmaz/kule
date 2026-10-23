@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- E-mails carry the Kule design: the logo and name in the header, the web app's palette (near-black buttons, rounded card, neutral greys) and a translated footer. The header and footer link to `FRONTEND_URL` instead of the API. The templates are in `resources/views/vendor/mail`, the logo in `public/images/email`.
 - The product is named Kule (kule.watch). `.env.example` sets `APP_NAME` (used by e-mails) and `WEBHOOKS_USER_AGENT`, and uptime checks identify themselves as `Kule/1.0 (+https://kule.watch)`, so the owners of monitored sites can see where the requests come from.
 
 ### Removed
