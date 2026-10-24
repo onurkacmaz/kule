@@ -129,7 +129,7 @@ it('reports monthly availability as json and csv', function (): void {
 
 it('e-mails the weekly report on monday mornings to organizations that asked for it', function (): void {
     Notification::fake();
-    OrganizationSetting::factory()->create(['organization_id' => $this->organization->id, 'timezone' => 'UTC', 'notification_preferences' => ['email' => true, 'weekly_report' => true]]);
+    OrganizationSetting::factory()->create(['organization_id' => $this->organization->id, 'timezone' => 'UTC', 'notification_preferences' => ['email' => true], 'feature_flags' => ['weekly_report' => true]]);
     Monitor::factory()->forOrganization($this->organization)->create(['name' => 'API']);
 
     $this->travelTo('2026-10-26 08:10:00'); // a Monday

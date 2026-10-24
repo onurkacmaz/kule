@@ -170,6 +170,12 @@ class MonitoringServiceProvider extends ServiceProvider
         Event::listen(OrganizationDeleted::class, RetireMonitorsOfDeletedOrganization::class);
         Event::listen(OrganizationSubscriptionChanged::class, ReconcileMonitorsWithPlan::class);
 
+        // The weekly summary e-mail is opt-in, through an organization flag.
+        config(['settings.feature_flags' => array_values(array_unique([
+            ...config('settings.feature_flags', []),
+            'weekly_report',
+        ]))]);
+
         // Advertise the new events next to the boilerplate's ones.
         config(['webhooks.events' => array_values(array_unique([
             ...config('webhooks.events', []),

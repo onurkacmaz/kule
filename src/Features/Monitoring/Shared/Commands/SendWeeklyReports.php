@@ -24,7 +24,7 @@ class SendWeeklyReports extends Command
     {
         $sent = 0;
 
-        Organization::query()->where('is_active', true)->whereHas('setting', fn ($query) => $query->where('notification_preferences->weekly_report', true))->each(function (Organization $organization) use ($uptime, &$sent): void {
+        Organization::query()->where('is_active', true)->whereHas('setting', fn ($query) => $query->where('feature_flags->weekly_report', true))->each(function (Organization $organization) use ($uptime, &$sent): void {
             $preferences = new OrganizationPreferences($organization);
             $local = CarbonImmutable::now($preferences->timezone());
 

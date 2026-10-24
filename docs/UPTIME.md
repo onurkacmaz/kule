@@ -26,7 +26,7 @@ Both follow the boilerplate's vertical slice layout
 | Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate, listed by `GET /api/v1/webhooks/events` |
 | SSRF guard | Monitor URLs are validated when saved (`SafeUrl`) and re-checked before every request (`UrlGuard`) |
 | Audit trail | Every write request is audited automatically; state changes are audited by the module |
-| Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles) and `custom_branding` flags |
+| Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles), `custom_branding` and the module's own `weekly_report` flags |
 | GDPR | Monitors created, incidents acknowledged and incident updates posted by a user are part of their export; erased organizations stop being monitored |
 | Cache service | Public status pages are cached and forgotten when the page, its monitors or their incidents' titles and updates change |
 | `security.check`, `throttle` | Public status pages |
@@ -308,7 +308,7 @@ queue worker as usual.
 | `monitors:dispatch` | every minute | Queues a `CheckMonitorJob` for every due monitor and meters the requests |
 | `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
 | `incidents:escalate` | every minute | Notifies the due steps of escalation policies |
-| `monitors:weekly-reports` | hourly | E-mails the weekly summary on Monday at 8:00 in the organization's timezone, to organizations with `notification_preferences.weekly_report` |
+| `monitors:weekly-reports` | hourly | E-mails the weekly summary on Monday at 8:00 in the organization's timezone, to organizations that turned the `weekly_report` flag on |
 | `monitors:check-expirations` | hourly | Queues a `CheckExpirationsJob` for HTTPS monitors: certificates are read every six hours, domains once a day |
 | `status-pages:check-domains` | every five minutes | Queues a `CheckCustomDomainJob` for every custom domain waiting for its DNS records |
 
