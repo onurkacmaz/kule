@@ -6,6 +6,7 @@ use App\Models\Organization;
 use Carbon\CarbonImmutable;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Infrastructure\Eloquent\Models\MonitoringSetting;
 use Features\Monitoring\Shared\Notifications\WeeklyReportNotification;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Features\Monitoring\Shared\Support\TeamRecipients;
@@ -24,7 +25,7 @@ class SendWeeklyReports extends Command
     {
         $sent = 0;
 
-        Organization::query()->where('is_active', true)->whereHas('setting', fn ($query) => $query->where('feature_flags->weekly_report', true))->each(function (Organization $organization) use ($uptime, &$sent): void {
+        Organization::query()->where('is_active', true)->whereIn('id', MonitoringSetting::query()->where('weekly_report', true)->select('organization_id'))->each(function (Organization $organization) use ($uptime, &$sent): void {
             $preferences = new OrganizationPreferences($organization);
             $local = CarbonImmutable::now($preferences->timezone());
 

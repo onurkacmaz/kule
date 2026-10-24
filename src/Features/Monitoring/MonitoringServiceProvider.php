@@ -28,6 +28,7 @@ use Features\Monitoring\GetMaintenanceWindow\Providers\GetMaintenanceWindowServi
 use Features\Monitoring\GetMaintenanceWindows\Providers\GetMaintenanceWindowsServiceProvider;
 use Features\Monitoring\GetMonitor\Providers\GetMonitorServiceProvider;
 use Features\Monitoring\GetMonitorChecks\Providers\GetMonitorChecksServiceProvider;
+use Features\Monitoring\GetMonitoringSettings\Providers\GetMonitoringSettingsServiceProvider;
 use Features\Monitoring\GetMonitoringUsage\Providers\GetMonitoringUsageServiceProvider;
 use Features\Monitoring\GetMonitors\Providers\GetMonitorsServiceProvider;
 use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvider;
@@ -62,6 +63,7 @@ use Features\Monitoring\TestNotificationChannel\Providers\TestNotificationChanne
 use Features\Monitoring\UpdateEscalationPolicy\Providers\UpdateEscalationPolicyServiceProvider;
 use Features\Monitoring\UpdateMaintenanceWindow\Providers\UpdateMaintenanceWindowServiceProvider;
 use Features\Monitoring\UpdateMonitor\Providers\UpdateMonitorServiceProvider;
+use Features\Monitoring\UpdateMonitoringSettings\Providers\UpdateMonitoringSettingsServiceProvider;
 use Features\Monitoring\UpdateNotificationChannel\Providers\UpdateNotificationChannelServiceProvider;
 use Features\Monitoring\UpdateOnCallSchedule\Providers\UpdateOnCallScheduleServiceProvider;
 use Features\Subscription\Shared\Events\OrganizationSubscriptionChanged;
@@ -130,6 +132,8 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(EditIncidentUpdateServiceProvider::class);
         $this->app->register(DeleteIncidentUpdateServiceProvider::class);
         $this->app->register(GetMonitoringUsageServiceProvider::class);
+        $this->app->register(GetMonitoringSettingsServiceProvider::class);
+        $this->app->register(UpdateMonitoringSettingsServiceProvider::class);
         $this->app->register(GetNotificationChannelsServiceProvider::class);
         $this->app->register(GetNotificationChannelServiceProvider::class);
         $this->app->register(CreateNotificationChannelServiceProvider::class);
@@ -169,12 +173,6 @@ class MonitoringServiceProvider extends ServiceProvider
         Event::subscribe(AuditMonitoringEvents::class);
         Event::listen(OrganizationDeleted::class, RetireMonitorsOfDeletedOrganization::class);
         Event::listen(OrganizationSubscriptionChanged::class, ReconcileMonitorsWithPlan::class);
-
-        // The weekly summary e-mail is opt-in, through an organization flag.
-        config(['settings.feature_flags' => array_values(array_unique([
-            ...config('settings.feature_flags', []),
-            'weekly_report',
-        ]))]);
 
         // Advertise the new events next to the boilerplate's ones.
         config(['webhooks.events' => array_values(array_unique([
