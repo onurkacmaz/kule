@@ -21,6 +21,8 @@ final class MonitoringPermissions
 
     public const string MANAGE_STATUS_PAGES = 'status-pages.manage';
 
+    public const string MANAGE_ALERTING = 'alerting.manage';
+
     /**
      * @return array<string, array{name: string, description: string}>
      */
@@ -38,6 +40,10 @@ final class MonitoringPermissions
             self::MANAGE_STATUS_PAGES => [
                 'name' => 'Manage status pages',
                 'description' => 'Create, update and delete public status pages.',
+            ],
+            self::MANAGE_ALERTING => [
+                'name' => 'Manage alerting',
+                'description' => 'Create, update and delete notification channels.',
             ],
         ];
     }

@@ -18,6 +18,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Notification Channels
+    |--------------------------------------------------------------------------
+    |
+    | Hosts the chat webhooks of each channel type must point to, so a channel
+    | cannot be used to send requests anywhere else.
+    |
+    */
+
+    'channel_hosts' => [
+        'slack' => ['hooks.slack.com'],
+        'discord' => ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com'],
+        // Teams workflows (Power Automate) and the older Office 365 connectors.
+        'teams' => ['*.webhook.office.com', '*.logic.azure.com', '*.powerplatform.com', '*.api.powerplatform.com'],
+        'google_chat' => ['chat.googleapis.com'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Plan Limits
     |--------------------------------------------------------------------------
     |
@@ -32,6 +50,7 @@ return [
         'status_pages' => 1,
         'min_interval_seconds' => 300,
         'check_retention_days' => 7,
+        'notification_channels' => 3,
     ],
 
     /*
@@ -46,16 +65,16 @@ return [
 
     'plans' => [
         'free' => [
-            'limits' => ['monitors' => 3, 'status_pages' => 1, 'min_interval_seconds' => 300, 'check_retention_days' => 7],
+            'limits' => ['monitors' => 3, 'status_pages' => 1, 'min_interval_seconds' => 300, 'check_retention_days' => 7, 'notification_channels' => 3],
             'features' => [],
         ],
         'pro-monthly' => [
-            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90],
-            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain'],
+            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels'],
         ],
         'pro-yearly' => [
-            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90],
-            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain'],
+            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels'],
         ],
     ],
 

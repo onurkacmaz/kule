@@ -6,7 +6,7 @@ It adds two modules and leaves the boilerplate's own code untouched:
 
 | Module | What it does |
 |--------|--------------|
-| `src/Features/Monitoring` | HTTP and heartbeat monitors, scheduled checks, incidents, alerts, uptime statistics |
+| `src/Features/Monitoring` | HTTP and heartbeat monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
 | `src/Features/StatusPage` | Public status pages built from the organization's monitors |
 
 Both follow the boilerplate's vertical slice layout
@@ -19,10 +19,10 @@ Both follow the boilerplate's vertical slice layout
 |---------------------|----------|
 | Registration, login, 2FA | Accounts; every sign-up gets a personal organization on the free plan |
 | Organizations, invitations | Teams share monitors; on-call colleagues join through invitations |
-| Custom roles and permissions | `monitors.manage`, `incidents.manage` and `status-pages.manage` permissions, attachable to custom roles (e.g. "On-call") and required with `tenant.permission` |
-| Plans (`limits`, `features`) | Monitor and status page quotas, minimum check interval, check retention, Pro-only heartbeat monitors and branding |
+| Custom roles and permissions | `monitors.manage`, `incidents.manage`, `status-pages.manage` and `alerting.manage` permissions, attachable to custom roles (e.g. "On-call") and required with `tenant.permission` |
+| Plans (`limits`, `features`) | Monitor, status page and notification channel quotas, minimum check interval, check retention, Pro-only heartbeat monitors, branding and incident-tool channels |
 | `subscription.required`, `rate.limit` | Creating monitors and status pages needs a subscription; every authenticated endpoint is rate limited per plan |
-| Usage tracking | Outgoing check requests are metered as `checks`; monitors and status pages are counted in `GET /api/v1/usage` |
+| Usage tracking | Outgoing check requests are metered as `checks`; monitors, status pages and notification channels are counted in `GET /api/v1/usage` |
 | Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate, listed by `GET /api/v1/webhooks/events` |
 | SSRF guard | Monitor URLs are validated when saved (`SafeUrl`) and re-checked before every request (`UrlGuard`) |
 | Audit trail | Every write request is audited automatically; state changes are audited by the module |
@@ -48,6 +48,8 @@ core seeders, creates the permissions:
 | Heartbeat monitors | – | ✓ |
 | Status page branding | – | ✓ |
 | Custom status page domains | – | ✓ |
+| Notification channels | 3 | 25 |
+| PagerDuty, Opsgenie and SMS channels | – | ✓ |
 
 Plans without one of these limits, and organizations without a subscription,
 fall back to `monitoring.defaults` (`src/Features/Monitoring/Config/monitoring.php`,
@@ -64,6 +66,7 @@ deleted:
 - Intervals below the plan's minimum are raised to it.
 - Public status pages above the limit are unpublished, newest first.
 - Custom domains are suspended on plans without them and removed from the hosting provider; an upgrade brings them back, checking the ownership record again.
+- PagerDuty, Opsgenie and SMS channels are turned off on plans without them (`disabled_reason: plan`) and turned back on by an upgrade; channels the team turned off stay off.
 
 Resuming such a monitor or publishing such a page answers `402` until the plan
 allows it; an upgrade does not resume anything by itself.
@@ -90,6 +93,10 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/incidents/{id}/updates` (`status`, `message`) | `incidents.manage` |
 | `PUT`, `DELETE` | `/api/v1/incidents/{id}/updates/{update}` | `incidents.manage` |
 | `GET` | `/api/v1/monitoring/usage` | – |
+| `GET` | `/api/v1/notification-channels`, `/api/v1/notification-channels/{id}` | – |
+| `POST` | `/api/v1/notification-channels` | `alerting.manage`, `limit:notification_channels` |
+| `PUT`, `DELETE` | `/api/v1/notification-channels/{id}` | `alerting.manage` |
+| `POST` | `/api/v1/notification-channels/{id}/test` (6 per minute) | `alerting.manage` |
 | `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
 | `POST` | `/api/v1/status-pages` | `status-pages.manage`, `limit:status_pages` |
 | `PUT`, `DELETE` | `/api/v1/status-pages/{id}` | `status-pages.manage` |
@@ -117,6 +124,38 @@ curl -X POST http://localhost/api/v1/monitors \
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
+
+### Notification channels
+
+Besides the e-mails to the team (owner, admins and members with
+`incidents.manage`, unless `notification_preferences.email` is off), alerts go
+to notification channels:
+
+| `type` | `config` | Plan |
+|--------|----------|------|
+| `email` | `addresses` (up to 10), e.g. a shared operations inbox | all |
+| `slack` | `webhook_url` (`hooks.slack.com`) | all |
+| `discord` | `webhook_url` (`discord.com/api/webhooks/…`) | all |
+| `teams` | `webhook_url` of a Teams workflow (`*.webhook.office.com`, `*.logic.azure.com`, `*.powerplatform.com`) | all |
+| `google_chat` | `webhook_url` (`chat.googleapis.com`) | all |
+| `telegram` | `bot_token` and `chat_id` (a number or `@channel`) | all |
+| `pagerduty` | `routing_key` of an Events API v2 integration | Pro |
+| `opsgenie` | `api_key` and `region` (`us`, `eu`) | Pro |
+| `sms` | the organization's own Twilio `account_sid`, `auth_token`, `from` and `to` (up to 5 numbers) | Pro |
+
+- A monitor sends its alerts to the channels in its `notification_channel_ids`;
+  when it picks none, to the organization's default channels (`is_default`).
+- `events` limits what a channel receives (`monitor.down`, `monitor.up`, …;
+  all when null).
+- The configuration is stored encrypted and never shown in full: webhook URLs
+  keep their host, tokens their last four characters. An update may send a
+  partial `config`; the keys it leaves out are kept.
+- Alerts are written in the organization's language and delivered by a queued
+  job, retried twice. `last_delivery` shows the outcome of the latest one, and
+  `POST …/test` sends a test alert at once (PagerDuty and Opsgenie tests are
+  resolved right away).
+- PagerDuty and Opsgenie incidents are opened by `monitor.down` and resolved
+  by `monitor.up`, grouped by the incident's id.
 
 ### Incidents
 

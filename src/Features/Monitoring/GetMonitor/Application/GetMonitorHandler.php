@@ -18,7 +18,7 @@ class GetMonitorHandler
     public function __invoke(GetMonitor $command): array
     {
         /** @var Monitor $monitor */
-        $monitor = Monitor::query()->forOrganization($command->organization->id)->findOrFail($command->monitorId);
+        $monitor = Monitor::query()->forOrganization($command->organization->id)->with('notificationChannels:id')->findOrFail($command->monitorId);
 
         $now = now();
 

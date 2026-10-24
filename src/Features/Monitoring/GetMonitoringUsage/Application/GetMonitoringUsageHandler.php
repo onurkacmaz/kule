@@ -13,7 +13,7 @@ class GetMonitoringUsageHandler
 
         $resources = [];
 
-        foreach (['monitors', 'status_pages'] as $resource) {
+        foreach (['monitors', 'status_pages', 'notification_channels'] as $resource) {
             if (UsageTracker::hasCounter($resource)) {
                 $resources[$resource] = $limits->summary($resource);
             }
@@ -28,6 +28,7 @@ class GetMonitoringUsageHandler
                 'heartbeat_monitors' => $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS),
                 'status_page_branding' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_BRANDING),
                 'status_page_custom_domain' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_CUSTOM_DOMAIN),
+                'advanced_alert_channels' => $limits->hasFeature(MonitoringLimits::FEATURE_ADVANCED_ALERT_CHANNELS),
             ],
         ];
     }

@@ -31,6 +31,15 @@ final class OrganizationPreferences
         return (string) $this->settings['timezone'];
     }
 
+    /**
+     * The language of alerts that are not addressed to one person, such as
+     * chat messages.
+     */
+    public function locale(): string
+    {
+        return (string) $this->settings['locale'];
+    }
+
     public function formatDateTime(CarbonInterface $moment): string
     {
         return $moment->copy()->setTimezone($this->timezone())

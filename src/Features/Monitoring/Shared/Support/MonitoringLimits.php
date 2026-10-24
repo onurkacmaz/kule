@@ -18,6 +18,8 @@ final class MonitoringLimits
 
     public const string FEATURE_STATUS_PAGE_CUSTOM_DOMAIN = 'status-page-custom-domain';
 
+    public const string FEATURE_ADVANCED_ALERT_CHANNELS = 'advanced-alert-channels';
+
     private readonly ResourceLimits $limits;
 
     public function __construct(private readonly Organization $organization)

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
@@ -122,9 +123,26 @@ class Monitor extends Model
         return $this->hasMany(Incident::class);
     }
 
+    /**
+     * The channels the monitor's alerts go to; none means the organization's
+     * default channels.
+     */
+    public function notificationChannels(): BelongsToMany
+    {
+        return $this->belongsToMany(NotificationChannel::class, 'monitor_notification_channel');
+    }
+
     public function isHeartbeat(): bool
     {
         return $this->type === MonitorType::HEARTBEAT;
+    }
+
+    /**
+     * What the monitor watches, as shown in alerts; heartbeats have no target.
+     */
+    public function target(): ?string
+    {
+        return $this->isHeartbeat() ? null : $this->url;
     }
 
     public function heartbeatUrl(): ?string

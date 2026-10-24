@@ -4,14 +4,18 @@ namespace Features\Monitoring\CreateMonitor\Application;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\MonitorType;
+use Features\Monitoring\Shared\Support\MonitorChannels;
 use Features\Monitoring\Shared\Support\MonitoringLimits;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class CreateMonitorHandler
 {
     /**
-     * @throws InvalidArgumentException
+     * @throws InvalidArgumentException|ValidationException
      */
     public function __invoke(CreateMonitor $command): Monitor
     {
@@ -22,8 +26,11 @@ class CreateMonitorHandler
             throw new InvalidArgumentException('Heartbeat monitors are not included in your plan.', 402);
         }
 
+        $channelIds = $command->attributes['notification_channel_ids'] ?? null;
+        MonitorChannels::validate($command->organization->id, $channelIds);
+
         $monitor = new Monitor([
-            ...$command->attributes,
+            ...Arr::except($command->attributes, ['notification_channel_ids']),
             'organization_id' => $command->organization->id,
             'created_by' => $command->creator->id,
             'type' => $command->type,
@@ -42,8 +49,11 @@ class CreateMonitorHandler
             $monitor->next_check_at = now();
         }
 
-        $monitor->save();
+        DB::transaction(function () use ($monitor, $channelIds): void {
+            $monitor->save();
+            MonitorChannels::sync($monitor, $channelIds);
+        });
 
-        return $monitor->fresh();
+        return $monitor->fresh('notificationChannels');
     }
 }

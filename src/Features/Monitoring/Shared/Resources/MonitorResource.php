@@ -62,6 +62,7 @@ class MonitorResource extends JsonResource
                 'allowed_ips' => $this->allowed_ips ?? [],
                 'last_received_at' => $this->last_heartbeat_at,
             ]),
+            'notification_channel_ids' => $this->whenLoaded('notificationChannels', fn () => $this->notificationChannels->pluck('id')->values()),
             'status' => $this->status->value,
             'is_paused' => $this->is_paused,
             'consecutive_failures' => $this->consecutive_failures,

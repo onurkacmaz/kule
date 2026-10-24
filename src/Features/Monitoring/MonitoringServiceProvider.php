@@ -8,8 +8,10 @@ use Database\Seeders\PlanSeeder;
 use Features\Compliance\Shared\Support\UserDataExporter;
 use Features\Monitoring\AcknowledgeIncident\Providers\AcknowledgeIncidentServiceProvider;
 use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
+use Features\Monitoring\CreateNotificationChannel\Providers\CreateNotificationChannelServiceProvider;
 use Features\Monitoring\DeleteIncidentUpdate\Providers\DeleteIncidentUpdateServiceProvider;
 use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
+use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationChannelServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
 use Features\Monitoring\GetIncident\Providers\GetIncidentServiceProvider;
 use Features\Monitoring\GetIncidents\Providers\GetIncidentsServiceProvider;
@@ -18,7 +20,10 @@ use Features\Monitoring\GetMonitorChecks\Providers\GetMonitorChecksServiceProvid
 use Features\Monitoring\GetMonitoringUsage\Providers\GetMonitoringUsageServiceProvider;
 use Features\Monitoring\GetMonitors\Providers\GetMonitorsServiceProvider;
 use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvider;
+use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelServiceProvider;
+use Features\Monitoring\GetNotificationChannels\Providers\GetNotificationChannelsServiceProvider;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
 use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Features\Monitoring\PauseMonitor\Providers\PauseMonitorServiceProvider;
 use Features\Monitoring\PostIncidentUpdate\Providers\PostIncidentUpdateServiceProvider;
@@ -32,8 +37,11 @@ use Features\Monitoring\Shared\Listeners\AuditMonitoringEvents;
 use Features\Monitoring\Shared\Listeners\DispatchMonitoringWebhooks;
 use Features\Monitoring\Shared\Listeners\ReconcileMonitorsWithPlan;
 use Features\Monitoring\Shared\Listeners\RetireMonitorsOfDeletedOrganization;
+use Features\Monitoring\Shared\Listeners\RouteMonitorAlerts;
 use Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications;
+use Features\Monitoring\TestNotificationChannel\Providers\TestNotificationChannelServiceProvider;
 use Features\Monitoring\UpdateMonitor\Providers\UpdateMonitorServiceProvider;
+use Features\Monitoring\UpdateNotificationChannel\Providers\UpdateNotificationChannelServiceProvider;
 use Features\Subscription\Shared\Events\OrganizationSubscriptionChanged;
 use Features\Subscription\Shared\Support\ResourceLimits;
 use Features\Subscription\Shared\Support\UsageTracker;
@@ -70,6 +78,7 @@ class MonitoringServiceProvider extends ServiceProvider
             'monitor' => self::UUID_PATTERN,
             'incident' => self::UUID_PATTERN,
             'incidentUpdate' => self::UUID_PATTERN,
+            'notificationChannel' => self::UUID_PATTERN,
         ]);
 
         $this->app->tag([MonitoringDataExporter::class], UserDataExporter::CONTRIBUTORS);
@@ -93,6 +102,12 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(EditIncidentUpdateServiceProvider::class);
         $this->app->register(DeleteIncidentUpdateServiceProvider::class);
         $this->app->register(GetMonitoringUsageServiceProvider::class);
+        $this->app->register(GetNotificationChannelsServiceProvider::class);
+        $this->app->register(GetNotificationChannelServiceProvider::class);
+        $this->app->register(CreateNotificationChannelServiceProvider::class);
+        $this->app->register(UpdateNotificationChannelServiceProvider::class);
+        $this->app->register(DeleteNotificationChannelServiceProvider::class);
+        $this->app->register(TestNotificationChannelServiceProvider::class);
     }
 
     public function boot(): void
@@ -102,9 +117,11 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->registerPlanCatalogue();
 
         UsageTracker::registerCounter('monitors', fn (Organization $organization) => Monitor::query()->forOrganization($organization->id)->count());
+        UsageTracker::registerCounter('notification_channels', fn (Organization $organization) => NotificationChannel::query()->forOrganization($organization->id)->count());
 
         Event::subscribe(DispatchMonitoringWebhooks::class);
         Event::subscribe(SendMonitorStatusNotifications::class);
+        Event::subscribe(RouteMonitorAlerts::class);
         Event::subscribe(AuditMonitoringEvents::class);
         Event::listen(OrganizationDeleted::class, RetireMonitorsOfDeletedOrganization::class);
         Event::listen(OrganizationSubscriptionChanged::class, ReconcileMonitorsWithPlan::class);
@@ -151,5 +168,7 @@ class MonitoringServiceProvider extends ServiceProvider
                 Limit::perMinute(300)->by('heartbeat:ip:'.$request->ip()),
             ];
         });
+
+        RateLimiter::for('notification-channel-test', fn (Request $request) => Limit::perMinute(6)->by('notification-channel-test:'.$request->route('notificationChannel')));
     }
 }
