@@ -39,6 +39,18 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property Carbon|null $next_check_at
  * @property Carbon|null $last_status_change_at
  * @property Carbon|null $last_heartbeat_at
+ * @property int|null $certificate_alert_days
+ * @property Carbon|null $certificate_expires_at
+ * @property string|null $certificate_issuer
+ * @property Carbon|null $certificate_checked_at
+ * @property string|null $certificate_error
+ * @property int|null $certificate_alerted_days
+ * @property int|null $domain_alert_days
+ * @property Carbon|null $domain_expires_at
+ * @property string|null $domain_registrar
+ * @property Carbon|null $domain_checked_at
+ * @property string|null $domain_error
+ * @property int|null $domain_alerted_days
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Carbon|null $deleted_at
@@ -74,6 +86,8 @@ class Monitor extends Model
         'next_check_at',
         'last_status_change_at',
         'last_heartbeat_at',
+        'certificate_alert_days',
+        'domain_alert_days',
     ];
 
     protected $attributes = [
@@ -86,6 +100,7 @@ class Monitor extends Model
         'heartbeat_grace_seconds' => 60,
         'consecutive_failures' => 0,
         'is_paused' => false,
+        'certificate_alert_days' => 14,
     ];
 
     protected function casts(): array
@@ -105,6 +120,14 @@ class Monitor extends Model
             'next_check_at' => 'datetime',
             'last_status_change_at' => 'datetime',
             'last_heartbeat_at' => 'datetime',
+            'certificate_alert_days' => 'integer',
+            'certificate_expires_at' => 'datetime',
+            'certificate_checked_at' => 'datetime',
+            'certificate_alerted_days' => 'integer',
+            'domain_alert_days' => 'integer',
+            'domain_expires_at' => 'datetime',
+            'domain_checked_at' => 'datetime',
+            'domain_alerted_days' => 'integer',
         ];
     }
 
@@ -143,6 +166,11 @@ class Monitor extends Model
     public function target(): ?string
     {
         return $this->isHeartbeat() ? null : $this->url;
+    }
+
+    public function isHttps(): bool
+    {
+        return ! $this->isHeartbeat() && str_starts_with(strtolower((string) $this->url), 'https://');
     }
 
     public function heartbeatUrl(): ?string

@@ -45,6 +45,9 @@ final class MonitorRules
         if (! $isHeartbeat) {
             $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeUrl];
             $rules['method'] = ['sometimes', Rule::in(self::METHODS)];
+            // Null turns the expiration checks off.
+            $rules['certificate_alert_days'] = ['sometimes', 'nullable', 'integer', 'between:1,90'];
+            $rules['domain_alert_days'] = ['sometimes', 'nullable', 'integer', 'between:1,120'];
         }
 
         return $rules;

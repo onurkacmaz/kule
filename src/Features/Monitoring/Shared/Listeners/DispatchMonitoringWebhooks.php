@@ -19,6 +19,8 @@ class DispatchMonitoringWebhooks
         'monitor.down',
         'monitor.up',
         'incident.acknowledged',
+        'certificate.expiring',
+        'domain.expiring',
     ];
 
     public function __construct(

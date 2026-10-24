@@ -2,7 +2,9 @@
 
 namespace Features\Monitoring\Shared\Resources;
 
+use Carbon\CarbonImmutable;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Jobs\CheckExpirationsJob;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -61,6 +63,22 @@ class MonitorResource extends JsonResource
                 'grace_seconds' => $this->heartbeat_grace_seconds,
                 'allowed_ips' => $this->allowed_ips ?? [],
                 'last_received_at' => $this->last_heartbeat_at,
+            ]),
+            'certificate' => $this->when($this->isHttps(), fn () => [
+                'alert_days' => $this->certificate_alert_days,
+                'expires_at' => $this->certificate_expires_at,
+                'days_left' => $this->certificate_expires_at ? CheckExpirationsJob::daysLeft(CarbonImmutable::instance($this->certificate_expires_at)) : null,
+                'issuer' => $this->certificate_issuer,
+                'checked_at' => $this->certificate_checked_at,
+                'error' => $this->certificate_error === null ? null : __($this->certificate_error),
+            ]),
+            'domain' => $this->when($this->isHttps(), fn () => [
+                'alert_days' => $this->domain_alert_days,
+                'expires_at' => $this->domain_expires_at,
+                'days_left' => $this->domain_expires_at ? CheckExpirationsJob::daysLeft(CarbonImmutable::instance($this->domain_expires_at)) : null,
+                'registrar' => $this->domain_registrar,
+                'checked_at' => $this->domain_checked_at,
+                'error' => $this->domain_error === null ? null : __($this->domain_error),
             ]),
             'notification_channel_ids' => $this->whenLoaded('notificationChannels', fn () => $this->notificationChannels->pluck('id')->values()),
             'status' => $this->status->value,

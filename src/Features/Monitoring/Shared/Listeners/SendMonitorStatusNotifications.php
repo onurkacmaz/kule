@@ -8,8 +8,8 @@ use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
 use Features\Monitoring\Shared\Notifications\MonitorDownNotification;
 use Features\Monitoring\Shared\Notifications\MonitorRecoveredNotification;
-use Features\Monitoring\Shared\Support\MonitoringPermissions;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
+use Features\Monitoring\Shared\Support\TeamRecipients;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
@@ -74,11 +74,6 @@ class SendMonitorStatusNotifications
      */
     private function recipients(Organization $organization): Collection
     {
-        return $organization->users()->get()
-            ->push($organization->owner)
-            ->filter()
-            ->unique('id')
-            ->filter(fn (User $user) => $organization->userHasPermission($user, MonitoringPermissions::MANAGE_INCIDENTS))
-            ->values();
+        return TeamRecipients::for($organization);
     }
 }

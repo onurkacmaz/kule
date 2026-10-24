@@ -121,6 +121,14 @@ curl -X POST http://localhost/api/v1/monitors \
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
   `allowed_ips` restricts the senders (addresses or CIDR ranges).
+- **HTTPS** monitors also watch their TLS certificate: `certificate_alert_days`
+  (default 14, `null` turns it off) alerts when it expires within that many
+  days, then again at 7, 3 and 1 day(s) and when it expires. With
+  `domain_alert_days`, the domain's registration is looked up through RDAP
+  (rdap.org) once a day and alerted the same way. `certificate` and `domain`
+  in the monitor show the dates, the issuer or registrar and the last error;
+  the alerts go to the team's e-mails, the channels and the
+  `certificate.expiring` and `domain.expiring` webhooks.
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
@@ -216,6 +224,7 @@ queue worker as usual.
 |---------|----------|---------|
 | `monitors:dispatch` | every minute | Queues a `CheckMonitorJob` for every due monitor and meters the requests |
 | `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
+| `monitors:check-expirations` | hourly | Queues a `CheckExpirationsJob` for HTTPS monitors: certificates are read every six hours, domains once a day |
 | `status-pages:check-domains` | every five minutes | Queues a `CheckCustomDomainJob` for every custom domain waiting for its DNS records |
 
 ## Configuration

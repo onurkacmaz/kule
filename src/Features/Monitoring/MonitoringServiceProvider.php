@@ -30,6 +30,7 @@ use Features\Monitoring\PostIncidentUpdate\Providers\PostIncidentUpdateServicePr
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
 use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
+use Features\Monitoring\Shared\Commands\CheckExpirations;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
@@ -136,12 +137,14 @@ class MonitoringServiceProvider extends ServiceProvider
             $this->commands([
                 DispatchDueChecks::class,
                 PruneMonitorChecks::class,
+                CheckExpirations::class,
             ]);
         }
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->command('monitors:dispatch')->everyMinute()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:prune-checks')->daily()->withoutOverlapping()->onOneServer();
+            $schedule->command('monitors:check-expirations')->hourly()->withoutOverlapping()->onOneServer();
         });
     }
 

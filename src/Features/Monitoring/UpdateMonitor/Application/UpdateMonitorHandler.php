@@ -32,6 +32,14 @@ class UpdateMonitorHandler
 
         $monitor->fill(Arr::except($command->data, ['notification_channel_ids']));
 
+        // Another host has its own certificate and registration.
+        if ($monitor->isDirty('url')) {
+            $monitor->forceFill([
+                'certificate_expires_at' => null, 'certificate_issuer' => null, 'certificate_checked_at' => null, 'certificate_error' => null, 'certificate_alerted_days' => null,
+                'domain_expires_at' => null, 'domain_registrar' => null, 'domain_checked_at' => null, 'domain_error' => null, 'domain_alerted_days' => null,
+            ]);
+        }
+
         if (! $monitor->is_paused) {
             if ($monitor->isHeartbeat() && $monitor->isDirty(['interval_seconds', 'heartbeat_grace_seconds'])) {
                 $monitor->next_check_at = $monitor->nextCheckFrom($monitor->last_heartbeat_at ?? now());

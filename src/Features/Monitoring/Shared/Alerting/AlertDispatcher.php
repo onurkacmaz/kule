@@ -2,9 +2,14 @@
 
 namespace Features\Monitoring\Shared\Alerting;
 
+use App\Models\Organization;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
+use Features\Monitoring\Shared\Notifications\MonitorAlertNotification;
+use Features\Monitoring\Shared\Support\OrganizationPreferences;
+use Features\Monitoring\Shared\Support\TeamRecipients;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Routes alerts to notification channels: the channels a monitor picked, or
@@ -26,6 +31,26 @@ class AlertDispatcher
         }
 
         $this->send($alert, $this->channelsFor($monitor));
+    }
+
+    /**
+     * Alerts that have no dedicated e-mail (expirations, slow monitors...):
+     * e-mail the team, unless the organization turned e-mails off, and route
+     * them to the channels.
+     */
+    public function dispatchToTeamAndChannels(Alert $alert): void
+    {
+        $organization = Organization::query()->find($alert->organizationId);
+
+        if (! $organization) {
+            return;
+        }
+
+        if ((new OrganizationPreferences($organization))->wantsEmail()) {
+            Notification::send(TeamRecipients::for($organization), new MonitorAlertNotification($alert));
+        }
+
+        $this->dispatch($alert);
     }
 
     /**
