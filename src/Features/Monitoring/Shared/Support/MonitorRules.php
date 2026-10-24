@@ -37,6 +37,7 @@ final class MonitorRules
             'heartbeat_grace_seconds' => ['sometimes', 'integer', 'between:0,86400'],
             'allowed_ips' => ['sometimes', 'nullable', 'array', 'max:20'],
             'allowed_ips.*' => ['required', 'string', 'distinct', new IpOrCidr],
+            'escalation_policy_id' => ['sometimes', 'nullable', 'uuid'],
             // Null: every region.
             'regions' => ['sometimes', 'nullable', 'array'],
             'regions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CheckRegions::all()))],

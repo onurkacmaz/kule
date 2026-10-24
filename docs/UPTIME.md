@@ -96,6 +96,10 @@ shown (owners and admins hold every permission).
 | `GET` | `/api/v1/maintenance-windows` (`status`), `/api/v1/maintenance-windows/{id}` | – |
 | `POST` | `/api/v1/maintenance-windows` | `monitors.manage` |
 | `PUT`, `DELETE` | `/api/v1/maintenance-windows/{id}` | `monitors.manage` |
+| `GET` | `/api/v1/on-call-schedules`, `/api/v1/on-call-schedules/{id}`, `/api/v1/escalation-policies`, `/api/v1/escalation-policies/{id}` | – |
+| `POST` | `/api/v1/on-call-schedules`, `/api/v1/escalation-policies` | `alerting.manage` |
+| `PUT`, `DELETE` | `/api/v1/on-call-schedules/{id}`, `/api/v1/escalation-policies/{id}` | `alerting.manage` |
+| `PUT` | `/api/v1/incidents/{id}/postmortem` (`postmortem`, `published`) | `incidents.manage` |
 | `GET` | `/api/v1/notification-channels`, `/api/v1/notification-channels/{id}` | – |
 | `POST` | `/api/v1/notification-channels` | `alerting.manage`, `limit:notification_channels` |
 | `PUT`, `DELETE` | `/api/v1/notification-channels/{id}` | `alerting.manage` |
@@ -202,13 +206,26 @@ to notification channels:
 - PagerDuty and Opsgenie incidents are opened by `monitor.down` and resolved
   by `monitor.up`, grouped by the incident's id.
 
+### On call and escalation
+
+An **on-call schedule** rotates `participants` (members of the organization)
+in daily or weekly shifts from `starts_at`; it shows the current shift and the
+next three. An **escalation policy** has up to five `steps`, each with a
+`delay_minutes` from the start of the incident and the `channel_ids`,
+`user_ids` and `schedule_ids` (whoever is on call) to notify. A monitor uses
+one with `escalation_policy_id`; `incidents:escalate` (every minute) notifies
+each step once while the incident is open and unacknowledged, and stops as
+soon as someone acknowledges it. Schedule overrides are not supported yet.
+
 ### Incidents
 
 An incident can be given a `title`, shown instead of the monitor's name. The
 team keeps visitors informed by posting **updates** on it: a `status`
 (`investigating`, `identified`, `monitoring` or `resolved`) and a `message` of
 up to 5,000 characters. Updates can be posted on open and resolved incidents,
-edited and deleted; `GET /api/v1/incidents/{id}` lists them newest first. The
+edited and deleted; `GET /api/v1/incidents/{id}` lists them newest first. A
+**postmortem** (Markdown) can be written on any incident and, once it is
+resolved, published on the status pages with it. The
 status of an update is what the team says: the incident itself is still
 resolved by the monitor coming back up.
 

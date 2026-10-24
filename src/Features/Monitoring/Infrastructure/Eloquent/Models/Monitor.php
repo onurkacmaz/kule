@@ -49,6 +49,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property string|null $dns_record_type
  * @property string|null $dns_expected_value
  * @property list<string>|null $regions
+ * @property string|null $escalation_policy_id
  * @property int|null $degraded_threshold_ms
  * @property int $consecutive_slow_checks
  * @property int|null $certificate_alert_days
@@ -111,6 +112,7 @@ class Monitor extends Model
         'dns_record_type',
         'dns_expected_value',
         'regions',
+        'escalation_policy_id',
     ];
 
     protected $attributes = [
@@ -185,6 +187,11 @@ class Monitor extends Model
     public function notificationChannels(): BelongsToMany
     {
         return $this->belongsToMany(NotificationChannel::class, 'monitor_notification_channel');
+    }
+
+    public function escalationPolicy(): BelongsTo
+    {
+        return $this->belongsTo(EscalationPolicy::class);
     }
 
     public function maintenanceWindows(): BelongsToMany

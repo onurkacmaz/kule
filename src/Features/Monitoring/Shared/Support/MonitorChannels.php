@@ -2,6 +2,7 @@
 
 namespace Features\Monitoring\Shared\Support;
 
+use Features\Monitoring\Infrastructure\Eloquent\Models\EscalationPolicy;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,16 @@ final class MonitorChannels
             throw ValidationException::withMessages([
                 'notification_channel_ids' => __('Unknown notification channels: :channels.', ['channels' => implode(', ', $unknown)]),
             ]);
+        }
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    public static function validatePolicy(string $organizationId, ?string $policyId): void
+    {
+        if ($policyId !== null && ! EscalationPolicy::query()->forOrganization($organizationId)->whereKey($policyId)->exists()) {
+            throw ValidationException::withMessages(['escalation_policy_id' => __('Unknown escalation policy.')]);
         }
     }
 

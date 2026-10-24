@@ -111,7 +111,7 @@ class StatusPageServiceProvider extends ServiceProvider
 
         // So do the incidents' titles and the updates posted on them.
         Incident::saved(function (Incident $incident): void {
-            if ($incident->wasChanged('title')) {
+            if ($incident->wasChanged(['title', 'postmortem', 'postmortem_published_at'])) {
                 StatusPageCache::forgetForMonitor($incident->monitor_id);
             }
         });

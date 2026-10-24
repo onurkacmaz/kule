@@ -49,6 +49,7 @@ class Incident extends Model
         'acknowledged_by',
         'acknowledged_at',
         'acknowledgement_note',
+        'postmortem',
     ];
 
     protected function casts(): array
@@ -58,6 +59,9 @@ class Incident extends Model
             'started_at' => 'datetime',
             'resolved_at' => 'datetime',
             'acknowledged_at' => 'datetime',
+            'escalation_step' => 'integer',
+            'last_escalated_at' => 'datetime',
+            'postmortem_published_at' => 'datetime',
         ];
     }
 

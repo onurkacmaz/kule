@@ -178,6 +178,7 @@ class PublicStatusPageBuilder
                 'started_at' => $incident->started_at->toIso8601String(),
                 'resolved_at' => $incident->resolved_at?->toIso8601String(),
                 'duration_seconds' => $incident->durationInSeconds(),
+                'postmortem' => $incident->postmortem_published_at ? $incident->postmortem : null,
                 'updates' => $incident->updates->map(fn (IncidentUpdate $update) => [
                     'status' => $update->status->value,
                     'message' => $update->message,

@@ -98,6 +98,7 @@ class MonitorResource extends JsonResource
                 'error' => $this->domain_error === null ? null : __($this->domain_error),
             ]),
             'regions' => $this->when(! $isHeartbeat, fn () => $this->regions),
+            'escalation_policy_id' => $this->escalation_policy_id,
             'notification_channel_ids' => $this->whenLoaded('notificationChannels', fn () => $this->notificationChannels->pluck('id')->values()),
             'status' => $this->status->value,
             'is_paused' => $this->is_paused,

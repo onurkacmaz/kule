@@ -30,6 +30,8 @@ class UpdateMonitorHandler
             MonitorChannels::validate($command->organization->id, $channelIds);
         }
 
+        MonitorChannels::validatePolicy($command->organization->id, $command->data['escalation_policy_id'] ?? null);
+
         $data = $command->data;
 
         // Credentials are never shown back: an update that keeps the kind of
