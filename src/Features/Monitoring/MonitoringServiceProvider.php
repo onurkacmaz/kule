@@ -7,14 +7,18 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\PlanSeeder;
 use Features\Compliance\Shared\Support\UserDataExporter;
 use Features\Monitoring\AcknowledgeIncident\Providers\AcknowledgeIncidentServiceProvider;
+use Features\Monitoring\CreateMaintenanceWindow\Providers\CreateMaintenanceWindowServiceProvider;
 use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
 use Features\Monitoring\CreateNotificationChannel\Providers\CreateNotificationChannelServiceProvider;
 use Features\Monitoring\DeleteIncidentUpdate\Providers\DeleteIncidentUpdateServiceProvider;
+use Features\Monitoring\DeleteMaintenanceWindow\Providers\DeleteMaintenanceWindowServiceProvider;
 use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
 use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationChannelServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
 use Features\Monitoring\GetIncident\Providers\GetIncidentServiceProvider;
 use Features\Monitoring\GetIncidents\Providers\GetIncidentsServiceProvider;
+use Features\Monitoring\GetMaintenanceWindow\Providers\GetMaintenanceWindowServiceProvider;
+use Features\Monitoring\GetMaintenanceWindows\Providers\GetMaintenanceWindowsServiceProvider;
 use Features\Monitoring\GetMonitor\Providers\GetMonitorServiceProvider;
 use Features\Monitoring\GetMonitorChecks\Providers\GetMonitorChecksServiceProvider;
 use Features\Monitoring\GetMonitoringUsage\Providers\GetMonitoringUsageServiceProvider;
@@ -41,6 +45,7 @@ use Features\Monitoring\Shared\Listeners\RetireMonitorsOfDeletedOrganization;
 use Features\Monitoring\Shared\Listeners\RouteMonitorAlerts;
 use Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications;
 use Features\Monitoring\TestNotificationChannel\Providers\TestNotificationChannelServiceProvider;
+use Features\Monitoring\UpdateMaintenanceWindow\Providers\UpdateMaintenanceWindowServiceProvider;
 use Features\Monitoring\UpdateMonitor\Providers\UpdateMonitorServiceProvider;
 use Features\Monitoring\UpdateNotificationChannel\Providers\UpdateNotificationChannelServiceProvider;
 use Features\Subscription\Shared\Events\OrganizationSubscriptionChanged;
@@ -80,6 +85,7 @@ class MonitoringServiceProvider extends ServiceProvider
             'incident' => self::UUID_PATTERN,
             'incidentUpdate' => self::UUID_PATTERN,
             'notificationChannel' => self::UUID_PATTERN,
+            'maintenanceWindow' => self::UUID_PATTERN,
         ]);
 
         $this->app->tag([MonitoringDataExporter::class], UserDataExporter::CONTRIBUTORS);
@@ -109,6 +115,11 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(UpdateNotificationChannelServiceProvider::class);
         $this->app->register(DeleteNotificationChannelServiceProvider::class);
         $this->app->register(TestNotificationChannelServiceProvider::class);
+        $this->app->register(GetMaintenanceWindowsServiceProvider::class);
+        $this->app->register(GetMaintenanceWindowServiceProvider::class);
+        $this->app->register(CreateMaintenanceWindowServiceProvider::class);
+        $this->app->register(UpdateMaintenanceWindowServiceProvider::class);
+        $this->app->register(DeleteMaintenanceWindowServiceProvider::class);
     }
 
     public function boot(): void

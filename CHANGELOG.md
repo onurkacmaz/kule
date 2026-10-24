@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Maintenance windows (`/api/v1/maintenance-windows`): their monitors are not checked and do not alert while they run, and status pages announce them a week ahead and show `maintenance`.
 - Degraded monitors: `degraded_threshold_ms` turns slow responses into a `degraded` status, alerted by e-mail, channels and the `monitor.degraded` and `monitor.performance_restored` webhooks; status pages show `degraded_performance`.
 - Certificate and domain expiry alerts for HTTPS monitors: `certificate_alert_days` (default 14) and `domain_alert_days` (RDAP lookup) alert ahead of the date and again at 7, 3 and 1 day(s), by e-mail, channels and the `certificate.expiring` and `domain.expiring` webhooks. `monitors:check-expirations` runs hourly.
 - Notification channels: alerts can go to e-mail lists, Slack, Discord, Microsoft Teams, Google Chat and Telegram, and on Pro to PagerDuty, Opsgenie and SMS (Twilio). `GET`, `POST /api/v1/notification-channels`, `GET`, `PUT`, `DELETE /api/v1/notification-channels/{id}` and `POST …/{id}/test` manage them with the new `alerting.manage` permission. Monitors pick their channels with `notification_channel_ids`, or use the default ones. Credentials are stored encrypted and shown masked; the plan limit is `notification_channels` (Free 3, Pro 25) and the Pro feature `advanced-alert-channels`.

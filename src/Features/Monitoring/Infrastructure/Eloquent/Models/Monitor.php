@@ -160,6 +160,19 @@ class Monitor extends Model
         return $this->belongsToMany(NotificationChannel::class, 'monitor_notification_channel');
     }
 
+    public function maintenanceWindows(): BelongsToMany
+    {
+        return $this->belongsToMany(MaintenanceWindow::class, 'maintenance_window_monitor');
+    }
+
+    /**
+     * Whether a maintenance window covers the monitor right now.
+     */
+    public function isUnderMaintenance(): bool
+    {
+        return $this->maintenanceWindows()->withoutOrganization()->active()->exists();
+    }
+
     public function isHeartbeat(): bool
     {
         return $this->type === MonitorType::HEARTBEAT;

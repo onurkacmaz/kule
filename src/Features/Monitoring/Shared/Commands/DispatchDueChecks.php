@@ -23,6 +23,8 @@ class DispatchDueChecks extends Command
             ->where('is_paused', false)
             ->where(fn ($query) => $query->whereNull('next_check_at')->orWhere('next_check_at', '<=', $now))
             ->whereHas('organization', fn ($query) => $query->where('is_active', true))
+            // Monitors under maintenance are not checked; they catch up when it ends.
+            ->whereDoesntHave('maintenanceWindows', fn ($query) => $query->withoutOrganization()->active())
             ->orderBy('next_check_at')
             ->limit((int) config('monitoring.dispatch_batch_size', 500))
             ->get();

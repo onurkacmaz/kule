@@ -29,7 +29,7 @@ class CheckMonitorJob implements ShouldQueue
         /** @var Monitor|null $monitor */
         $monitor = Monitor::query()->withoutOrganization()->find($this->monitorId);
 
-        if (! $monitor || $monitor->is_paused) {
+        if (! $monitor || $monitor->is_paused || $monitor->isUnderMaintenance()) {
             return;
         }
 

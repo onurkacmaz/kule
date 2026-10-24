@@ -26,7 +26,8 @@ class AlertDispatcher
         /** @var Monitor|null $monitor */
         $monitor = Monitor::query()->withoutOrganization()->withTrashed()->find($alert->monitorId);
 
-        if (! $monitor) {
+        // Planned work is not an outage.
+        if (! $monitor || ($alert->kind->isAboutAvailability() && $monitor->isUnderMaintenance())) {
             return;
         }
 

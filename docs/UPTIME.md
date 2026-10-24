@@ -93,6 +93,9 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/incidents/{id}/updates` (`status`, `message`) | `incidents.manage` |
 | `PUT`, `DELETE` | `/api/v1/incidents/{id}/updates/{update}` | `incidents.manage` |
 | `GET` | `/api/v1/monitoring/usage` | – |
+| `GET` | `/api/v1/maintenance-windows` (`status`), `/api/v1/maintenance-windows/{id}` | – |
+| `POST` | `/api/v1/maintenance-windows` | `monitors.manage` |
+| `PUT`, `DELETE` | `/api/v1/maintenance-windows/{id}` | `monitors.manage` |
 | `GET` | `/api/v1/notification-channels`, `/api/v1/notification-channels/{id}` | – |
 | `POST` | `/api/v1/notification-channels` | `alerting.manage`, `limit:notification_channels` |
 | `PUT`, `DELETE` | `/api/v1/notification-channels/{id}` | `alerting.manage` |
@@ -137,6 +140,15 @@ curl -X POST http://localhost/api/v1/monitors \
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
+
+### Maintenance windows
+
+A maintenance window (`title`, `description`, `starts_at`, `ends_at`, up to 31
+days, and `monitor_ids`) is planned work: while it runs, its monitors are not
+checked, so they neither alert nor lose uptime, and checks resume when it
+ends. Status pages announce it 7 days ahead, show its monitors as
+`maintenance` while it runs and the page as `maintenance` when nothing is
+down. Certificate and domain alerts still go out.
 
 ### Notification channels
 

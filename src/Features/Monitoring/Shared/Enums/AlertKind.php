@@ -43,6 +43,14 @@ enum AlertKind: string
      * Whether the alert closes a problem an earlier alert opened, so incident
      * tools (PagerDuty, Opsgenie) can resolve it.
      */
+    /**
+     * Alerts a maintenance window silences.
+     */
+    public function isAboutAvailability(): bool
+    {
+        return in_array($this, [self::MONITOR_DOWN, self::MONITOR_UP, self::MONITOR_DEGRADED, self::MONITOR_PERFORMANCE_RESTORED, self::INCIDENT_ESCALATED], true);
+    }
+
     public function isResolution(): bool
     {
         return in_array($this, [self::MONITOR_UP, self::MONITOR_PERFORMANCE_RESTORED], true);
