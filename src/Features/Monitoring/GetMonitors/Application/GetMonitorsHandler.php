@@ -16,7 +16,7 @@ class GetMonitorsHandler
             ->when($search, function ($query, string $search) {
                 $term = '%'.addcslashes($search, '%_\\').'%';
 
-                $query->where(fn ($query) => $query->whereLike('name', $term)->orWhereLike('url', $term));
+                $query->where(fn ($query) => $query->whereLike('name', $term)->orWhereLike('url', $term)->orWhereLike('host', $term));
             })
             ->when($command->status, fn ($query, string $status) => $query->where('status', $status))
             ->when($command->type, fn ($query, string $type) => $query->where('type', $type))

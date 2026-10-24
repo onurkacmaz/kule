@@ -3,6 +3,7 @@
 namespace Features\Monitoring\Shared\Support;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Enums\MonitorType;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
@@ -16,13 +17,18 @@ use Throwable;
  */
 class MonitorProbe
 {
+    public function __construct(
+        private readonly NetworkProbe $network
+    ) {}
+
     public function probe(Monitor $monitor): CheckResult
     {
-        if ($monitor->isHeartbeat()) {
-            return $this->missedHeartbeat($monitor);
-        }
-
-        return $this->request($monitor);
+        return match ($monitor->type) {
+            MonitorType::HEARTBEAT => $this->missedHeartbeat($monitor),
+            MonitorType::TCP => $this->network->tcp((string) $monitor->host, (int) $monitor->port, $monitor->timeout_seconds),
+            MonitorType::DNS => $this->network->dns((string) $monitor->host, $monitor->dns_record_type ?? 'A', $monitor->dns_expected_value),
+            MonitorType::HTTP => $this->request($monitor),
+        };
     }
 
     /**

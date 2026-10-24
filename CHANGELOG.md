@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- TCP monitors (`type=tcp`, `host`, `port`) and DNS monitors (`type=dns`, `host`, `dns_record_type`, `dns_expected_value`).
 - HTTP monitors send custom headers, a body and basic or bearer authentication, can follow redirects (each hop SSRF-checked) and check `assertions` on the body, JSON values, headers, status and response time; `PUT`, `PATCH` and `OPTIONS` are allowed. Failed checks keep the response headers and the start of the body.
 - Maintenance windows (`/api/v1/maintenance-windows`): their monitors are not checked and do not alert while they run, and status pages announce them a week ahead and show `maintenance`.
 - Degraded monitors: `degraded_threshold_ms` turns slow responses into a `degraded` status, alerted by e-mail, channels and the `monitor.degraded` and `monitor.performance_restored` webhooks; status pages show `degraded_performance`.

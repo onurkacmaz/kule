@@ -4,6 +4,7 @@ namespace Features\Monitoring\Shared\Resources;
 
 use Carbon\CarbonImmutable;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Jobs\CheckExpirationsJob;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -55,19 +56,25 @@ class MonitorResource extends JsonResource
             'method' => $this->method,
             'expected_status' => $this->expected_status,
             'keyword' => $this->keyword,
-            'request_headers' => $this->when(! $isHeartbeat, fn () => (object) ($this->request_headers ?? [])),
-            'request_body' => $this->when(! $isHeartbeat, fn () => $this->request_body),
+            'request_headers' => $this->when($this->isHttp(), fn () => (object) ($this->request_headers ?? [])),
+            'request_body' => $this->when($this->isHttp(), fn () => $this->request_body),
             // Credentials are never shown back: only what kind is set.
-            'request_auth' => $this->when(! $isHeartbeat, fn () => $this->request_auth === null ? null : [
+            'request_auth' => $this->when($this->isHttp(), fn () => $this->request_auth === null ? null : [
                 'type' => $this->request_auth['type'],
                 'username' => $this->request_auth['username'] ?? null,
             ]),
-            'follow_redirects' => $this->when(! $isHeartbeat, fn () => $this->follow_redirects),
-            'assertions' => $this->when(! $isHeartbeat, fn () => $this->assertions ?? []),
+            'follow_redirects' => $this->when($this->isHttp(), fn () => $this->follow_redirects),
+            'assertions' => $this->when($this->isHttp(), fn () => $this->assertions ?? []),
             'timeout_seconds' => $this->timeout_seconds,
             'interval_seconds' => $this->interval_seconds,
             'failure_threshold' => $this->failure_threshold,
-            'degraded_threshold_ms' => $this->when(! $isHeartbeat, fn () => $this->degraded_threshold_ms),
+            'degraded_threshold_ms' => $this->when($this->isHttp(), fn () => $this->degraded_threshold_ms),
+            'tcp' => $this->when($this->type === MonitorType::TCP, fn () => ['host' => $this->host, 'port' => $this->port]),
+            'dns' => $this->when($this->type === MonitorType::DNS, fn () => [
+                'host' => $this->host,
+                'record_type' => $this->dns_record_type,
+                'expected_value' => $this->dns_expected_value,
+            ]),
             'heartbeat' => $this->when($isHeartbeat, fn () => [
                 'url' => $this->heartbeatUrl(),
                 'grace_seconds' => $this->heartbeat_grace_seconds,

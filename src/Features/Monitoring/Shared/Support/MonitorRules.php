@@ -8,9 +8,12 @@ use Features\Monitoring\Shared\Enums\MonitorType;
 use Illuminate\Validation\Rule;
 use Infrastructure\Security\Rules\IpOrCidr;
 use Infrastructure\Security\Rules\SafeUrl;
+use Infrastructure\Security\Support\UrlGuard;
 
 final class MonitorRules
 {
+    public const array DNS_RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS'];
+
     public const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'OPTIONS'];
 
     /**
@@ -22,6 +25,7 @@ final class MonitorRules
     {
         $required = $creating ? 'required' : 'sometimes';
         $isHeartbeat = $type === MonitorType::HEARTBEAT;
+        $isHttp = $type === null || $type === MonitorType::HTTP;
 
         $rules = [
             'name' => [$required, 'string', 'max:255'],
@@ -42,8 +46,19 @@ final class MonitorRules
             $rules['type'] = ['sometimes', Rule::enum(MonitorType::class)];
         }
 
-        // Heartbeat monitors have no URL to request.
-        if (! $isHeartbeat) {
+        if ($type === MonitorType::TCP) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
+            $rules['port'] = [$required, 'integer', 'between:1,65535'];
+        }
+
+        if ($type === MonitorType::DNS) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: false)];
+            $rules['dns_record_type'] = ['sometimes', Rule::in(self::DNS_RECORD_TYPES)];
+            $rules['dns_expected_value'] = ['sometimes', 'nullable', 'string', 'max:255'];
+        }
+
+        // Only HTTP monitors have a URL to request.
+        if ($isHttp && ! $isHeartbeat) {
             $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeUrl];
             $rules['method'] = ['sometimes', Rule::in(self::METHODS)];
             // Null turns the expiration checks off.
@@ -85,6 +100,27 @@ final class MonitorRules
 
                     return;
                 }
+            }
+        };
+    }
+
+    /**
+     * A host name or an IP address; TCP checks connect to it, so it must be
+     * public (SSRF).
+     */
+    private static function host(bool $publicOnly): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($publicOnly): void {
+            $host = strtolower(trim((string) $value));
+
+            if (! filter_var($host, FILTER_VALIDATE_IP) && ! preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $host)) {
+                $fail(__('Enter a host name or an IP address.'));
+
+                return;
+            }
+
+            if ($publicOnly && ! UrlGuard::isAllowed("http://{$host}")) {
+                $fail(__('The host must be a public address.'));
             }
         };
     }

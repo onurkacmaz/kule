@@ -9,4 +9,10 @@ enum MonitorType: string
 
     // An external job pings the monitor's heartbeat URL on every interval.
     case HEARTBEAT = 'heartbeat';
+
+    // The application opens a TCP connection to host:port.
+    case TCP = 'tcp';
+
+    // The application resolves a DNS record of the host.
+    case DNS = 'dns';
 }

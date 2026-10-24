@@ -45,7 +45,12 @@ class CreateMonitorHandler
             $monitor->failure_threshold = $command->attributes['failure_threshold'] ?? 1;
             $monitor->next_check_at = $monitor->nextCheckFrom(now());
         } else {
-            // Check new HTTP monitors on the next scheduler run.
+            if (! in_array($command->type, [MonitorType::HTTP, MonitorType::HEARTBEAT], true)) {
+                $monitor->url = null;
+                $monitor->dns_record_type = $command->type === MonitorType::DNS ? ($command->attributes['dns_record_type'] ?? 'A') : null;
+            }
+
+            // Check new monitors on the next scheduler run.
             $monitor->next_check_at = now();
         }
 

@@ -44,6 +44,10 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property array{type: string, username?: string, password?: string, token?: string}|null $request_auth
  * @property bool $follow_redirects
  * @property list<array{source: string, property?: string|null, comparison: string, target?: string|null}>|null $assertions
+ * @property string|null $host
+ * @property int|null $port
+ * @property string|null $dns_record_type
+ * @property string|null $dns_expected_value
  * @property int|null $degraded_threshold_ms
  * @property int $consecutive_slow_checks
  * @property int|null $certificate_alert_days
@@ -101,6 +105,10 @@ class Monitor extends Model
         'request_auth',
         'follow_redirects',
         'assertions',
+        'host',
+        'port',
+        'dns_record_type',
+        'dns_expected_value',
     ];
 
     protected $attributes = [
@@ -138,6 +146,7 @@ class Monitor extends Model
             'request_auth' => 'encrypted:array',
             'follow_redirects' => 'boolean',
             'assertions' => 'array',
+            'port' => 'integer',
             'degraded_threshold_ms' => 'integer',
             'consecutive_slow_checks' => 'integer',
             'certificate_alert_days' => 'integer',
@@ -198,12 +207,22 @@ class Monitor extends Model
      */
     public function target(): ?string
     {
-        return $this->isHeartbeat() ? null : $this->url;
+        return match ($this->type) {
+            MonitorType::HEARTBEAT => null,
+            MonitorType::TCP => "{$this->host}:{$this->port}",
+            MonitorType::DNS => "{$this->dns_record_type} {$this->host}",
+            default => $this->url,
+        };
+    }
+
+    public function isHttp(): bool
+    {
+        return $this->type === MonitorType::HTTP;
     }
 
     public function isHttps(): bool
     {
-        return ! $this->isHeartbeat() && str_starts_with(strtolower((string) $this->url), 'https://');
+        return $this->isHttp() && str_starts_with(strtolower((string) $this->url), 'https://');
     }
 
     public function heartbeatUrl(): ?string

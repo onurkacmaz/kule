@@ -131,6 +131,12 @@ curl -X POST http://localhost/api/v1/monitors \
   up to 5 times with `follow_redirects`, each hop checked by the SSRF guard.
   Failed checks keep the response headers and the first 4 KB of the body
   (`response` in the checks).
+- **TCP** monitors (`type=tcp`) open a connection to `host` and `port`, which
+  must be public. **DNS** monitors (`type=dns`) resolve the `dns_record_type`
+  record (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) of `host` and, with
+  `dns_expected_value`, require one of the values to contain it. ICMP ping is
+  not offered: it needs raw sockets the application servers do not have; a TCP
+  monitor on a known port covers the same need.
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
   `allowed_ips` restricts the senders (addresses or CIDR ranges).
