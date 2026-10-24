@@ -58,6 +58,7 @@ class MonitorResource extends JsonResource
             'timeout_seconds' => $this->timeout_seconds,
             'interval_seconds' => $this->interval_seconds,
             'failure_threshold' => $this->failure_threshold,
+            'degraded_threshold_ms' => $this->when(! $isHeartbeat, fn () => $this->degraded_threshold_ms),
             'heartbeat' => $this->when($isHeartbeat, fn () => [
                 'url' => $this->heartbeatUrl(),
                 'grace_seconds' => $this->heartbeat_grace_seconds,

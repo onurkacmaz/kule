@@ -39,6 +39,8 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property Carbon|null $next_check_at
  * @property Carbon|null $last_status_change_at
  * @property Carbon|null $last_heartbeat_at
+ * @property int|null $degraded_threshold_ms
+ * @property int $consecutive_slow_checks
  * @property int|null $certificate_alert_days
  * @property Carbon|null $certificate_expires_at
  * @property string|null $certificate_issuer
@@ -88,6 +90,7 @@ class Monitor extends Model
         'last_heartbeat_at',
         'certificate_alert_days',
         'domain_alert_days',
+        'degraded_threshold_ms',
     ];
 
     protected $attributes = [
@@ -120,6 +123,8 @@ class Monitor extends Model
             'next_check_at' => 'datetime',
             'last_status_change_at' => 'datetime',
             'last_heartbeat_at' => 'datetime',
+            'degraded_threshold_ms' => 'integer',
+            'consecutive_slow_checks' => 'integer',
             'certificate_alert_days' => 'integer',
             'certificate_expires_at' => 'datetime',
             'certificate_checked_at' => 'datetime',

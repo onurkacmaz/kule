@@ -129,6 +129,11 @@ curl -X POST http://localhost/api/v1/monitors \
   in the monitor show the dates, the issuer or registrar and the last error;
   the alerts go to the team's e-mails, the channels and the
   `certificate.expiring` and `domain.expiring` webhooks.
+- With `degraded_threshold_ms`, a monitor whose responses are slower than
+  that for `failure_threshold` consecutive checks becomes **degraded** (still
+  up in the uptime, yellow on status pages), and goes back up after one fast
+  check. Both changes are alerted (`monitor.degraded`,
+  `monitor.performance_restored`).
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.

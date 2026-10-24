@@ -75,8 +75,10 @@ class PublicStatusPageBuilder
         }
 
         $down = $known->filter(fn (Monitor $monitor) => $monitor->status === MonitorStatus::DOWN)->count();
+        $degraded = $known->contains(fn (Monitor $monitor) => $monitor->status === MonitorStatus::DEGRADED);
 
         return match (true) {
+            $down === 0 && $degraded => 'degraded_performance',
             $down === 0 => 'operational',
             $down === $known->count() => 'major_outage',
             default => 'partial_outage',
@@ -87,6 +89,7 @@ class PublicStatusPageBuilder
     {
         return match ($monitor->status) {
             MonitorStatus::UP => 'operational',
+            MonitorStatus::DEGRADED => 'degraded',
             MonitorStatus::DOWN => 'outage',
             MonitorStatus::PENDING => 'unknown',
         };

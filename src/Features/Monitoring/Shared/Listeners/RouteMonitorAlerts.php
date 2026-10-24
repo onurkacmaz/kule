@@ -3,17 +3,21 @@
 namespace Features\Monitoring\Shared\Listeners;
 
 use App\Models\Organization;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Alerting\Alert;
 use Features\Monitoring\Shared\Alerting\AlertDispatcher;
 use Features\Monitoring\Shared\Enums\AlertKind;
+use Features\Monitoring\Shared\Events\MonitorDegraded;
+use Features\Monitoring\Shared\Events\MonitorPerformanceRecovered;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Illuminate\Events\Dispatcher;
 
 /**
- * Sends monitor state changes to the notification channels (the team's
- * e-mails are sent by SendMonitorStatusNotifications).
+ * Sends monitor state changes to the notification channels. The team's
+ * e-mails about outages are sent by SendMonitorStatusNotifications; slow
+ * monitors are e-mailed from here.
  */
 class RouteMonitorAlerts
 {
@@ -26,6 +30,8 @@ class RouteMonitorAlerts
         return [
             MonitorWentDown::class => 'handleDown',
             MonitorRecovered::class => 'handleRecovered',
+            MonitorDegraded::class => 'handleDegraded',
+            MonitorPerformanceRecovered::class => 'handlePerformanceRecovered',
         ];
     }
 
@@ -60,6 +66,34 @@ class RouteMonitorAlerts
             $event->incident,
             $preferences->formatDateTime($event->incident?->resolved_at ?? now()),
             ['downtime_seconds' => $event->incident?->durationInSeconds()],
+        ));
+    }
+
+    public function handleDegraded(MonitorDegraded $event): void
+    {
+        $this->speedAlert(AlertKind::MONITOR_DEGRADED, $event->monitor, $event->responseTimeMs);
+    }
+
+    public function handlePerformanceRecovered(MonitorPerformanceRecovered $event): void
+    {
+        $this->speedAlert(AlertKind::MONITOR_PERFORMANCE_RESTORED, $event->monitor, $event->responseTimeMs);
+    }
+
+    private function speedAlert(AlertKind $kind, Monitor $monitor, int $responseTimeMs): void
+    {
+        $preferences = $this->preferences($monitor->organization_id);
+
+        if (! $preferences) {
+            return;
+        }
+
+        $this->dispatcher->dispatchToTeamAndChannels(Alert::forMonitor(
+            $kind,
+            $monitor,
+            null,
+            $preferences->formatDateTime(now()),
+            ['response_time_ms' => $responseTimeMs, 'threshold_ms' => $monitor->degraded_threshold_ms],
+            "degraded:{$monitor->id}",
         ));
     }
 
