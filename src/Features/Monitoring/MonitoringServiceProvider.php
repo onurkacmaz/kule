@@ -7,6 +7,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\PlanSeeder;
 use Features\Compliance\Shared\Support\UserDataExporter;
 use Features\Monitoring\AcknowledgeIncident\Providers\AcknowledgeIncidentServiceProvider;
+use Features\Monitoring\BulkUpdateMonitors\Providers\BulkUpdateMonitorsServiceProvider;
 use Features\Monitoring\CreateEscalationPolicy\Providers\CreateEscalationPolicyServiceProvider;
 use Features\Monitoring\CreateMaintenanceWindow\Providers\CreateMaintenanceWindowServiceProvider;
 use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
@@ -34,6 +35,8 @@ use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelS
 use Features\Monitoring\GetNotificationChannels\Providers\GetNotificationChannelsServiceProvider;
 use Features\Monitoring\GetOnCallSchedule\Providers\GetOnCallScheduleServiceProvider;
 use Features\Monitoring\GetOnCallSchedules\Providers\GetOnCallSchedulesServiceProvider;
+use Features\Monitoring\GetSlaReport\Providers\GetSlaReportServiceProvider;
+use Features\Monitoring\ImportMonitors\Providers\ImportMonitorsServiceProvider;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
 use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
@@ -47,6 +50,7 @@ use Features\Monitoring\Shared\Commands\CheckExpirations;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
 use Features\Monitoring\Shared\Commands\EscalateIncidents;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
+use Features\Monitoring\Shared\Commands\SendWeeklyReports;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
 use Features\Monitoring\Shared\Listeners\AuditMonitoringEvents;
 use Features\Monitoring\Shared\Listeners\DispatchMonitoringWebhooks;
@@ -106,6 +110,9 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->tag([MonitoringSeeder::class], DatabaseSeeder::MODULE_SEEDERS);
 
         $this->app->register(CreateMonitorServiceProvider::class);
+        $this->app->register(BulkUpdateMonitorsServiceProvider::class);
+        $this->app->register(ImportMonitorsServiceProvider::class);
+        $this->app->register(GetSlaReportServiceProvider::class);
         $this->app->register(GetMonitorsServiceProvider::class);
         $this->app->register(GetMonitorServiceProvider::class);
         $this->app->register(UpdateMonitorServiceProvider::class);
@@ -175,12 +182,14 @@ class MonitoringServiceProvider extends ServiceProvider
                 PruneMonitorChecks::class,
                 CheckExpirations::class,
                 EscalateIncidents::class,
+                SendWeeklyReports::class,
             ]);
         }
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->command('monitors:dispatch')->everyMinute()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:prune-checks')->daily()->withoutOverlapping()->onOneServer();
+            $schedule->command('monitors:weekly-reports')->hourly()->withoutOverlapping()->onOneServer();
             $schedule->command('incidents:escalate')->everyMinute()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:check-expirations')->hourly()->withoutOverlapping()->onOneServer();
         });

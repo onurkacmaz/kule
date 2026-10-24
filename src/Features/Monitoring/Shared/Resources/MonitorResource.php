@@ -99,6 +99,8 @@ class MonitorResource extends JsonResource
             ]),
             'regions' => $this->when(! $isHeartbeat, fn () => $this->regions),
             'escalation_policy_id' => $this->escalation_policy_id,
+            'tags' => $this->tags ?? [],
+            'slo_target' => $this->slo_target === null ? null : (float) $this->slo_target,
             'notification_channel_ids' => $this->whenLoaded('notificationChannels', fn () => $this->notificationChannels->pluck('id')->values()),
             'status' => $this->status->value,
             'is_paused' => $this->is_paused,

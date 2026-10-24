@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Monitor tags and SLO targets with a 30-day error budget, bulk actions (`/api/v1/monitors/bulk`), import from CSV or UptimeRobot (`/api/v1/monitors/import`), the monthly SLA report (`/api/v1/reports/sla`, JSON or CSV) and an opt-in weekly summary e-mail.
 - Status pages: monitor groups, password protection (Pro, `status-page-private`), e-mail subscribers with double opt-in for incidents, updates and maintenance (Pro, `status-page-subscribers`), and SVG status and uptime badges.
 - On-call schedules and escalation policies: unacknowledged incidents notify channels, people and whoever is on call step by step (`incidents:escalate`, every minute); acknowledging stops it.
 - Postmortems: `PUT /api/v1/incidents/{id}/postmortem` writes one and publishes it with the resolved incident on status pages.

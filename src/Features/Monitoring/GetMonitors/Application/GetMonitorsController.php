@@ -33,6 +33,7 @@ class GetMonitorsController
                 status: $request->validated('status'),
                 type: $request->validated('type'),
                 paused: $request->has('paused') ? $request->boolean('paused') : null,
+                tag: $request->validated('tag'),
                 page: Pagination::page($request),
                 perPage: Pagination::perPage($request),
             )

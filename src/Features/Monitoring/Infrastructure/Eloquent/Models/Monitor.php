@@ -50,6 +50,8 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property string|null $dns_expected_value
  * @property list<string>|null $regions
  * @property string|null $escalation_policy_id
+ * @property list<string>|null $tags
+ * @property string|null $slo_target
  * @property int|null $degraded_threshold_ms
  * @property int $consecutive_slow_checks
  * @property int|null $certificate_alert_days
@@ -113,6 +115,8 @@ class Monitor extends Model
         'dns_expected_value',
         'regions',
         'escalation_policy_id',
+        'tags',
+        'slo_target',
     ];
 
     protected $attributes = [
@@ -152,6 +156,7 @@ class Monitor extends Model
             'assertions' => 'array',
             'port' => 'integer',
             'regions' => 'array',
+            'tags' => 'array',
             'degraded_threshold_ms' => 'integer',
             'consecutive_slow_checks' => 'integer',
             'certificate_alert_days' => 'integer',
@@ -228,6 +233,23 @@ class Monitor extends Model
     public function isHttp(): bool
     {
         return $this->type === MonitorType::HTTP;
+    }
+
+    public static function normalizeTag(string $tag): string
+    {
+        return mb_strtolower(trim($tag));
+    }
+
+    /**
+     * Tags are kept lower case and without duplicates.
+     *
+     * @param  list<string>|null  $tags
+     */
+    public function setTagsAttribute(?array $tags): void
+    {
+        $this->attributes['tags'] = $tags === null || $tags === []
+            ? null
+            : json_encode(array_values(array_unique(array_map(self::normalizeTag(...), $tags))));
     }
 
     public function isHttps(): bool

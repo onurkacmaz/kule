@@ -94,6 +94,9 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/incidents/{id}/updates` (`status`, `message`) | `incidents.manage` |
 | `PUT`, `DELETE` | `/api/v1/incidents/{id}/updates/{update}` | `incidents.manage` |
 | `GET` | `/api/v1/monitoring/usage` | – |
+| `POST` | `/api/v1/monitors/bulk` (`action`: `pause`, `resume`, `delete`, `add_tags`, `remove_tags`) | `monitors.manage` |
+| `POST` | `/api/v1/monitors/import` (`source`: `csv` with `content`, or `uptimerobot` with `api_key`) | `monitors.manage` |
+| `GET` | `/api/v1/reports/sla` (`month=YYYY-MM`, `format=csv`) | – |
 | `GET` | `/api/v1/maintenance-windows` (`status`), `/api/v1/maintenance-windows/{id}` | – |
 | `POST` | `/api/v1/maintenance-windows` | `monitors.manage` |
 | `PUT`, `DELETE` | `/api/v1/maintenance-windows/{id}` | `monitors.manage` |
@@ -162,6 +165,10 @@ curl -X POST http://localhost/api/v1/monitors \
   (`regions`, all when null) take turns running its checks, and a failure is
   only recorded once a check from another region confirms it; checks record
   their `region`. `GET /api/v1/monitoring/usage` lists the regions.
+- Monitors carry `tags` (lower case, up to 10; `GET /api/v1/monitors?tag=`)
+  and an optional `slo_target` (90–99.999%): the monitor's stats then include
+  `slo`, the error budget of the last 30 days (allowed and actual downtime,
+  from its incidents).
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
@@ -300,6 +307,8 @@ queue worker as usual.
 |---------|----------|---------|
 | `monitors:dispatch` | every minute | Queues a `CheckMonitorJob` for every due monitor and meters the requests |
 | `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
+| `incidents:escalate` | every minute | Notifies the due steps of escalation policies |
+| `monitors:weekly-reports` | hourly | E-mails the weekly summary on Monday at 8:00 in the organization's timezone, to organizations with `notification_preferences.weekly_report` |
 | `monitors:check-expirations` | hourly | Queues a `CheckExpirationsJob` for HTTPS monitors: certificates are read every six hours, domains once a day |
 | `status-pages:check-domains` | every five minutes | Queues a `CheckCustomDomainJob` for every custom domain waiting for its DNS records |
 

@@ -38,6 +38,9 @@ final class MonitorRules
             'allowed_ips' => ['sometimes', 'nullable', 'array', 'max:20'],
             'allowed_ips.*' => ['required', 'string', 'distinct', new IpOrCidr],
             'escalation_policy_id' => ['sometimes', 'nullable', 'uuid'],
+            'tags' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'tags.*' => ['required', 'string', 'max:30', 'regex:/^[\pL\pN][\pL\pN _.-]*$/u'],
+            'slo_target' => ['sometimes', 'nullable', 'numeric', 'between:90,99.999'],
             // Null: every region.
             'regions' => ['sometimes', 'nullable', 'array'],
             'regions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CheckRegions::all()))],
