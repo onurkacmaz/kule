@@ -20,7 +20,7 @@ it('reports usage against the plan limits', function (): void {
         ->assertJsonPath('data.checks_this_month', 42)
         ->assertJsonPath('data.min_interval_seconds', 300)
         ->assertJsonPath('data.check_retention_days', 7)
-        ->assertJsonPath('data.features', ['heartbeat_monitors' => false, 'status_page_branding' => false]);
+        ->assertJsonPath('data.features', ['heartbeat_monitors' => false, 'status_page_branding' => false, 'status_page_custom_domain' => false]);
 });
 
 it('reports pro plan features and unlimited limits', function (): void {
@@ -33,5 +33,5 @@ it('reports pro plan features and unlimited limits', function (): void {
         ->assertOk()
         ->assertJsonPath('data.monitors', ['current' => 0, 'limit' => -1, 'remaining' => -1])
         ->assertJsonPath('data.min_interval_seconds', 30)
-        ->assertJsonPath('data.features', ['heartbeat_monitors' => true, 'status_page_branding' => true]);
+        ->assertJsonPath('data.features', ['heartbeat_monitors' => true, 'status_page_branding' => true, 'status_page_custom_domain' => true]);
 });

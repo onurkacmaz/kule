@@ -51,11 +51,11 @@ return [
         ],
         'pro-monthly' => [
             'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90],
-            'features' => ['heartbeat-monitors', 'status-page-branding'],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain'],
         ],
         'pro-yearly' => [
             'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90],
-            'features' => ['heartbeat-monitors', 'status-page-branding'],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain'],
         ],
     ],
 

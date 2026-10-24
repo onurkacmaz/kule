@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Custom domains for status pages (Pro): `PUT /api/v1/status-pages/{id}/domain` sets one per page, `POST …/domain/verify` checks it at once and `DELETE …/domain` removes it. Ownership is proven with a TXT record, then the domain is added to the frontend's Laravel Cloud environment (`STATUS_PAGE_DOMAIN_PROVISIONER=laravel_cloud`), which routes it and issues its certificate; `status-pages:check-domains` checks waiting domains every five minutes. `GET /api/v1/public/status-pages/domains/{domain}` serves the page on its domain, the plan feature is `status-page-custom-domain`, and a downgrade suspends the domains until an upgrade.
 - The billing fixes of [boilerplate#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26):
   - Paid plans now change in place, prorated.
   - A downgrade to Free takes effect at the end of the paid period, and the free plan takes over when a paid subscription ends.

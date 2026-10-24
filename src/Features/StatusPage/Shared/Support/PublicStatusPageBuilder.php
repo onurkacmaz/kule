@@ -36,14 +36,17 @@ class PublicStatusPageBuilder
 
         /** @var Collection<int, Monitor> $monitors */
         $monitors = $page->monitors()->withoutOrganization()->where('is_paused', false)->get();
+        $limits = new MonitoringLimits($organization);
         $history = $this->calculator->dailyFor($monitors->pluck('id'), self::HISTORY_DAYS, $preferences->timezone());
 
         return [
             'title' => $page->title,
             'slug' => $page->slug,
             'description' => $page->description,
+            // Where the page is served besides its slug, e.g. for its canonical address.
+            'custom_domain' => $page->hasActiveCustomDomain() && $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_CUSTOM_DOMAIN) ? $page->custom_domain : null,
             'status' => $this->overallStatus($monitors),
-            'branding' => $this->branding($page, $organization, $preferences),
+            'branding' => $this->branding($page, $limits, $preferences),
             'timezone' => $preferences->timezone(),
             'monitors' => $monitors->map(fn (Monitor $monitor) => [
                 'id' => $monitor->id,
@@ -93,10 +96,10 @@ class PublicStatusPageBuilder
      * Branding needs both the plan feature and the boilerplate's
      * "custom_branding" organization flag.
      */
-    private function branding(StatusPage $page, Organization $organization, OrganizationPreferences $preferences): ?array
+    private function branding(StatusPage $page, MonitoringLimits $limits, OrganizationPreferences $preferences): ?array
     {
         if (! $preferences->featureEnabled('custom_branding')
-            || ! (new MonitoringLimits($organization))->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_BRANDING)) {
+            || ! $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_BRANDING)) {
             return null;
         }
 

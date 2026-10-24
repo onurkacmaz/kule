@@ -16,6 +16,8 @@ final class MonitoringLimits
 
     public const string FEATURE_STATUS_PAGE_BRANDING = 'status-page-branding';
 
+    public const string FEATURE_STATUS_PAGE_CUSTOM_DOMAIN = 'status-page-custom-domain';
+
     private readonly ResourceLimits $limits;
 
     public function __construct(private readonly Organization $organization)
