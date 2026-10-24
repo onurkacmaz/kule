@@ -29,6 +29,7 @@ class MonitorCheckResource extends JsonResource
                 'headers' => (object) ($this->response_headers ?? []),
                 'body' => $this->response_body,
             ],
+            'region' => $this->region,
             'checked_at' => $this->checked_at,
         ];
     }

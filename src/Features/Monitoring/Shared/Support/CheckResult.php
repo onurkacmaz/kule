@@ -19,6 +19,7 @@ final readonly class CheckResult
         public Carbon $checkedAt,
         public ?array $responseHeaders = null,
         public ?string $responseBody = null,
+        public ?string $region = null,
     ) {}
 
     public static function up(?int $statusCode = null, ?int $responseTimeMs = null): self
@@ -40,6 +41,15 @@ final readonly class CheckResult
             $this->status, $this->statusCode, $this->responseTimeMs, $this->error, $this->checkedAt,
             array_slice($headers, 0, 50, true),
             mb_strcut($body, 0, 4096),
+            $this->region,
+        );
+    }
+
+    public function fromRegion(?string $region): self
+    {
+        return new self(
+            $this->status, $this->statusCode, $this->responseTimeMs, $this->error, $this->checkedAt,
+            $this->responseHeaders, $this->responseBody, $region,
         );
     }
 

@@ -153,6 +153,10 @@ curl -X POST http://localhost/api/v1/monitors \
   up in the uptime, yellow on status pages), and goes back up after one fast
   check. Both changes are alerted (`monitor.degraded`,
   `monitor.performance_restored`).
+- With several regions (`MONITORING_REGIONS`), the regions of a monitor
+  (`regions`, all when null) take turns running its checks, and a failure is
+  only recorded once a check from another region confirms it; checks record
+  their `region`. `GET /api/v1/monitoring/usage` lists the regions.
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
@@ -265,6 +269,7 @@ queue worker as usual.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MONITORING_USER_AGENT` | `Kule/1.0 (+https://kule.watch)` | User agent of check requests |
+| `MONITORING_REGIONS` | – | Regions checks run from, as `id=Name` pairs (`eu=Europe (Frankfurt),us=United States (Virginia)`); each one needs a worker for its `checks-<id>` queue deployed there. Empty: one region, the default queue |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 | `STATUS_PAGE_DOMAIN_PROVISIONER` | `none` | `laravel_cloud` adds custom domains to the frontend's Laravel Cloud environment; `none` leaves routing and certificates to the infrastructure (e.g. a reverse proxy with on-demand TLS) |

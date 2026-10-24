@@ -2,6 +2,7 @@
 
 namespace Features\Monitoring\GetMonitoringUsage\Application;
 
+use Features\Monitoring\Shared\Support\CheckRegions;
 use Features\Monitoring\Shared\Support\MonitoringLimits;
 use Features\Subscription\Shared\Support\UsageTracker;
 
@@ -24,6 +25,7 @@ class GetMonitoringUsageHandler
             'checks_this_month' => (new UsageTracker($command->organization))->getCurrentPeriodTotal('checks'),
             'min_interval_seconds' => $limits->minIntervalSeconds(),
             'check_retention_days' => $limits->checkRetentionDays(),
+            'regions' => collect(CheckRegions::all())->map(fn (string $name, string $id) => ['id' => $id, 'name' => $name])->values()->all(),
             'features' => [
                 'heartbeat_monitors' => $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS),
                 'status_page_branding' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_BRANDING),

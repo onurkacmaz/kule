@@ -1,5 +1,7 @@
 <?php
 
+use Features\Monitoring\Shared\Support\CheckRegions;
+
 return [
 
     /*
@@ -9,6 +11,14 @@ return [
     */
 
     'user_agent' => env('MONITORING_USER_AGENT', 'Kule/1.0 (+https://kule.watch)'),
+
+    /*
+    | Where checks run from, as "id=Name" pairs: e.g.
+    | MONITORING_REGIONS="eu=Europe (Frankfurt),us=United States (Virginia)".
+    | Each region needs a queue worker for "checks-<id>" deployed there.
+    | Empty: one region, the default queue.
+    */
+    'regions' => CheckRegions::parse(env('MONITORING_REGIONS')),
 
     // Number of due monitors dispatched per scheduler run.
     'dispatch_batch_size' => (int) env('MONITORING_DISPATCH_BATCH_SIZE', 500),

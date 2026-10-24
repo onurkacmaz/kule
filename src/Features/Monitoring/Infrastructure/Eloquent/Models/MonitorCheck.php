@@ -41,6 +41,7 @@ class MonitorCheck extends Model
         'error',
         'response_headers',
         'response_body',
+        'region',
         'checked_at',
     ];
 

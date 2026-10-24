@@ -48,6 +48,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property int|null $port
  * @property string|null $dns_record_type
  * @property string|null $dns_expected_value
+ * @property list<string>|null $regions
  * @property int|null $degraded_threshold_ms
  * @property int $consecutive_slow_checks
  * @property int|null $certificate_alert_days
@@ -109,6 +110,7 @@ class Monitor extends Model
         'port',
         'dns_record_type',
         'dns_expected_value',
+        'regions',
     ];
 
     protected $attributes = [
@@ -147,6 +149,7 @@ class Monitor extends Model
             'follow_redirects' => 'boolean',
             'assertions' => 'array',
             'port' => 'integer',
+            'regions' => 'array',
             'degraded_threshold_ms' => 'integer',
             'consecutive_slow_checks' => 'integer',
             'certificate_alert_days' => 'integer',

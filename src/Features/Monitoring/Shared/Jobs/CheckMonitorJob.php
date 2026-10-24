@@ -3,6 +3,7 @@
 namespace Features\Monitoring\Shared\Jobs;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Support\CheckRegions;
 use Features\Monitoring\Shared\Support\MonitorProbe;
 use Features\Monitoring\Shared\Support\MonitorStatusRecorder;
 use Illuminate\Bus\Queueable;
@@ -19,10 +20,15 @@ class CheckMonitorJob implements ShouldQueue
      */
     public int $tries = 1;
 
-    public function __construct(public string $monitorId)
-    {
-        //
-    }
+    /**
+     * @param  string|null  $region  where the check runs
+     * @param  bool  $confirming  whether it confirms a failure seen from another region
+     */
+    public function __construct(
+        public string $monitorId,
+        public ?string $region = null,
+        public bool $confirming = false,
+    ) {}
 
     public function handle(MonitorProbe $probe, MonitorStatusRecorder $recorder): void
     {
@@ -39,6 +45,20 @@ class CheckMonitorJob implements ShouldQueue
             return;
         }
 
-        $recorder->record($monitor, $probe->probe($monitor));
+        $result = $probe->probe($monitor)->fromRegion($monitor->isHeartbeat() ? null : $this->region);
+
+        // A failure seen from one region is only recorded once another region
+        // sees it too, so a local network problem does not page anyone.
+        if (! $result->isUp() && ! $this->confirming && ! $monitor->isHeartbeat() && $this->region !== null) {
+            $other = CheckRegions::confirmationFor($monitor, $this->region);
+
+            if ($other !== null) {
+                self::dispatch($monitor->id, $other, true)->onQueue(CheckRegions::queue($other));
+
+                return;
+            }
+        }
+
+        $recorder->record($monitor, $result);
     }
 }

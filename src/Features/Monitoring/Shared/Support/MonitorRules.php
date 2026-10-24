@@ -37,6 +37,9 @@ final class MonitorRules
             'heartbeat_grace_seconds' => ['sometimes', 'integer', 'between:0,86400'],
             'allowed_ips' => ['sometimes', 'nullable', 'array', 'max:20'],
             'allowed_ips.*' => ['required', 'string', 'distinct', new IpOrCidr],
+            // Null: every region.
+            'regions' => ['sometimes', 'nullable', 'array'],
+            'regions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CheckRegions::all()))],
             // Empty or null: the organization's default channels.
             'notification_channel_ids' => ['sometimes', 'nullable', 'array', 'max:25'],
             'notification_channel_ids.*' => ['required', 'uuid', 'distinct'],
