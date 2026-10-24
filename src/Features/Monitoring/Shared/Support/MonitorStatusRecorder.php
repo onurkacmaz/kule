@@ -41,6 +41,8 @@ class MonitorStatusRecorder
                 'status_code' => $result->statusCode,
                 'response_time_ms' => $result->responseTimeMs,
                 'error' => $result->error,
+                'response_headers' => $result->responseHeaders,
+                'response_body' => $result->responseBody,
                 'checked_at' => $result->checkedAt,
             ]);
 

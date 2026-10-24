@@ -3,6 +3,7 @@
 namespace Features\Monitoring\Shared\Support;
 
 use App\Models\Organization;
+use Closure;
 use Features\Monitoring\Shared\Enums\MonitorType;
 use Illuminate\Validation\Rule;
 use Infrastructure\Security\Rules\IpOrCidr;
@@ -10,7 +11,7 @@ use Infrastructure\Security\Rules\SafeUrl;
 
 final class MonitorRules
 {
-    public const array METHODS = ['GET', 'HEAD', 'POST'];
+    public const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'OPTIONS'];
 
     /**
      * Validation rules shared by the create and update requests.
@@ -46,12 +47,58 @@ final class MonitorRules
             $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeUrl];
             $rules['method'] = ['sometimes', Rule::in(self::METHODS)];
             // Null turns the expiration checks off.
+            $rules['request_headers'] = ['sometimes', 'nullable', 'array', 'max:20', self::headers()];
+            $rules['request_body'] = ['sometimes', 'nullable', 'string', 'max:65535'];
+            $rules['request_auth'] = ['sometimes', 'nullable', 'array:type,username,password,token'];
+            $rules['request_auth.type'] = ['required_with:request_auth', Rule::in(['basic', 'bearer'])];
+            $rules['request_auth.username'] = ['required_if:request_auth.type,basic', 'nullable', 'string', 'max:255'];
+            $rules['request_auth.password'] = ['nullable', 'string', 'max:255'];
+            $rules['request_auth.token'] = ['nullable', 'string', 'max:2048'];
+            $rules['follow_redirects'] = ['sometimes', 'boolean'];
+            $rules = [...$rules, ...ResponseAssertions::rules()];
+            $rules['assertions.*.target'][] = self::validRegex();
             $rules['degraded_threshold_ms'] = ['sometimes', 'nullable', 'integer', 'between:50,60000'];
             $rules['certificate_alert_days'] = ['sometimes', 'nullable', 'integer', 'between:1,90'];
             $rules['domain_alert_days'] = ['sometimes', 'nullable', 'integer', 'between:1,120'];
         }
 
         return $rules;
+    }
+
+    /**
+     * Header names are tokens and values single lines; Host and the
+     * hop-by-hop headers are set by the client.
+     */
+    private static function headers(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            foreach ((array) $value as $name => $header) {
+                if (! is_string($name) || ! preg_match('/^[A-Za-z0-9-]{1,100}$/', $name)
+                    || in_array(strtolower($name), ['host', 'content-length', 'connection', 'transfer-encoding'], true)) {
+                    $fail(__('The header name :name is not allowed.', ['name' => (string) $name]));
+
+                    return;
+                }
+
+                if (! is_string($header) || strlen($header) > 2000 || preg_match('/[\r\n]/', $header)) {
+                    $fail(__('The value of the :name header is not valid.', ['name' => $name]));
+
+                    return;
+                }
+            }
+        };
+    }
+
+    private static function validRegex(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $index = (int) explode('.', $attribute)[1];
+            $comparison = request()->input("assertions.{$index}.comparison");
+
+            if ($comparison === 'matches' && @preg_match(ResponseAssertions::pattern((string) $value), '') === false) {
+                $fail(__('The regular expression is not valid.'));
+            }
+        };
     }
 
     /**

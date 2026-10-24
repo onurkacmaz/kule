@@ -3,7 +3,10 @@
 namespace Features\Monitoring\Shared\Support;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Infrastructure\Security\Support\UrlGuard;
 use Throwable;
@@ -38,42 +41,98 @@ class MonitorProbe
         ));
     }
 
+    /**
+     * Redirects followed at most when the monitor follows them.
+     */
+    public const int MAX_REDIRECTS = 5;
+
     private function request(Monitor $monitor): CheckResult
     {
-        // The URL was validated when the monitor was saved, but DNS may have
-        // changed since: refuse to reach private networks (SSRF).
-        if (! $monitor->url || ! UrlGuard::isAllowed($monitor->url)) {
-            return CheckResult::down('The URL is not a public http(s) address.');
-        }
-
+        $url = (string) $monitor->url;
+        $method = $monitor->method;
         $startedAt = hrtime(true);
 
-        try {
-            $response = Http::withUserAgent((string) config('monitoring.user_agent'))
-                ->timeout($monitor->timeout_seconds)
-                ->connectTimeout(min($monitor->timeout_seconds, 10))
-                // Redirects could lead to a private address; report them instead.
-                ->withOptions(['allow_redirects' => false])
-                ->send($monitor->method, $monitor->url);
-        } catch (ConnectionException $exception) {
-            return CheckResult::down('Connection failed: '.$exception->getMessage(), null, $this->elapsed($startedAt));
-        } catch (Throwable $exception) {
-            return CheckResult::down('Request failed: '.$exception->getMessage(), null, $this->elapsed($startedAt));
+        for ($hop = 0; ; $hop++) {
+            // The URL was validated when the monitor was saved, but DNS may have
+            // changed since, and redirects may lead anywhere: refuse to reach
+            // private networks (SSRF) before every request.
+            if ($url === '' || ! UrlGuard::isAllowed($url)) {
+                return CheckResult::down('The URL is not a public http(s) address.');
+            }
+
+            try {
+                $response = $this->send($monitor, $method, $url);
+            } catch (ConnectionException $exception) {
+                return CheckResult::down('Connection failed: '.$exception->getMessage(), null, $this->elapsed($startedAt));
+            } catch (Throwable $exception) {
+                return CheckResult::down('Request failed: '.$exception->getMessage(), null, $this->elapsed($startedAt));
+            }
+
+            $location = $response->header('Location');
+
+            if (! $monitor->follow_redirects || ! $response->redirect() || $location === '' || $hop >= self::MAX_REDIRECTS) {
+                break;
+            }
+
+            $url = (string) UriResolver::resolve(new Uri($url), new Uri($location));
+
+            // Like browsers: 303, and 301/302 after a POST, continue with GET.
+            if ($response->status() === 303 || (in_array($response->status(), [301, 302], true) && $method === 'POST')) {
+                $method = 'GET';
+            }
         }
 
         $responseTime = $this->elapsed($startedAt);
+
+        return $this->evaluate($monitor, $response, $responseTime);
+    }
+
+    private function send(Monitor $monitor, string $method, string $url): Response
+    {
+        $request = Http::withUserAgent((string) config('monitoring.user_agent'))
+            ->timeout($monitor->timeout_seconds)
+            ->connectTimeout(min($monitor->timeout_seconds, 10))
+            // Redirects are followed here, each one checked by the SSRF guard.
+            ->withOptions(['allow_redirects' => false])
+            ->withHeaders($monitor->request_headers ?? []);
+
+        $auth = $monitor->request_auth;
+
+        if (($auth['type'] ?? null) === 'basic') {
+            $request->withBasicAuth((string) ($auth['username'] ?? ''), (string) ($auth['password'] ?? ''));
+        } elseif (($auth['type'] ?? null) === 'bearer') {
+            $request->withToken((string) ($auth['token'] ?? ''));
+        }
+
+        $body = $monitor->request_body;
+
+        if ($body !== null && $body !== '' && ! in_array($method, ['GET', 'HEAD'], true)) {
+            $type = collect($monitor->request_headers ?? [])->first(fn ($value, $name) => strtolower($name) === 'content-type')
+                ?? (json_validate($body) ? 'application/json' : 'text/plain');
+
+            $request->withBody($body, $type);
+        }
+
+        return $request->send($method, $url);
+    }
+
+    private function evaluate(Monitor $monitor, Response $response, int $responseTime): CheckResult
+    {
         $status = $response->status();
 
         $statusMatches = $monitor->expected_status !== null
             ? $status === $monitor->expected_status
             : $status < 400;
 
-        if (! $statusMatches) {
-            return CheckResult::down("Unexpected HTTP status {$status}.", $status, $responseTime);
-        }
+        $failure = match (true) {
+            ! $statusMatches => "Unexpected HTTP status {$status}.",
+            $monitor->keyword !== null && $monitor->keyword !== '' && ! str_contains($response->body(), $monitor->keyword) => "Keyword \"{$monitor->keyword}\" was not found in the response.",
+            default => ResponseAssertions::firstFailure($monitor->assertions ?? [], $response, $responseTime),
+        };
 
-        if ($monitor->keyword !== null && $monitor->keyword !== '' && ! str_contains($response->body(), $monitor->keyword)) {
-            return CheckResult::down("Keyword \"{$monitor->keyword}\" was not found in the response.", $status, $responseTime);
+        if ($failure !== null) {
+            return CheckResult::down($failure, $status, $responseTime)
+                ->withResponse(array_map(fn (array $values) => implode(', ', $values), $response->headers()), $response->body());
         }
 
         return CheckResult::up($status, $responseTime);

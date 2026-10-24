@@ -13,7 +13,7 @@ class UpdateMonitorHandler
     /**
      * Settings whose change makes the next check due right away.
      */
-    private const array CHECK_SETTINGS = ['url', 'method', 'expected_status', 'keyword', 'timeout_seconds', 'interval_seconds'];
+    private const array CHECK_SETTINGS = ['url', 'method', 'expected_status', 'keyword', 'timeout_seconds', 'interval_seconds', 'request_headers', 'request_body', 'request_auth', 'follow_redirects', 'assertions'];
 
     /**
      * @throws ValidationException
@@ -30,7 +30,19 @@ class UpdateMonitorHandler
             MonitorChannels::validate($command->organization->id, $channelIds);
         }
 
-        $monitor->fill(Arr::except($command->data, ['notification_channel_ids']));
+        $data = $command->data;
+
+        // Credentials are never shown back: an update that keeps the kind of
+        // authentication without typing them again keeps them.
+        if (isset($data['request_auth']['type']) && ($monitor->request_auth['type'] ?? null) === $data['request_auth']['type']) {
+            foreach (['password', 'token'] as $secret) {
+                if (($data['request_auth'][$secret] ?? '') === '' && isset($monitor->request_auth[$secret])) {
+                    $data['request_auth'][$secret] = $monitor->request_auth[$secret];
+                }
+            }
+        }
+
+        $monitor->fill(Arr::except($data, ['notification_channel_ids']));
 
         // Another host has its own certificate and registration.
         if ($monitor->isDirty('url')) {

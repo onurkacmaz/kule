@@ -39,6 +39,11 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property Carbon|null $next_check_at
  * @property Carbon|null $last_status_change_at
  * @property Carbon|null $last_heartbeat_at
+ * @property array<string, string>|null $request_headers
+ * @property string|null $request_body
+ * @property array{type: string, username?: string, password?: string, token?: string}|null $request_auth
+ * @property bool $follow_redirects
+ * @property list<array{source: string, property?: string|null, comparison: string, target?: string|null}>|null $assertions
  * @property int|null $degraded_threshold_ms
  * @property int $consecutive_slow_checks
  * @property int|null $certificate_alert_days
@@ -91,6 +96,11 @@ class Monitor extends Model
         'certificate_alert_days',
         'domain_alert_days',
         'degraded_threshold_ms',
+        'request_headers',
+        'request_body',
+        'request_auth',
+        'follow_redirects',
+        'assertions',
     ];
 
     protected $attributes = [
@@ -104,6 +114,7 @@ class Monitor extends Model
         'consecutive_failures' => 0,
         'is_paused' => false,
         'certificate_alert_days' => 14,
+        'follow_redirects' => false,
     ];
 
     protected function casts(): array
@@ -123,6 +134,10 @@ class Monitor extends Model
             'next_check_at' => 'datetime',
             'last_status_change_at' => 'datetime',
             'last_heartbeat_at' => 'datetime',
+            'request_headers' => 'array',
+            'request_auth' => 'encrypted:array',
+            'follow_redirects' => 'boolean',
+            'assertions' => 'array',
             'degraded_threshold_ms' => 'integer',
             'consecutive_slow_checks' => 'integer',
             'certificate_alert_days' => 'integer',

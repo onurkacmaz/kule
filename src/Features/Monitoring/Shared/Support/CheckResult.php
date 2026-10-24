@@ -17,6 +17,8 @@ final readonly class CheckResult
         public ?int $responseTimeMs,
         public ?string $error,
         public Carbon $checkedAt,
+        public ?array $responseHeaders = null,
+        public ?string $responseBody = null,
     ) {}
 
     public static function up(?int $statusCode = null, ?int $responseTimeMs = null): self
@@ -27,6 +29,18 @@ final readonly class CheckResult
     public static function down(string $error, ?int $statusCode = null, ?int $responseTimeMs = null): self
     {
         return new self(CheckStatus::DOWN, $statusCode, $responseTimeMs, Str::limit($error, 495), now());
+    }
+
+    /**
+     * Keep what the server answered, to find the cause of a failure.
+     */
+    public function withResponse(array $headers, string $body): self
+    {
+        return new self(
+            $this->status, $this->statusCode, $this->responseTimeMs, $this->error, $this->checkedAt,
+            array_slice($headers, 0, 50, true),
+            mb_strcut($body, 0, 4096),
+        );
     }
 
     public function isUp(): bool

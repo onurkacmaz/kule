@@ -118,9 +118,19 @@ curl -X POST http://localhost/api/v1/monitors \
   -d name=Shop -d url=https://shop.example.com/health -d keyword="All systems go" -d interval_seconds=300
 ```
 
-- **HTTP** monitors request `url` with `method` (`GET`, `HEAD`, `POST`). A check
-  passes when the status equals `expected_status` (or is below 400 when unset)
-  and the body contains `keyword` (when set). Redirects are not followed.
+- **HTTP** monitors request `url` with `method` (`GET`, `HEAD`, `POST`, `PUT`,
+  `PATCH`, `OPTIONS`), `request_headers`, `request_body` and `request_auth`
+  (`basic` with `username` and `password`, or `bearer` with `token`; stored
+  encrypted and never shown back). A check passes when the status equals
+  `expected_status` (or is below 400 when unset), the body contains `keyword`
+  (when set) and every one of the `assertions` holds: a `source` (`body`,
+  `json` with a `property` path such as `$.data.items[0].status`, `header`,
+  `status`, `response_time`), a `comparison` (`equals`, `not_equals`,
+  `contains`, `not_contains`, `matches` for a regular expression, `less_than`,
+  `greater_than`, `exists`) and a `target`. Redirects are reported, or followed
+  up to 5 times with `follow_redirects`, each hop checked by the SSRF guard.
+  Failed checks keep the response headers and the first 4 KB of the body
+  (`response` in the checks).
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
   `allowed_ips` restricts the senders (addresses or CIDR ranges).

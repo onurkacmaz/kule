@@ -55,6 +55,15 @@ class MonitorResource extends JsonResource
             'method' => $this->method,
             'expected_status' => $this->expected_status,
             'keyword' => $this->keyword,
+            'request_headers' => $this->when(! $isHeartbeat, fn () => (object) ($this->request_headers ?? [])),
+            'request_body' => $this->when(! $isHeartbeat, fn () => $this->request_body),
+            // Credentials are never shown back: only what kind is set.
+            'request_auth' => $this->when(! $isHeartbeat, fn () => $this->request_auth === null ? null : [
+                'type' => $this->request_auth['type'],
+                'username' => $this->request_auth['username'] ?? null,
+            ]),
+            'follow_redirects' => $this->when(! $isHeartbeat, fn () => $this->follow_redirects),
+            'assertions' => $this->when(! $isHeartbeat, fn () => $this->assertions ?? []),
             'timeout_seconds' => $this->timeout_seconds,
             'interval_seconds' => $this->interval_seconds,
             'failure_threshold' => $this->failure_threshold,
