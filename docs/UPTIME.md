@@ -48,6 +48,7 @@ core seeders, creates the permissions:
 | Heartbeat monitors | – | ✓ |
 | Status page branding | – | ✓ |
 | Custom status page domains | – | ✓ |
+| Password-protected status pages and e-mail subscribers | – | ✓ |
 | Notification channels | 3 | 25 |
 | PagerDuty, Opsgenie and SMS channels | – | ✓ |
 
@@ -237,6 +238,27 @@ their title and updates. Visitors never see URLs, error messages or
 identifiers of the checks.
 Branding (`logo_url`, `accent_color`) needs a Pro plan, and is shown once the
 organization turned the `custom_branding` flag on.
+
+#### Groups, passwords, subscribers and badges
+
+- `groups` (`[{"name": "Backend", "monitor_ids": [...]}]`) can replace
+  `monitor_ids` to show monitors under headings; each public monitor carries
+  its `group`.
+- On Pro, a `password` makes the page private: the public endpoints answer
+  `401` with `password_required` until `POST
+  /api/v1/public/status-pages/{slug}/unlock` exchanges the password for a token,
+  sent back in `X-Status-Page-Token`. Changing the password revokes the
+  tokens; `null` opens the page again. Private pages have no badges.
+- On Pro, visitors subscribe by e-mail (`POST
+  /api/v1/public/status-pages/{slug}/subscribers`), confirm through the e-mailed
+  link (`POST /api/v1/public/status-page-subscriptions/{token}/confirm`) and
+  unsubscribe from any e-mail (`DELETE …/status-page-subscriptions/{token}`).
+  Confirmed subscribers are e-mailed when an incident starts, is updated or is
+  resolved, and when maintenance is scheduled, in the organization's language.
+  `GET /api/v1/status-pages/{id}/subscribers` lists them.
+- `GET /api/v1/public/status-pages/{slug}/badge.svg` is an SVG badge of the
+  overall status; `?monitor=<id>` shows a monitor's status, `&metric=uptime`
+  its 30-day uptime, and `label` replaces the text on the left.
 
 #### Custom domains
 

@@ -80,11 +80,11 @@ return [
         ],
         'pro-monthly' => [
             'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
-            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels'],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private'],
         ],
         'pro-yearly' => [
             'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
-            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels'],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private'],
         ],
     ],
 

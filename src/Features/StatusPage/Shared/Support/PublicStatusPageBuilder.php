@@ -57,9 +57,11 @@ class PublicStatusPageBuilder
             'status' => $this->overallStatus($monitors, $underMaintenance->count()),
             'branding' => $this->branding($page, $limits, $preferences),
             'timezone' => $preferences->timezone(),
+            'subscriptions_enabled' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_SUBSCRIBERS),
             'monitors' => $monitors->map(fn (Monitor $monitor) => [
                 'id' => $monitor->id,
                 'name' => $monitor->name,
+                'group' => $monitor->pivot?->group_name,
                 'status' => $underMaintenance->has($monitor->id) ? 'maintenance' : $this->monitorStatus($monitor),
                 'uptime_percentage' => $this->calculator->stats($monitor, now()->subDays(self::HISTORY_DAYS), now())['uptime_percentage'],
                 'history' => array_map(

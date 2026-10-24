@@ -3,7 +3,9 @@
 namespace Features\StatusPage\GetPublicStatusPageByDomain\Application;
 
 use Dedoc\Scramble\Attributes\Group;
+use Features\StatusPage\Shared\Support\PublicStatusPageAccess;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 #[Group('Status Pages')]
 class GetPublicStatusPageByDomainController
@@ -16,11 +18,12 @@ class GetPublicStatusPageByDomainController
      *
      * @unauthenticated
      */
-    public function __invoke(string $domain, GetPublicStatusPageByDomainHandler $handler): JsonResponse
+    public function __invoke(Request $request, string $domain, GetPublicStatusPageByDomainHandler $handler): JsonResponse
     {
         $page = $handler(
             command: new GetPublicStatusPageByDomain(
                 domain: $domain,
+                token: $request->header(PublicStatusPageAccess::TOKEN_HEADER),
             )
         );
 

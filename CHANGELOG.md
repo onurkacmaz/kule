@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Status pages: monitor groups, password protection (Pro, `status-page-private`), e-mail subscribers with double opt-in for incidents, updates and maintenance (Pro, `status-page-subscribers`), and SVG status and uptime badges.
 - On-call schedules and escalation policies: unacknowledged incidents notify channels, people and whoever is on call step by step (`incidents:escalate`, every minute); acknowledging stops it.
 - Postmortems: `PUT /api/v1/incidents/{id}/postmortem` writes one and publishes it with the resolved incident on status pages.
 - Multi-region checks: `MONITORING_REGIONS` lists regions with their own `checks-<id>` queues, monitors pick theirs with `regions`, and failures are confirmed from a second region before they count.

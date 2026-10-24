@@ -11,7 +11,7 @@ class GetStatusPagesHandler
     {
         return StatusPage::query()
             ->forOrganization($command->organization->id)
-            ->with('monitors')
+            ->with('monitors')->withCount('subscribers')
             ->orderBy('title')
             ->paginate(
                 perPage: $command->perPage,

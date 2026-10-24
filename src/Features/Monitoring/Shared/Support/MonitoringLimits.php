@@ -20,6 +20,10 @@ final class MonitoringLimits
 
     public const string FEATURE_ADVANCED_ALERT_CHANNELS = 'advanced-alert-channels';
 
+    public const string FEATURE_STATUS_PAGE_SUBSCRIBERS = 'status-page-subscribers';
+
+    public const string FEATURE_STATUS_PAGE_PRIVATE = 'status-page-private';
+
     private readonly ResourceLimits $limits;
 
     public function __construct(private readonly Organization $organization)

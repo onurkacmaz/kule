@@ -31,6 +31,8 @@ class GetMonitoringUsageHandler
                 'status_page_branding' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_BRANDING),
                 'status_page_custom_domain' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_CUSTOM_DOMAIN),
                 'advanced_alert_channels' => $limits->hasFeature(MonitoringLimits::FEATURE_ADVANCED_ALERT_CHANNELS),
+                'status_page_subscribers' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_SUBSCRIBERS),
+                'status_page_private' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_PRIVATE),
             ],
         ];
     }

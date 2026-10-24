@@ -45,7 +45,32 @@ final class StatusPageEditor
             $page->accent_color = $branding['accent_color'] ?? null;
         }
 
+        if (array_key_exists('password', $data)) {
+            // Making a page private is a paid feature; opening it is always allowed.
+            if ($data['password'] !== null && ! (new MonitoringLimits($organization))->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_PRIVATE)) {
+                throw new InvalidArgumentException('Password-protected status pages are not included in your plan.', 402);
+            }
+
+            $page->password = $data['password'];
+        }
+
         $monitorIds = array_key_exists('monitor_ids', $data) ? array_values($data['monitor_ids']) : null;
+        $groupOf = [];
+
+        if (array_key_exists('groups', $data)) {
+            $monitorIds = [];
+
+            foreach ($data['groups'] as $group) {
+                $name = trim((string) ($group['name'] ?? '')) ?: null;
+
+                foreach ($group['monitor_ids'] as $id) {
+                    if (! in_array($id, $monitorIds, true)) {
+                        $monitorIds[] = $id;
+                        $groupOf[$id] = $name;
+                    }
+                }
+            }
+        }
 
         if ($monitorIds !== null) {
             $known = Monitor::query()->forOrganization($organization->id)->whereIn('id', $monitorIds)->pluck('id')->all();
@@ -60,7 +85,7 @@ final class StatusPageEditor
 
         if ($monitorIds !== null) {
             $page->monitors()->sync(
-                collect($monitorIds)->mapWithKeys(fn (string $id, int $index) => [$id => ['sort_order' => $index]])->all()
+                collect($monitorIds)->mapWithKeys(fn (string $id, int $index) => [$id => ['sort_order' => $index, 'group_name' => $groupOf[$id] ?? null]])->all()
             );
         }
 

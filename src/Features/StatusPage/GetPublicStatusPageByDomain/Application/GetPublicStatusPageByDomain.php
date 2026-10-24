@@ -6,5 +6,6 @@ class GetPublicStatusPageByDomain
 {
     public function __construct(
         public string $domain,
+        public ?string $token = null,
     ) {}
 }

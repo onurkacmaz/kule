@@ -7,6 +7,7 @@ use Features\Monitoring\Shared\Support\MonitoringLimits;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
 use Features\StatusPage\Shared\Enums\CustomDomainStatus;
 use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainName;
+use Features\StatusPage\Shared\Support\PublicStatusPageAccess;
 use Features\StatusPage\Shared\Support\PublicStatusPageBuilder;
 use Features\StatusPage\Shared\Support\StatusPageCache;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -34,6 +35,8 @@ class GetPublicStatusPageByDomainHandler
         if (! (new MonitoringLimits($organization))->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_CUSTOM_DOMAIN)) {
             throw (new ModelNotFoundException)->setModel(StatusPage::class);
         }
+
+        PublicStatusPageAccess::ensureAllowed($page, $command->token);
 
         return StatusPageCache::remember($page, fn () => $this->builder->build($page));
     }
