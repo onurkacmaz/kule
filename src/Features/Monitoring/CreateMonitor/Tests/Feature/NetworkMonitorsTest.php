@@ -81,8 +81,8 @@ it('creates ping monitors on public hosts when the server can ping', function ()
     ($this->api)()->getJson('/api/v1/monitoring/usage')->assertJsonPath('data.ping_available', true);
 });
 
-it('does not offer ping monitors when the server has no ping executable', function (): void {
-    config(['monitoring.ping_binary' => 'kule-missing-ping']);
+it('does not offer ping monitors when the server cannot ping', function (): void {
+    config(['monitoring.ping_binary' => 'kule-missing-ping', 'monitoring.ping_sockets' => false]);
 
     ($this->api)()->postJson('/api/v1/monitors', ['name' => 'Router', 'type' => 'ping', 'host' => '203.0.113.1'])
         ->assertUnprocessable()
@@ -90,10 +90,14 @@ it('does not offer ping monitors when the server has no ping executable', functi
 
     ($this->api)()->getJson('/api/v1/monitoring/usage')->assertJsonPath('data.ping_available', false);
     expect((new NetworkProbe)->ping('203.0.113.1', 1)->error)->toBe('Ping is not available on the checking server.');
+
+    $this->artisan('monitors:diagnose-ping')
+        ->expectsOutputToContain('none: ping monitors are not offered')
+        ->assertFailed();
 });
 
-it('pings the resolved address and reads the reply time', function (): void {
-    config(['monitoring.ping_binary' => '/bin/sh']);
+it('pings the resolved address with the ping executable and reads the reply time', function (): void {
+    config(['monitoring.ping_binary' => '/bin/sh', 'monitoring.ping_sockets' => false]);
     $probe = new class extends NetworkProbe
     {
         public array $pinged = [];
@@ -115,4 +119,15 @@ it('pings the resolved address and reads the reply time', function (): void {
 
     $this->app->instance(NetworkProbe::class, $probe);
     expect(app(MonitorProbe::class)->probe(Monitor::factory()->make(['type' => 'ping', 'host' => '203.0.113.1']))->isUp())->toBeTrue();
+});
+
+it('prefers an unprivileged icmp socket and pings through it', function (): void {
+    if (! NetworkProbe::canOpenIcmpSocket()) {
+        $this->markTestSkipped('This server cannot open ICMP sockets (sockets extension or net.ipv4.ping_group_range).');
+    }
+
+    config(['monitoring.ping_binary' => '', 'security.allow_private_urls' => true]);
+
+    expect(NetworkProbe::pingMethod())->toBe('socket')
+        ->and((new NetworkProbe)->ping('127.0.0.1', 2)->isUp())->toBeTrue();
 });

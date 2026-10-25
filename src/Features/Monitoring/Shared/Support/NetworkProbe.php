@@ -13,17 +13,75 @@ use Symfony\Component\Process\Process;
 class NetworkProbe
 {
     /**
-     * The ping executable, or null when the server has none.
+     * Where the ping executable is looked for besides PATH, which PHP-FPM
+     * usually clears.
+     */
+    private const array BINARY_DIRS = ['/usr/local/sbin', '/usr/local/bin', '/usr/sbin', '/usr/bin', '/sbin', '/bin'];
+
+    private const int ICMP = 1;
+
+    private const int ICMPV6 = 58;
+
+    /**
+     * How the server sends pings: "socket" (an unprivileged ICMP socket of
+     * the sockets extension, allowed by net.ipv4.ping_group_range), "binary"
+     * (the ping executable), or null when it cannot.
+     */
+    public static function pingMethod(): ?string
+    {
+        if (self::canOpenIcmpSocket()) {
+            return 'socket';
+        }
+
+        return self::pingBinary() !== null ? 'binary' : null;
+    }
+
+    public static function pingAvailable(): bool
+    {
+        return self::pingMethod() !== null;
+    }
+
+    /**
+     * The ping executable, or null when the server has none or cannot run
+     * processes.
      */
     public static function pingBinary(): ?string
     {
         $binary = (string) config('monitoring.ping_binary', 'ping');
 
-        if ($binary === '') {
+        if ($binary === '' || ! self::canRunProcesses()) {
             return null;
         }
 
-        return str_contains($binary, '/') ? (is_executable($binary) ? $binary : null) : (new ExecutableFinder)->find($binary);
+        if (str_contains($binary, '/')) {
+            return is_executable($binary) ? $binary : null;
+        }
+
+        return (new ExecutableFinder)->find($binary, null, self::BINARY_DIRS);
+    }
+
+    public static function canOpenIcmpSocket(bool $ipv6 = false): bool
+    {
+        if (! config('monitoring.ping_sockets', true) || ! function_exists('socket_create')) {
+            return false;
+        }
+
+        $socket = @socket_create($ipv6 ? AF_INET6 : AF_INET, SOCK_DGRAM, $ipv6 ? self::ICMPV6 : self::ICMP);
+
+        if ($socket === false) {
+            return false;
+        }
+
+        socket_close($socket);
+
+        return true;
+    }
+
+    public static function canRunProcesses(): bool
+    {
+        $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+
+        return function_exists('proc_open') && ! in_array('proc_open', $disabled, true);
     }
 
     public function ping(string $host, int $timeout): CheckResult
@@ -34,24 +92,92 @@ class NetworkProbe
             return CheckResult::down('The host is not a public address or does not resolve.');
         }
 
-        $binary = self::pingBinary();
+        // The resolved address is pinged, so the host cannot resolve to
+        // another address between the check above and the request.
+        $reply = match (self::pingMethod()) {
+            'socket' => $this->socketPing($ip, $timeout),
+            'binary' => $this->binaryPing((string) self::pingBinary(), $ip, $timeout),
+            default => null,
+        };
 
-        if ($binary === null) {
+        if ($reply === null) {
             return CheckResult::down('Ping is not available on the checking server.');
         }
 
-        // The resolved address is pinged, so the host cannot resolve to
-        // another address between the check above and the request.
+        [$replied, $milliseconds] = $reply;
+
+        return $replied
+            ? CheckResult::up(null, $milliseconds)
+            : CheckResult::down("No reply to ping from {$ip}.", null, $milliseconds);
+    }
+
+    /**
+     * One echo request through an unprivileged ICMP socket: the kernel sets
+     * the identifier (and the ICMPv6 checksum) and hands back the reply
+     * without its IP header.
+     *
+     * @return array{0: bool, 1: int} whether it replied, milliseconds
+     */
+    protected function socketPing(string $ip, int $timeout): array
+    {
+        $ipv6 = str_contains($ip, ':');
+        $startedAt = hrtime(true);
+        $elapsed = fn () => (int) round((hrtime(true) - $startedAt) / 1_000_000);
+        $socket = @socket_create($ipv6 ? AF_INET6 : AF_INET, SOCK_DGRAM, $ipv6 ? self::ICMPV6 : self::ICMP);
+
+        if ($socket === false) {
+            return [false, 0];
+        }
+
+        try {
+            $sequence = random_int(1, 0xFFFF);
+            $packet = pack('CCnnn', $ipv6 ? 128 : 8, 0, 0, 0, $sequence).'kule';
+
+            if (! $ipv6) {
+                $packet = substr_replace($packet, pack('n', self::checksum($packet)), 2, 2);
+            }
+
+            socket_set_option($socket, SOL_SOCKET, SO_RCVTIMEO, ['sec' => $timeout, 'usec' => 0]);
+
+            if (@socket_sendto($socket, $packet, strlen($packet), 0, $ip, 0) === false) {
+                return [false, $elapsed()];
+            }
+
+            // Other replies may arrive on the socket: wait for ours.
+            while ($elapsed() < $timeout * 1000) {
+                $from = '';
+                $port = 0;
+
+                if (@socket_recvfrom($socket, $buffer, 1500, 0, $from, $port) === false || strlen((string) $buffer) < 8) {
+                    break;
+                }
+
+                $reply = unpack('Ctype/Ccode/nchecksum/nid/nsequence', $buffer);
+
+                if ($reply['type'] === ($ipv6 ? 129 : 0) && $reply['sequence'] === $sequence) {
+                    return [true, max(1, $elapsed())];
+                }
+            }
+
+            return [false, $elapsed()];
+        } finally {
+            socket_close($socket);
+        }
+    }
+
+    /**
+     * @return array{0: bool, 1: int} whether it replied, milliseconds
+     */
+    protected function binaryPing(string $binary, string $ip, int $timeout): array
+    {
         [$exitCode, $output, $elapsed] = $this->runPing($binary, $ip, $timeout);
 
         if ($exitCode !== 0) {
-            return CheckResult::down("No reply to ping from {$ip}.", null, $elapsed);
+            return [false, $elapsed];
         }
 
         // "time=12.3 ms" in the reply line; the process run time otherwise.
-        $time = preg_match('/time[=<]\s*([\d.]+)\s*ms/i', $output, $matches) ? (int) round((float) $matches[1]) : $elapsed;
-
-        return CheckResult::up(null, $time);
+        return [true, preg_match('/time[=<]\s*([\d.]+)\s*ms/i', $output, $matches) ? (int) round((float) $matches[1]) : $elapsed];
     }
 
     /**
@@ -71,6 +197,24 @@ class NetworkProbe
         }
 
         return [(int) $process->getExitCode(), $process->getOutput(), (int) round((hrtime(true) - $startedAt) / 1_000_000)];
+    }
+
+    /**
+     * The internet checksum of an ICMP message.
+     */
+    private static function checksum(string $data): int
+    {
+        if (strlen($data) % 2 === 1) {
+            $data .= "\0";
+        }
+
+        $sum = array_sum(unpack('n*', $data));
+
+        while ($sum >> 16) {
+            $sum = ($sum & 0xFFFF) + ($sum >> 16);
+        }
+
+        return ~$sum & 0xFFFF;
     }
 
     public function tcp(string $host, int $port, int $timeout): CheckResult

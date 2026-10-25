@@ -21,9 +21,13 @@ return [
     'regions' => CheckRegions::parse(env('MONITORING_REGIONS')),
 
     /*
-    | The ping executable ICMP monitors run. The monitor type is only offered
-    | when it is found on the server.
+    | How ping monitors send ICMP echo requests: through an unprivileged ICMP
+    | socket (the sockets extension, with net.ipv4.ping_group_range allowing
+    | the PHP user), or else the ping executable. The monitor type is only
+    | offered when one of them works; `php artisan monitors:diagnose-ping`
+    | tells which. An empty binary or false sockets turns that way off.
     */
+    'ping_sockets' => (bool) env('MONITORING_PING_SOCKETS', true),
     'ping_binary' => env('MONITORING_PING_BINARY', 'ping'),
 
     // Number of due monitors dispatched per scheduler run.

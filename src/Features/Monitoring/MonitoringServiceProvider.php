@@ -53,6 +53,7 @@ use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
 use Features\Monitoring\Shared\Commands\CheckExpirations;
 use Features\Monitoring\Shared\Commands\DetectSlowdowns;
+use Features\Monitoring\Shared\Commands\DiagnosePing;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
 use Features\Monitoring\Shared\Commands\EscalateIncidents;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
@@ -199,6 +200,7 @@ class MonitoringServiceProvider extends ServiceProvider
                 SendWeeklyReports::class,
                 ReviewSuppressedAlerts::class,
                 DetectSlowdowns::class,
+                DiagnosePing::class,
             ]);
         }
 
