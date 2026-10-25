@@ -5,6 +5,8 @@ namespace Features\Monitoring\Shared\Listeners;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Events\IncidentAcknowledged;
+use Features\Monitoring\Shared\Events\MonitorDegraded;
+use Features\Monitoring\Shared\Events\MonitorPerformanceRecovered;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
 use Features\Webhooks\Shared\Support\WebhookDispatcher;
@@ -18,7 +20,11 @@ class DispatchMonitoringWebhooks
     public const array EVENTS = [
         'monitor.down',
         'monitor.up',
+        'monitor.degraded',
+        'monitor.performance_restored',
         'incident.acknowledged',
+        'certificate.expiring',
+        'domain.expiring',
     ];
 
     public function __construct(
@@ -31,7 +37,27 @@ class DispatchMonitoringWebhooks
             MonitorWentDown::class => 'handleDown',
             MonitorRecovered::class => 'handleRecovered',
             IncidentAcknowledged::class => 'handleAcknowledged',
+            MonitorDegraded::class => 'handleDegraded',
+            MonitorPerformanceRecovered::class => 'handlePerformanceRecovered',
         ];
+    }
+
+    public function handleDegraded(MonitorDegraded $event): void
+    {
+        $this->dispatcher->dispatch($event->monitor->organization_id, 'monitor.degraded', [
+            'monitor' => $this->monitor($event->monitor),
+            'response_time_ms' => $event->responseTimeMs,
+            'threshold_ms' => $event->monitor->degraded_threshold_ms,
+        ]);
+    }
+
+    public function handlePerformanceRecovered(MonitorPerformanceRecovered $event): void
+    {
+        $this->dispatcher->dispatch($event->monitor->organization_id, 'monitor.performance_restored', [
+            'monitor' => $this->monitor($event->monitor),
+            'response_time_ms' => $event->responseTimeMs,
+            'threshold_ms' => $event->monitor->degraded_threshold_ms,
+        ]);
     }
 
     public function handleDown(MonitorWentDown $event): void

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
@@ -38,6 +39,33 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property Carbon|null $next_check_at
  * @property Carbon|null $last_status_change_at
  * @property Carbon|null $last_heartbeat_at
+ * @property array<string, string>|null $request_headers
+ * @property string|null $request_body
+ * @property array{type: string, username?: string, password?: string, token?: string}|null $request_auth
+ * @property bool $follow_redirects
+ * @property list<array{source: string, property?: string|null, comparison: string, target?: string|null}>|null $assertions
+ * @property string|null $host
+ * @property int|null $port
+ * @property string|null $dns_record_type
+ * @property string|null $dns_expected_value
+ * @property list<string>|null $regions
+ * @property string|null $escalation_policy_id
+ * @property list<string>|null $tags
+ * @property string|null $slo_target
+ * @property int|null $degraded_threshold_ms
+ * @property int $consecutive_slow_checks
+ * @property int|null $certificate_alert_days
+ * @property Carbon|null $certificate_expires_at
+ * @property string|null $certificate_issuer
+ * @property Carbon|null $certificate_checked_at
+ * @property string|null $certificate_error
+ * @property int|null $certificate_alerted_days
+ * @property int|null $domain_alert_days
+ * @property Carbon|null $domain_expires_at
+ * @property string|null $domain_registrar
+ * @property Carbon|null $domain_checked_at
+ * @property string|null $domain_error
+ * @property int|null $domain_alerted_days
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Carbon|null $deleted_at
@@ -73,6 +101,22 @@ class Monitor extends Model
         'next_check_at',
         'last_status_change_at',
         'last_heartbeat_at',
+        'certificate_alert_days',
+        'domain_alert_days',
+        'degraded_threshold_ms',
+        'request_headers',
+        'request_body',
+        'request_auth',
+        'follow_redirects',
+        'assertions',
+        'host',
+        'port',
+        'dns_record_type',
+        'dns_expected_value',
+        'regions',
+        'escalation_policy_id',
+        'tags',
+        'slo_target',
     ];
 
     protected $attributes = [
@@ -85,6 +129,8 @@ class Monitor extends Model
         'heartbeat_grace_seconds' => 60,
         'consecutive_failures' => 0,
         'is_paused' => false,
+        'certificate_alert_days' => 14,
+        'follow_redirects' => false,
     ];
 
     protected function casts(): array
@@ -104,6 +150,23 @@ class Monitor extends Model
             'next_check_at' => 'datetime',
             'last_status_change_at' => 'datetime',
             'last_heartbeat_at' => 'datetime',
+            'request_headers' => 'array',
+            'request_auth' => 'encrypted:array',
+            'follow_redirects' => 'boolean',
+            'assertions' => 'array',
+            'port' => 'integer',
+            'regions' => 'array',
+            'tags' => 'array',
+            'degraded_threshold_ms' => 'integer',
+            'consecutive_slow_checks' => 'integer',
+            'certificate_alert_days' => 'integer',
+            'certificate_expires_at' => 'datetime',
+            'certificate_checked_at' => 'datetime',
+            'certificate_alerted_days' => 'integer',
+            'domain_alert_days' => 'integer',
+            'domain_expires_at' => 'datetime',
+            'domain_checked_at' => 'datetime',
+            'domain_alerted_days' => 'integer',
         ];
     }
 
@@ -122,9 +185,76 @@ class Monitor extends Model
         return $this->hasMany(Incident::class);
     }
 
+    /**
+     * The channels the monitor's alerts go to; none means the organization's
+     * default channels.
+     */
+    public function notificationChannels(): BelongsToMany
+    {
+        return $this->belongsToMany(NotificationChannel::class, 'monitor_notification_channel');
+    }
+
+    public function escalationPolicy(): BelongsTo
+    {
+        return $this->belongsTo(EscalationPolicy::class);
+    }
+
+    public function maintenanceWindows(): BelongsToMany
+    {
+        return $this->belongsToMany(MaintenanceWindow::class, 'maintenance_window_monitor');
+    }
+
+    /**
+     * Whether a maintenance window covers the monitor right now.
+     */
+    public function isUnderMaintenance(): bool
+    {
+        return $this->maintenanceWindows()->withoutOrganization()->active()->exists();
+    }
+
     public function isHeartbeat(): bool
     {
         return $this->type === MonitorType::HEARTBEAT;
+    }
+
+    /**
+     * What the monitor watches, as shown in alerts; heartbeats have no target.
+     */
+    public function target(): ?string
+    {
+        return match ($this->type) {
+            MonitorType::HEARTBEAT => null,
+            MonitorType::TCP => "{$this->host}:{$this->port}",
+            MonitorType::DNS => "{$this->dns_record_type} {$this->host}",
+            default => $this->url,
+        };
+    }
+
+    public function isHttp(): bool
+    {
+        return $this->type === MonitorType::HTTP;
+    }
+
+    public static function normalizeTag(string $tag): string
+    {
+        return mb_strtolower(trim($tag));
+    }
+
+    /**
+     * Tags are kept lower case and without duplicates.
+     *
+     * @param  list<string>|null  $tags
+     */
+    public function setTagsAttribute(?array $tags): void
+    {
+        $this->attributes['tags'] = $tags === null || $tags === []
+            ? null
+            : json_encode(array_values(array_unique(array_map(self::normalizeTag(...), $tags))));
+    }
+
+    public function isHttps(): bool
+    {
+        return $this->isHttp() && str_starts_with(strtolower((string) $this->url), 'https://');
     }
 
     public function heartbeatUrl(): ?string

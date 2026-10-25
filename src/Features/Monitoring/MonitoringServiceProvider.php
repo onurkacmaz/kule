@@ -7,33 +7,65 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\PlanSeeder;
 use Features\Compliance\Shared\Support\UserDataExporter;
 use Features\Monitoring\AcknowledgeIncident\Providers\AcknowledgeIncidentServiceProvider;
+use Features\Monitoring\BulkUpdateMonitors\Providers\BulkUpdateMonitorsServiceProvider;
+use Features\Monitoring\CreateEscalationPolicy\Providers\CreateEscalationPolicyServiceProvider;
+use Features\Monitoring\CreateMaintenanceWindow\Providers\CreateMaintenanceWindowServiceProvider;
 use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
+use Features\Monitoring\CreateNotificationChannel\Providers\CreateNotificationChannelServiceProvider;
+use Features\Monitoring\CreateOnCallSchedule\Providers\CreateOnCallScheduleServiceProvider;
+use Features\Monitoring\DeleteEscalationPolicy\Providers\DeleteEscalationPolicyServiceProvider;
 use Features\Monitoring\DeleteIncidentUpdate\Providers\DeleteIncidentUpdateServiceProvider;
+use Features\Monitoring\DeleteMaintenanceWindow\Providers\DeleteMaintenanceWindowServiceProvider;
 use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
+use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationChannelServiceProvider;
+use Features\Monitoring\DeleteOnCallSchedule\Providers\DeleteOnCallScheduleServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
+use Features\Monitoring\GetEscalationPolicies\Providers\GetEscalationPoliciesServiceProvider;
+use Features\Monitoring\GetEscalationPolicy\Providers\GetEscalationPolicyServiceProvider;
 use Features\Monitoring\GetIncident\Providers\GetIncidentServiceProvider;
 use Features\Monitoring\GetIncidents\Providers\GetIncidentsServiceProvider;
+use Features\Monitoring\GetMaintenanceWindow\Providers\GetMaintenanceWindowServiceProvider;
+use Features\Monitoring\GetMaintenanceWindows\Providers\GetMaintenanceWindowsServiceProvider;
 use Features\Monitoring\GetMonitor\Providers\GetMonitorServiceProvider;
 use Features\Monitoring\GetMonitorChecks\Providers\GetMonitorChecksServiceProvider;
+use Features\Monitoring\GetMonitoringSettings\Providers\GetMonitoringSettingsServiceProvider;
 use Features\Monitoring\GetMonitoringUsage\Providers\GetMonitoringUsageServiceProvider;
 use Features\Monitoring\GetMonitors\Providers\GetMonitorsServiceProvider;
 use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvider;
+use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelServiceProvider;
+use Features\Monitoring\GetNotificationChannels\Providers\GetNotificationChannelsServiceProvider;
+use Features\Monitoring\GetOnCallSchedule\Providers\GetOnCallScheduleServiceProvider;
+use Features\Monitoring\GetOnCallSchedules\Providers\GetOnCallSchedulesServiceProvider;
+use Features\Monitoring\GetSlaReport\Providers\GetSlaReportServiceProvider;
+use Features\Monitoring\ImportMonitors\Providers\ImportMonitorsServiceProvider;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
 use Features\Monitoring\Infrastructure\Seeders\MonitoringSeeder;
 use Features\Monitoring\PauseMonitor\Providers\PauseMonitorServiceProvider;
 use Features\Monitoring\PostIncidentUpdate\Providers\PostIncidentUpdateServiceProvider;
+use Features\Monitoring\PublishPostmortem\Providers\PublishPostmortemServiceProvider;
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
 use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
+use Features\Monitoring\Shared\Commands\CheckExpirations;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
+use Features\Monitoring\Shared\Commands\EscalateIncidents;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
+use Features\Monitoring\Shared\Commands\SendWeeklyReports;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
 use Features\Monitoring\Shared\Listeners\AuditMonitoringEvents;
 use Features\Monitoring\Shared\Listeners\DispatchMonitoringWebhooks;
 use Features\Monitoring\Shared\Listeners\ReconcileMonitorsWithPlan;
 use Features\Monitoring\Shared\Listeners\RetireMonitorsOfDeletedOrganization;
+use Features\Monitoring\Shared\Listeners\RouteMonitorAlerts;
 use Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications;
+use Features\Monitoring\TestNotificationChannel\Providers\TestNotificationChannelServiceProvider;
+use Features\Monitoring\UpdateEscalationPolicy\Providers\UpdateEscalationPolicyServiceProvider;
+use Features\Monitoring\UpdateMaintenanceWindow\Providers\UpdateMaintenanceWindowServiceProvider;
 use Features\Monitoring\UpdateMonitor\Providers\UpdateMonitorServiceProvider;
+use Features\Monitoring\UpdateMonitoringSettings\Providers\UpdateMonitoringSettingsServiceProvider;
+use Features\Monitoring\UpdateNotificationChannel\Providers\UpdateNotificationChannelServiceProvider;
+use Features\Monitoring\UpdateOnCallSchedule\Providers\UpdateOnCallScheduleServiceProvider;
 use Features\Subscription\Shared\Events\OrganizationSubscriptionChanged;
 use Features\Subscription\Shared\Support\ResourceLimits;
 use Features\Subscription\Shared\Support\UsageTracker;
@@ -70,12 +102,19 @@ class MonitoringServiceProvider extends ServiceProvider
             'monitor' => self::UUID_PATTERN,
             'incident' => self::UUID_PATTERN,
             'incidentUpdate' => self::UUID_PATTERN,
+            'notificationChannel' => self::UUID_PATTERN,
+            'maintenanceWindow' => self::UUID_PATTERN,
+            'onCallSchedule' => self::UUID_PATTERN,
+            'escalationPolicy' => self::UUID_PATTERN,
         ]);
 
         $this->app->tag([MonitoringDataExporter::class], UserDataExporter::CONTRIBUTORS);
         $this->app->tag([MonitoringSeeder::class], DatabaseSeeder::MODULE_SEEDERS);
 
         $this->app->register(CreateMonitorServiceProvider::class);
+        $this->app->register(BulkUpdateMonitorsServiceProvider::class);
+        $this->app->register(ImportMonitorsServiceProvider::class);
+        $this->app->register(GetSlaReportServiceProvider::class);
         $this->app->register(GetMonitorsServiceProvider::class);
         $this->app->register(GetMonitorServiceProvider::class);
         $this->app->register(UpdateMonitorServiceProvider::class);
@@ -93,6 +132,30 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(EditIncidentUpdateServiceProvider::class);
         $this->app->register(DeleteIncidentUpdateServiceProvider::class);
         $this->app->register(GetMonitoringUsageServiceProvider::class);
+        $this->app->register(GetMonitoringSettingsServiceProvider::class);
+        $this->app->register(UpdateMonitoringSettingsServiceProvider::class);
+        $this->app->register(GetNotificationChannelsServiceProvider::class);
+        $this->app->register(GetNotificationChannelServiceProvider::class);
+        $this->app->register(CreateNotificationChannelServiceProvider::class);
+        $this->app->register(UpdateNotificationChannelServiceProvider::class);
+        $this->app->register(DeleteNotificationChannelServiceProvider::class);
+        $this->app->register(TestNotificationChannelServiceProvider::class);
+        $this->app->register(GetMaintenanceWindowsServiceProvider::class);
+        $this->app->register(GetMaintenanceWindowServiceProvider::class);
+        $this->app->register(CreateMaintenanceWindowServiceProvider::class);
+        $this->app->register(UpdateMaintenanceWindowServiceProvider::class);
+        $this->app->register(DeleteMaintenanceWindowServiceProvider::class);
+        $this->app->register(GetOnCallSchedulesServiceProvider::class);
+        $this->app->register(GetOnCallScheduleServiceProvider::class);
+        $this->app->register(CreateOnCallScheduleServiceProvider::class);
+        $this->app->register(UpdateOnCallScheduleServiceProvider::class);
+        $this->app->register(DeleteOnCallScheduleServiceProvider::class);
+        $this->app->register(GetEscalationPoliciesServiceProvider::class);
+        $this->app->register(GetEscalationPolicyServiceProvider::class);
+        $this->app->register(CreateEscalationPolicyServiceProvider::class);
+        $this->app->register(UpdateEscalationPolicyServiceProvider::class);
+        $this->app->register(DeleteEscalationPolicyServiceProvider::class);
+        $this->app->register(PublishPostmortemServiceProvider::class);
     }
 
     public function boot(): void
@@ -102,9 +165,11 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->registerPlanCatalogue();
 
         UsageTracker::registerCounter('monitors', fn (Organization $organization) => Monitor::query()->forOrganization($organization->id)->count());
+        UsageTracker::registerCounter('notification_channels', fn (Organization $organization) => NotificationChannel::query()->forOrganization($organization->id)->count());
 
         Event::subscribe(DispatchMonitoringWebhooks::class);
         Event::subscribe(SendMonitorStatusNotifications::class);
+        Event::subscribe(RouteMonitorAlerts::class);
         Event::subscribe(AuditMonitoringEvents::class);
         Event::listen(OrganizationDeleted::class, RetireMonitorsOfDeletedOrganization::class);
         Event::listen(OrganizationSubscriptionChanged::class, ReconcileMonitorsWithPlan::class);
@@ -119,12 +184,18 @@ class MonitoringServiceProvider extends ServiceProvider
             $this->commands([
                 DispatchDueChecks::class,
                 PruneMonitorChecks::class,
+                CheckExpirations::class,
+                EscalateIncidents::class,
+                SendWeeklyReports::class,
             ]);
         }
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->command('monitors:dispatch')->everyMinute()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:prune-checks')->daily()->withoutOverlapping()->onOneServer();
+            $schedule->command('monitors:weekly-reports')->hourly()->withoutOverlapping()->onOneServer();
+            $schedule->command('incidents:escalate')->everyMinute()->withoutOverlapping()->onOneServer();
+            $schedule->command('monitors:check-expirations')->hourly()->withoutOverlapping()->onOneServer();
         });
     }
 
@@ -151,5 +222,7 @@ class MonitoringServiceProvider extends ServiceProvider
                 Limit::perMinute(300)->by('heartbeat:ip:'.$request->ip()),
             ];
         });
+
+        RateLimiter::for('notification-channel-test', fn (Request $request) => Limit::perMinute(6)->by('notification-channel-test:'.$request->route('notificationChannel')));
     }
 }

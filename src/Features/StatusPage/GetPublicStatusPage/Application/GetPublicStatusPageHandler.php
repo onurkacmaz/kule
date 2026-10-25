@@ -2,7 +2,7 @@
 
 namespace Features\StatusPage\GetPublicStatusPage\Application;
 
-use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
+use Features\StatusPage\Shared\Support\PublicStatusPageAccess;
 use Features\StatusPage\Shared\Support\PublicStatusPageBuilder;
 use Features\StatusPage\Shared\Support\StatusPageCache;
 
@@ -14,13 +14,8 @@ class GetPublicStatusPageHandler
 
     public function __invoke(GetPublicStatusPage $command): array
     {
-        /** @var StatusPage $page */
-        $page = StatusPage::query()
-            ->withoutOrganization()
-            ->where('slug', $command->slug)
-            ->where('is_public', true)
-            ->whereHas('organization', fn ($query) => $query->where('is_active', true))
-            ->firstOrFail();
+        $page = PublicStatusPageAccess::bySlug($command->slug);
+        PublicStatusPageAccess::ensureAllowed($page, $command->token);
 
         return StatusPageCache::remember($page, fn () => $this->builder->build($page));
     }

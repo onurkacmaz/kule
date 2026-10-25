@@ -117,3 +117,63 @@ it('truncates long errors', function (): void {
 
     expect(mb_strlen(probe([])->error))->toBeLessThanOrEqual(500);
 });
+
+it('sends the configured headers, body and authentication', function (): void {
+    Http::fake(['status.example.com/*' => Http::response('{"ok":true}', 200)]);
+
+    probe([
+        'method' => 'POST',
+        'request_headers' => ['X-Api-Key' => 'k-123'],
+        'request_body' => '{"ping":1}',
+        'request_auth' => ['type' => 'bearer', 'token' => 't-456'],
+    ]);
+    probe(['request_auth' => ['type' => 'basic', 'username' => 'ops', 'password' => 'secret'], 'request_body' => 'ignored']);
+
+    $requests = collect(Http::recorded())->map(fn ($pair) => $pair[0]);
+
+    expect($requests[0]->method())->toBe('POST')
+        ->and($requests[0]->header('X-Api-Key'))->toBe(['k-123'])
+        ->and($requests[0]->header('Authorization'))->toBe(['Bearer t-456'])
+        ->and($requests[0]->header('Content-Type'))->toBe(['application/json'])
+        ->and($requests[0]->body())->toBe('{"ping":1}')
+        ->and($requests[1]->header('Authorization'))->toBe(['Basic '.base64_encode('ops:secret')])
+        ->and($requests[1]->body())->toBe('');
+});
+
+it('follows redirects when asked, checking each hop', function (): void {
+    Http::fake([
+        'status.example.com/health' => Http::response('', 302, ['Location' => '/v2/health']),
+        'status.example.com/v2/health' => Http::response('', 301, ['Location' => 'https://www.example.com/up']),
+        'www.example.com/up' => Http::response('fine', 200),
+        'evil.example.com/*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest']),
+    ]);
+
+    expect(probe(['follow_redirects' => true, 'keyword' => 'fine'])->isUp())->toBeTrue()
+        ->and(probe(['follow_redirects' => true, 'url' => 'https://evil.example.com/x'])->error)->toBe('The URL is not a public http(s) address.');
+});
+
+it('checks response assertions', function (array $assertion, bool $up): void {
+    Http::fake(['status.example.com/*' => Http::response('{"status":"ok","data":{"items":[{"count":3}]},"healthy":true}', 200, ['Content-Type' => 'application/json'])]);
+
+    expect(probe(['assertions' => [$assertion]])->isUp())->toBe($up);
+})->with([
+    'json equals' => [['source' => 'json', 'property' => '$.status', 'comparison' => 'equals', 'target' => 'ok'], true],
+    'json nested' => [['source' => 'json', 'property' => '$.data.items[0].count', 'comparison' => 'greater_than', 'target' => '2'], true],
+    'json bool' => [['source' => 'json', 'property' => 'healthy', 'comparison' => 'equals', 'target' => 'true'], true],
+    'json missing' => [['source' => 'json', 'property' => '$.nope', 'comparison' => 'exists'], false],
+    'body not contains' => [['source' => 'body', 'comparison' => 'not_contains', 'target' => 'error'], true],
+    'body not contains fails' => [['source' => 'body', 'comparison' => 'not_contains', 'target' => 'ok'], false],
+    'header' => [['source' => 'header', 'property' => 'content-type', 'comparison' => 'contains', 'target' => 'json'], true],
+    'regex' => [['source' => 'body', 'comparison' => 'matches', 'target' => '"count":\d+'], true],
+    'response time' => [['source' => 'response_time', 'comparison' => 'less_than', 'target' => '0'], false],
+]);
+
+it('describes failed assertions and keeps the response', function (): void {
+    Http::fake(['status.example.com/*' => Http::response('{"status":"degraded"}', 200, ['X-Request-Id' => 'abc'])]);
+
+    $result = probe(['assertions' => [['source' => 'json', 'property' => '$.status', 'comparison' => 'equals', 'target' => 'ok']]]);
+
+    expect($result->error)->toBe('Assertion failed: json $.status equals "ok" (got "degraded").')
+        ->and($result->responseBody)->toBe('{"status":"degraded"}')
+        ->and($result->responseHeaders['X-Request-Id'])->toBe('abc');
+});

@@ -1,5 +1,7 @@
 <?php
 
+use Features\Monitoring\Shared\Support\CheckRegions;
+
 return [
 
     /*
@@ -10,11 +12,37 @@ return [
 
     'user_agent' => env('MONITORING_USER_AGENT', 'Kule/1.0 (+https://kule.watch)'),
 
+    /*
+    | Where checks run from, as "id=Name" pairs: e.g.
+    | MONITORING_REGIONS="eu=Europe (Frankfurt),us=United States (Virginia)".
+    | Each region needs a queue worker for "checks-<id>" deployed there.
+    | Empty: one region, the default queue.
+    */
+    'regions' => CheckRegions::parse(env('MONITORING_REGIONS')),
+
     // Number of due monitors dispatched per scheduler run.
     'dispatch_batch_size' => (int) env('MONITORING_DISPATCH_BATCH_SIZE', 500),
 
     // Seconds the public status page is cached for.
     'status_page_cache_seconds' => (int) env('MONITORING_STATUS_PAGE_CACHE_SECONDS', 30),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification Channels
+    |--------------------------------------------------------------------------
+    |
+    | Hosts the chat webhooks of each channel type must point to, so a channel
+    | cannot be used to send requests anywhere else.
+    |
+    */
+
+    'channel_hosts' => [
+        'slack' => ['hooks.slack.com'],
+        'discord' => ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com'],
+        // Teams workflows (Power Automate) and the older Office 365 connectors.
+        'teams' => ['*.webhook.office.com', '*.logic.azure.com', '*.powerplatform.com', '*.api.powerplatform.com'],
+        'google_chat' => ['chat.googleapis.com'],
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -32,6 +60,7 @@ return [
         'status_pages' => 1,
         'min_interval_seconds' => 300,
         'check_retention_days' => 7,
+        'notification_channels' => 3,
     ],
 
     /*
@@ -46,16 +75,16 @@ return [
 
     'plans' => [
         'free' => [
-            'limits' => ['monitors' => 3, 'status_pages' => 1, 'min_interval_seconds' => 300, 'check_retention_days' => 7],
+            'limits' => ['monitors' => 3, 'status_pages' => 1, 'min_interval_seconds' => 300, 'check_retention_days' => 7, 'notification_channels' => 3],
             'features' => [],
         ],
         'pro-monthly' => [
-            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90],
-            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain'],
+            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private'],
         ],
         'pro-yearly' => [
-            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90],
-            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain'],
+            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
+            'features' => ['heartbeat-monitors', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private'],
         ],
     ],
 

@@ -4,14 +4,18 @@ namespace Features\Monitoring\CreateMonitor\Application;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\MonitorType;
+use Features\Monitoring\Shared\Support\MonitorChannels;
 use Features\Monitoring\Shared\Support\MonitoringLimits;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class CreateMonitorHandler
 {
     /**
-     * @throws InvalidArgumentException
+     * @throws InvalidArgumentException|ValidationException
      */
     public function __invoke(CreateMonitor $command): Monitor
     {
@@ -22,8 +26,12 @@ class CreateMonitorHandler
             throw new InvalidArgumentException('Heartbeat monitors are not included in your plan.', 402);
         }
 
+        $channelIds = $command->attributes['notification_channel_ids'] ?? null;
+        MonitorChannels::validate($command->organization->id, $channelIds);
+        MonitorChannels::validatePolicy($command->organization->id, $command->attributes['escalation_policy_id'] ?? null);
+
         $monitor = new Monitor([
-            ...$command->attributes,
+            ...Arr::except($command->attributes, ['notification_channel_ids']),
             'organization_id' => $command->organization->id,
             'created_by' => $command->creator->id,
             'type' => $command->type,
@@ -38,12 +46,20 @@ class CreateMonitorHandler
             $monitor->failure_threshold = $command->attributes['failure_threshold'] ?? 1;
             $monitor->next_check_at = $monitor->nextCheckFrom(now());
         } else {
-            // Check new HTTP monitors on the next scheduler run.
+            if (! in_array($command->type, [MonitorType::HTTP, MonitorType::HEARTBEAT], true)) {
+                $monitor->url = null;
+                $monitor->dns_record_type = $command->type === MonitorType::DNS ? ($command->attributes['dns_record_type'] ?? 'A') : null;
+            }
+
+            // Check new monitors on the next scheduler run.
             $monitor->next_check_at = now();
         }
 
-        $monitor->save();
+        DB::transaction(function () use ($monitor, $channelIds): void {
+            $monitor->save();
+            MonitorChannels::sync($monitor, $channelIds);
+        });
 
-        return $monitor->fresh();
+        return $monitor->fresh('notificationChannels');
     }
 }

@@ -7,6 +7,8 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\MonitorCheck;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Enums\MonitorStatus;
+use Features\Monitoring\Shared\Events\MonitorDegraded;
+use Features\Monitoring\Shared\Events\MonitorPerformanceRecovered;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
 use Illuminate\Support\Facades\DB;
@@ -14,8 +16,12 @@ use Illuminate\Support\Facades\DB;
 /**
  * Stores the result of a check and moves the monitor between states:
  *
- *   pending/up --(failure_threshold consecutive failures)--> down (opens an incident)
- *   down       --(one successful check)--------------------> up   (resolves it)
+ *   pending/up/degraded --(failure_threshold consecutive failures)--> down (opens an incident)
+ *   down                --(one successful check)--------------------> up   (resolves it)
+ *   up                  --(failure_threshold consecutive slow checks)--> degraded
+ *   degraded            --(one fast check)--------------------------> up
+ *
+ * A slow check is still a successful one: it counts as up in the uptime.
  */
 class MonitorStatusRecorder
 {
@@ -35,6 +41,9 @@ class MonitorStatusRecorder
                 'status_code' => $result->statusCode,
                 'response_time_ms' => $result->responseTimeMs,
                 'error' => $result->error,
+                'response_headers' => $result->responseHeaders,
+                'response_body' => $result->responseBody,
+                'region' => $result->region,
                 'checked_at' => $result->checkedAt,
             ]);
 
@@ -58,12 +67,12 @@ class MonitorStatusRecorder
         return $check;
     }
 
-    private function markUp(Monitor $monitor, CheckResult $result): ?MonitorRecovered
+    private function markUp(Monitor $monitor, CheckResult $result): MonitorRecovered|MonitorDegraded|MonitorPerformanceRecovered|null
     {
         $monitor->consecutive_failures = 0;
 
-        if ($monitor->status === MonitorStatus::UP) {
-            return null;
+        if ($monitor->status === MonitorStatus::UP || $monitor->status === MonitorStatus::DEGRADED) {
+            return $this->trackSpeed($monitor, $result);
         }
 
         $wasDown = $monitor->status === MonitorStatus::DOWN;
@@ -90,9 +99,41 @@ class MonitorStatusRecorder
         return new MonitorRecovered($monitor, $incident);
     }
 
+    private function trackSpeed(Monitor $monitor, CheckResult $result): MonitorDegraded|MonitorPerformanceRecovered|null
+    {
+        $slow = $monitor->degraded_threshold_ms !== null
+            && $result->responseTimeMs !== null
+            && $result->responseTimeMs > $monitor->degraded_threshold_ms;
+
+        if (! $slow) {
+            $monitor->consecutive_slow_checks = 0;
+
+            if ($monitor->status !== MonitorStatus::DEGRADED) {
+                return null;
+            }
+
+            $monitor->status = MonitorStatus::UP;
+            $monitor->last_status_change_at = $result->checkedAt;
+
+            return new MonitorPerformanceRecovered($monitor, (int) $result->responseTimeMs);
+        }
+
+        $monitor->consecutive_slow_checks++;
+
+        if ($monitor->status === MonitorStatus::DEGRADED || $monitor->consecutive_slow_checks < $monitor->failure_threshold) {
+            return null;
+        }
+
+        $monitor->status = MonitorStatus::DEGRADED;
+        $monitor->last_status_change_at = $result->checkedAt;
+
+        return new MonitorDegraded($monitor, (int) $result->responseTimeMs);
+    }
+
     private function markFailure(Monitor $monitor, CheckResult $result): ?MonitorWentDown
     {
         $monitor->consecutive_failures++;
+        $monitor->consecutive_slow_checks = 0;
 
         if ($monitor->status === MonitorStatus::DOWN || $monitor->consecutive_failures < $monitor->failure_threshold) {
             return null;

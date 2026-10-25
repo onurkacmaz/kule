@@ -6,7 +6,7 @@ It adds two modules and leaves the boilerplate's own code untouched:
 
 | Module | What it does |
 |--------|--------------|
-| `src/Features/Monitoring` | HTTP and heartbeat monitors, scheduled checks, incidents, alerts, uptime statistics |
+| `src/Features/Monitoring` | HTTP and heartbeat monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
 | `src/Features/StatusPage` | Public status pages built from the organization's monitors |
 
 Both follow the boilerplate's vertical slice layout
@@ -19,14 +19,14 @@ Both follow the boilerplate's vertical slice layout
 |---------------------|----------|
 | Registration, login, 2FA | Accounts; every sign-up gets a personal organization on the free plan |
 | Organizations, invitations | Teams share monitors; on-call colleagues join through invitations |
-| Custom roles and permissions | `monitors.manage`, `incidents.manage` and `status-pages.manage` permissions, attachable to custom roles (e.g. "On-call") and required with `tenant.permission` |
-| Plans (`limits`, `features`) | Monitor and status page quotas, minimum check interval, check retention, Pro-only heartbeat monitors and branding |
+| Custom roles and permissions | `monitors.manage`, `incidents.manage`, `status-pages.manage` and `alerting.manage` permissions, attachable to custom roles (e.g. "On-call") and required with `tenant.permission` |
+| Plans (`limits`, `features`) | Monitor, status page and notification channel quotas, minimum check interval, check retention, Pro-only heartbeat monitors, branding and incident-tool channels |
 | `subscription.required`, `rate.limit` | Creating monitors and status pages needs a subscription; every authenticated endpoint is rate limited per plan |
-| Usage tracking | Outgoing check requests are metered as `checks`; monitors and status pages are counted in `GET /api/v1/usage` |
+| Usage tracking | Outgoing check requests are metered as `checks`; monitors, status pages and notification channels are counted in `GET /api/v1/usage` |
 | Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate, listed by `GET /api/v1/webhooks/events` |
 | SSRF guard | Monitor URLs are validated when saved (`SafeUrl`) and re-checked before every request (`UrlGuard`) |
 | Audit trail | Every write request is audited automatically; state changes are audited by the module |
-| Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles) and `custom_branding` flags |
+| Organization settings | Timezone and formats in e-mails and daily uptime; `notification_preferences.email`; `advanced_analytics` (percentiles), `custom_branding` flags; the module keeps its own settings (`weekly_report`) in `monitoring_settings` |
 | GDPR | Monitors created, incidents acknowledged and incident updates posted by a user are part of their export; erased organizations stop being monitored |
 | Cache service | Public status pages are cached and forgotten when the page, its monitors or their incidents' titles and updates change |
 | `security.check`, `throttle` | Public status pages |
@@ -48,6 +48,9 @@ core seeders, creates the permissions:
 | Heartbeat monitors | – | ✓ |
 | Status page branding | – | ✓ |
 | Custom status page domains | – | ✓ |
+| Password-protected status pages and e-mail subscribers | – | ✓ |
+| Notification channels | 3 | 25 |
+| PagerDuty, Opsgenie and SMS channels | – | ✓ |
 
 Plans without one of these limits, and organizations without a subscription,
 fall back to `monitoring.defaults` (`src/Features/Monitoring/Config/monitoring.php`,
@@ -64,6 +67,7 @@ deleted:
 - Intervals below the plan's minimum are raised to it.
 - Public status pages above the limit are unpublished, newest first.
 - Custom domains are suspended on plans without them and removed from the hosting provider; an upgrade brings them back, checking the ownership record again.
+- PagerDuty, Opsgenie and SMS channels are turned off on plans without them (`disabled_reason: plan`) and turned back on by an upgrade; channels the team turned off stay off.
 
 Resuming such a monitor or publishing such a page answers `402` until the plan
 allows it; an upgrade does not resume anything by itself.
@@ -90,6 +94,21 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/incidents/{id}/updates` (`status`, `message`) | `incidents.manage` |
 | `PUT`, `DELETE` | `/api/v1/incidents/{id}/updates/{update}` | `incidents.manage` |
 | `GET` | `/api/v1/monitoring/usage` | – |
+| `POST` | `/api/v1/monitors/bulk` (`action`: `pause`, `resume`, `delete`, `add_tags`, `remove_tags`) | `monitors.manage` |
+| `POST` | `/api/v1/monitors/import` (`source`: `csv` with `content`, or `uptimerobot` with `api_key`) | `monitors.manage` |
+| `GET` | `/api/v1/reports/sla` (`month=YYYY-MM`, `format=csv`) | – |
+| `GET`, `PUT` | `/api/v1/monitoring/settings` (`weekly_report`) | –, admins |
+| `GET` | `/api/v1/maintenance-windows` (`status`), `/api/v1/maintenance-windows/{id}` | – |
+| `POST` | `/api/v1/maintenance-windows` | `monitors.manage` |
+| `PUT`, `DELETE` | `/api/v1/maintenance-windows/{id}` | `monitors.manage` |
+| `GET` | `/api/v1/on-call-schedules`, `/api/v1/on-call-schedules/{id}`, `/api/v1/escalation-policies`, `/api/v1/escalation-policies/{id}` | – |
+| `POST` | `/api/v1/on-call-schedules`, `/api/v1/escalation-policies` | `alerting.manage` |
+| `PUT`, `DELETE` | `/api/v1/on-call-schedules/{id}`, `/api/v1/escalation-policies/{id}` | `alerting.manage` |
+| `PUT` | `/api/v1/incidents/{id}/postmortem` (`postmortem`, `published`) | `incidents.manage` |
+| `GET` | `/api/v1/notification-channels`, `/api/v1/notification-channels/{id}` | – |
+| `POST` | `/api/v1/notification-channels` | `alerting.manage`, `limit:notification_channels` |
+| `PUT`, `DELETE` | `/api/v1/notification-channels/{id}` | `alerting.manage` |
+| `POST` | `/api/v1/notification-channels/{id}/test` (6 per minute) | `alerting.manage` |
 | `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
 | `POST` | `/api/v1/status-pages` | `status-pages.manage`, `limit:status_pages` |
 | `PUT`, `DELETE` | `/api/v1/status-pages/{id}` | `status-pages.manage` |
@@ -108,15 +127,104 @@ curl -X POST http://localhost/api/v1/monitors \
   -d name=Shop -d url=https://shop.example.com/health -d keyword="All systems go" -d interval_seconds=300
 ```
 
-- **HTTP** monitors request `url` with `method` (`GET`, `HEAD`, `POST`). A check
-  passes when the status equals `expected_status` (or is below 400 when unset)
-  and the body contains `keyword` (when set). Redirects are not followed.
+- **HTTP** monitors request `url` with `method` (`GET`, `HEAD`, `POST`, `PUT`,
+  `PATCH`, `OPTIONS`), `request_headers`, `request_body` and `request_auth`
+  (`basic` with `username` and `password`, or `bearer` with `token`; stored
+  encrypted and never shown back). A check passes when the status equals
+  `expected_status` (or is below 400 when unset), the body contains `keyword`
+  (when set) and every one of the `assertions` holds: a `source` (`body`,
+  `json` with a `property` path such as `$.data.items[0].status`, `header`,
+  `status`, `response_time`), a `comparison` (`equals`, `not_equals`,
+  `contains`, `not_contains`, `matches` for a regular expression, `less_than`,
+  `greater_than`, `exists`) and a `target`. Redirects are reported, or followed
+  up to 5 times with `follow_redirects`, each hop checked by the SSRF guard.
+  Failed checks keep the response headers and the first 4 KB of the body
+  (`response` in the checks).
+- **TCP** monitors (`type=tcp`) open a connection to `host` and `port`, which
+  must be public. **DNS** monitors (`type=dns`) resolve the `dns_record_type`
+  record (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) of `host` and, with
+  `dns_expected_value`, require one of the values to contain it. ICMP ping is
+  not offered: it needs raw sockets the application servers do not have; a TCP
+  monitor on a known port covers the same need.
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
   `allowed_ips` restricts the senders (addresses or CIDR ranges).
+- **HTTPS** monitors also watch their TLS certificate: `certificate_alert_days`
+  (default 14, `null` turns it off) alerts when it expires within that many
+  days, then again at 7, 3 and 1 day(s) and when it expires. With
+  `domain_alert_days`, the domain's registration is looked up through RDAP
+  (rdap.org) once a day and alerted the same way. `certificate` and `domain`
+  in the monitor show the dates, the issuer or registrar and the last error;
+  the alerts go to the team's e-mails, the channels and the
+  `certificate.expiring` and `domain.expiring` webhooks.
+- With `degraded_threshold_ms`, a monitor whose responses are slower than
+  that for `failure_threshold` consecutive checks becomes **degraded** (still
+  up in the uptime, yellow on status pages), and goes back up after one fast
+  check. Both changes are alerted (`monitor.degraded`,
+  `monitor.performance_restored`).
+- With several regions (`MONITORING_REGIONS`), the regions of a monitor
+  (`regions`, all when null) take turns running its checks, and a failure is
+  only recorded once a check from another region confirms it; checks record
+  their `region`. `GET /api/v1/monitoring/usage` lists the regions.
+- Monitors carry `tags` (lower case, up to 10; `GET /api/v1/monitors?tag=`)
+  and an optional `slo_target` (90–99.999%): the monitor's stats then include
+  `slo`, the error budget of the last 30 days (allowed and actual downtime,
+  from its incidents).
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
+
+### Maintenance windows
+
+A maintenance window (`title`, `description`, `starts_at`, `ends_at`, up to 31
+days, and `monitor_ids`) is planned work: while it runs, its monitors are not
+checked, so they neither alert nor lose uptime, and checks resume when it
+ends. Status pages announce it 7 days ahead, show its monitors as
+`maintenance` while it runs and the page as `maintenance` when nothing is
+down. Certificate and domain alerts still go out.
+
+### Notification channels
+
+Besides the e-mails to the team (owner, admins and members with
+`incidents.manage`, unless `notification_preferences.email` is off), alerts go
+to notification channels:
+
+| `type` | `config` | Plan |
+|--------|----------|------|
+| `email` | `addresses` (up to 10), e.g. a shared operations inbox | all |
+| `slack` | `webhook_url` (`hooks.slack.com`) | all |
+| `discord` | `webhook_url` (`discord.com/api/webhooks/…`) | all |
+| `teams` | `webhook_url` of a Teams workflow (`*.webhook.office.com`, `*.logic.azure.com`, `*.powerplatform.com`) | all |
+| `google_chat` | `webhook_url` (`chat.googleapis.com`) | all |
+| `telegram` | `bot_token` and `chat_id` (a number or `@channel`) | all |
+| `pagerduty` | `routing_key` of an Events API v2 integration | Pro |
+| `opsgenie` | `api_key` and `region` (`us`, `eu`) | Pro |
+| `sms` | the organization's own Twilio `account_sid`, `auth_token`, `from` and `to` (up to 5 numbers) | Pro |
+
+- A monitor sends its alerts to the channels in its `notification_channel_ids`;
+  when it picks none, to the organization's default channels (`is_default`).
+- `events` limits what a channel receives (`monitor.down`, `monitor.up`, …;
+  all when null).
+- The configuration is stored encrypted and never shown in full: webhook URLs
+  keep their host, tokens their last four characters. An update may send a
+  partial `config`; the keys it leaves out are kept.
+- Alerts are written in the organization's language and delivered by a queued
+  job, retried twice. `last_delivery` shows the outcome of the latest one, and
+  `POST …/test` sends a test alert at once (PagerDuty and Opsgenie tests are
+  resolved right away).
+- PagerDuty and Opsgenie incidents are opened by `monitor.down` and resolved
+  by `monitor.up`, grouped by the incident's id.
+
+### On call and escalation
+
+An **on-call schedule** rotates `participants` (members of the organization)
+in daily or weekly shifts from `starts_at`; it shows the current shift and the
+next three. An **escalation policy** has up to five `steps`, each with a
+`delay_minutes` from the start of the incident and the `channel_ids`,
+`user_ids` and `schedule_ids` (whoever is on call) to notify. A monitor uses
+one with `escalation_policy_id`; `incidents:escalate` (every minute) notifies
+each step once while the incident is open and unacknowledged, and stops as
+soon as someone acknowledges it. Schedule overrides are not supported yet.
 
 ### Incidents
 
@@ -124,7 +232,9 @@ An incident can be given a `title`, shown instead of the monitor's name. The
 team keeps visitors informed by posting **updates** on it: a `status`
 (`investigating`, `identified`, `monitoring` or `resolved`) and a `message` of
 up to 5,000 characters. Updates can be posted on open and resolved incidents,
-edited and deleted; `GET /api/v1/incidents/{id}` lists them newest first. The
+edited and deleted; `GET /api/v1/incidents/{id}` lists them newest first. A
+**postmortem** (Markdown) can be written on any incident and, once it is
+resolved, published on the status pages with it. The
 status of an update is what the team says: the incident itself is still
 resolved by the monitor coming back up.
 
@@ -136,6 +246,27 @@ their title and updates. Visitors never see URLs, error messages or
 identifiers of the checks.
 Branding (`logo_url`, `accent_color`) needs a Pro plan, and is shown once the
 organization turned the `custom_branding` flag on.
+
+#### Groups, passwords, subscribers and badges
+
+- `groups` (`[{"name": "Backend", "monitor_ids": [...]}]`) can replace
+  `monitor_ids` to show monitors under headings; each public monitor carries
+  its `group`.
+- On Pro, a `password` makes the page private: the public endpoints answer
+  `401` with `password_required` until `POST
+  /api/v1/public/status-pages/{slug}/unlock` exchanges the password for a token,
+  sent back in `X-Status-Page-Token`. Changing the password revokes the
+  tokens; `null` opens the page again. Private pages have no badges.
+- On Pro, visitors subscribe by e-mail (`POST
+  /api/v1/public/status-pages/{slug}/subscribers`), confirm through the e-mailed
+  link (`POST /api/v1/public/status-page-subscriptions/{token}/confirm`) and
+  unsubscribe from any e-mail (`DELETE …/status-page-subscriptions/{token}`).
+  Confirmed subscribers are e-mailed when an incident starts, is updated or is
+  resolved, and when maintenance is scheduled, in the organization's language.
+  `GET /api/v1/status-pages/{id}/subscribers` lists them.
+- `GET /api/v1/public/status-pages/{slug}/badge.svg` is an SVG badge of the
+  overall status; `?monitor=<id>` shows a monitor's status, `&metric=uptime`
+  its 30-day uptime, and `label` replaces the text on the left.
 
 #### Custom domains
 
@@ -177,6 +308,9 @@ queue worker as usual.
 |---------|----------|---------|
 | `monitors:dispatch` | every minute | Queues a `CheckMonitorJob` for every due monitor and meters the requests |
 | `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
+| `incidents:escalate` | every minute | Notifies the due steps of escalation policies |
+| `monitors:weekly-reports` | hourly | E-mails the weekly summary on Monday at 8:00 in the organization's timezone, to organizations that turned `weekly_report` on (`PUT /api/v1/monitoring/settings`) |
+| `monitors:check-expirations` | hourly | Queues a `CheckExpirationsJob` for HTTPS monitors: certificates are read every six hours, domains once a day |
 | `status-pages:check-domains` | every five minutes | Queues a `CheckCustomDomainJob` for every custom domain waiting for its DNS records |
 
 ## Configuration
@@ -184,6 +318,7 @@ queue worker as usual.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MONITORING_USER_AGENT` | `Kule/1.0 (+https://kule.watch)` | User agent of check requests |
+| `MONITORING_REGIONS` | – | Regions checks run from, as `id=Name` pairs (`eu=Europe (Frankfurt),us=United States (Virginia)`); each one needs a worker for its `checks-<id>` queue deployed there. Empty: one region, the default queue |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 | `STATUS_PAGE_DOMAIN_PROVISIONER` | `none` | `laravel_cloud` adds custom domains to the frontend's Laravel Cloud environment; `none` leaves routing and certificates to the infrastructure (e.g. a reverse proxy with on-demand TLS) |

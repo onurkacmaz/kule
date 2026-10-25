@@ -2,7 +2,10 @@
 
 namespace Features\Monitoring\Shared\Resources;
 
+use Carbon\CarbonImmutable;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Enums\MonitorType;
+use Features\Monitoring\Shared\Jobs\CheckExpirationsJob;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -53,15 +56,52 @@ class MonitorResource extends JsonResource
             'method' => $this->method,
             'expected_status' => $this->expected_status,
             'keyword' => $this->keyword,
+            'request_headers' => $this->when($this->isHttp(), fn () => (object) ($this->request_headers ?? [])),
+            'request_body' => $this->when($this->isHttp(), fn () => $this->request_body),
+            // Credentials are never shown back: only what kind is set.
+            'request_auth' => $this->when($this->isHttp(), fn () => $this->request_auth === null ? null : [
+                'type' => $this->request_auth['type'],
+                'username' => $this->request_auth['username'] ?? null,
+            ]),
+            'follow_redirects' => $this->when($this->isHttp(), fn () => $this->follow_redirects),
+            'assertions' => $this->when($this->isHttp(), fn () => $this->assertions ?? []),
             'timeout_seconds' => $this->timeout_seconds,
             'interval_seconds' => $this->interval_seconds,
             'failure_threshold' => $this->failure_threshold,
+            'degraded_threshold_ms' => $this->when($this->isHttp(), fn () => $this->degraded_threshold_ms),
+            'tcp' => $this->when($this->type === MonitorType::TCP, fn () => ['host' => $this->host, 'port' => $this->port]),
+            'dns' => $this->when($this->type === MonitorType::DNS, fn () => [
+                'host' => $this->host,
+                'record_type' => $this->dns_record_type,
+                'expected_value' => $this->dns_expected_value,
+            ]),
             'heartbeat' => $this->when($isHeartbeat, fn () => [
                 'url' => $this->heartbeatUrl(),
                 'grace_seconds' => $this->heartbeat_grace_seconds,
                 'allowed_ips' => $this->allowed_ips ?? [],
                 'last_received_at' => $this->last_heartbeat_at,
             ]),
+            'certificate' => $this->when($this->isHttps(), fn () => [
+                'alert_days' => $this->certificate_alert_days,
+                'expires_at' => $this->certificate_expires_at,
+                'days_left' => $this->certificate_expires_at ? CheckExpirationsJob::daysLeft(CarbonImmutable::instance($this->certificate_expires_at)) : null,
+                'issuer' => $this->certificate_issuer,
+                'checked_at' => $this->certificate_checked_at,
+                'error' => $this->certificate_error === null ? null : __($this->certificate_error),
+            ]),
+            'domain' => $this->when($this->isHttps(), fn () => [
+                'alert_days' => $this->domain_alert_days,
+                'expires_at' => $this->domain_expires_at,
+                'days_left' => $this->domain_expires_at ? CheckExpirationsJob::daysLeft(CarbonImmutable::instance($this->domain_expires_at)) : null,
+                'registrar' => $this->domain_registrar,
+                'checked_at' => $this->domain_checked_at,
+                'error' => $this->domain_error === null ? null : __($this->domain_error),
+            ]),
+            'regions' => $this->when(! $isHeartbeat, fn () => $this->regions),
+            'escalation_policy_id' => $this->escalation_policy_id,
+            'tags' => $this->tags ?? [],
+            'slo_target' => $this->slo_target === null ? null : (float) $this->slo_target,
+            'notification_channel_ids' => $this->whenLoaded('notificationChannels', fn () => $this->notificationChannels->pluck('id')->values()),
             'status' => $this->status->value,
             'is_paused' => $this->is_paused,
             'consecutive_failures' => $this->consecutive_failures,

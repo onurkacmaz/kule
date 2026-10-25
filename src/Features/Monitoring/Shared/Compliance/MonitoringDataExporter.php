@@ -7,6 +7,7 @@ use Features\Compliance\Shared\Contracts\ExportsUserData;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\IncidentUpdate;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
 
 /**
  * Monitoring data linked to a user, added to the boilerplate's GDPR export
@@ -44,6 +45,18 @@ final class MonitoringDataExporter implements ExportsUserData
                     'monitor_id' => $incident->monitor_id,
                     'note' => $incident->acknowledgement_note,
                     'acknowledged_at' => $incident->acknowledged_at?->toIso8601String(),
+                ])->values()->all(),
+            // Without their configuration: it holds the organization's credentials.
+            'notification_channels_created' => NotificationChannel::query()->withoutOrganization()
+                ->where('created_by', $user->id)
+                ->latest()
+                ->get()
+                ->map(fn (NotificationChannel $channel) => [
+                    'id' => $channel->id,
+                    'organization_id' => $channel->organization_id,
+                    'name' => $channel->name,
+                    'type' => $channel->type->value,
+                    'created_at' => $channel->created_at?->toIso8601String(),
                 ])->values()->all(),
             'incident_updates_posted' => IncidentUpdate::query()->withoutOrganization()
                 ->where('created_by', $user->id)

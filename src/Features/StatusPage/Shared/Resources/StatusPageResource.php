@@ -26,6 +26,8 @@ class StatusPageResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'is_public' => $this->is_public,
+            'is_private' => $this->isPrivate(),
+            'subscribers_count' => $this->whenCounted('subscribers'),
             'public_url' => $this->publicUrl(),
             'branding' => [
                 'logo_url' => $this->logo_url,
@@ -43,6 +45,7 @@ class StatusPageResource extends JsonResource
                 'id' => $monitor->id,
                 'name' => $monitor->name,
                 'sort_order' => $monitor->pivot->sort_order,
+                'group' => $monitor->pivot->group_name,
             ])->values()),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

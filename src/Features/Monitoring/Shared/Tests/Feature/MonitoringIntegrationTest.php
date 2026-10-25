@@ -34,7 +34,7 @@ it('merges the monitoring catalogue into the plans', function (): void {
         ->and($free->features)->toBe(['basic-support'])
         ->and($pro->features)->toContain('webhooks', 'heartbeat-monitors', 'status-page-branding')
         ->and(count($pro->features))->toBe(count(array_unique($pro->features)))
-        ->and(Permission::query()->withoutOrganization()->whereNull('organization_id')->whereIn('slug', array_keys(MonitoringPermissions::definitions()))->count())->toBe(3);
+        ->and(Permission::query()->withoutOrganization()->whereNull('organization_id')->whereIn('slug', array_keys(MonitoringPermissions::definitions()))->count())->toBe(count(MonitoringPermissions::definitions()));
 });
 
 it('creates the system permissions outside of the current tenant', function (): void {
@@ -107,7 +107,7 @@ it('seeds the module through the boilerplate seeder', function (): void {
     $this->seed(DatabaseSeeder::class);
 
     expect(Plan::query()->where('slug', 'pro-monthly')->sole()->limits['monitors'])->toBe(50)
-        ->and(Permission::query()->withoutOrganization()->whereNull('organization_id')->whereIn('slug', array_keys(MonitoringPermissions::definitions()))->count())->toBe(3);
+        ->and(Permission::query()->withoutOrganization()->whereNull('organization_id')->whereIn('slug', array_keys(MonitoringPermissions::definitions()))->count())->toBe(count(MonitoringPermissions::definitions()));
 });
 
 it('counts monitors and status pages in the boilerplate usage summary', function (): void {

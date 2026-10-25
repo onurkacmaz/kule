@@ -23,6 +23,13 @@ final class StatusPageRules
             'is_public' => ['sometimes', 'boolean'],
             'monitor_ids' => ['sometimes', 'array', 'max:100'],
             'monitor_ids.*' => ['required', 'uuid', 'distinct'],
+            // Instead of monitor_ids: the monitors in named groups, in order.
+            'groups' => ['sometimes', 'array', 'max:20', 'prohibits:monitor_ids'],
+            'groups.*.name' => ['present', 'nullable', 'string', 'max:100'],
+            'groups.*.monitor_ids' => ['present', 'array', 'max:100'],
+            'groups.*.monitor_ids.*' => ['required', 'uuid'],
+            // Null makes the page open again.
+            'password' => ['sometimes', 'nullable', 'string', 'min:6', 'max:100'],
             'branding' => ['sometimes', 'nullable', 'array:logo_url,accent_color'],
             'branding.logo_url' => ['sometimes', 'nullable', 'string', 'url:https', 'max:2048'],
             'branding.accent_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],

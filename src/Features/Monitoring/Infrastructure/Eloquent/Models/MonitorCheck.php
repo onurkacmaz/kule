@@ -39,6 +39,9 @@ class MonitorCheck extends Model
         'status_code',
         'response_time_ms',
         'error',
+        'response_headers',
+        'response_body',
+        'region',
         'checked_at',
     ];
 
@@ -48,6 +51,7 @@ class MonitorCheck extends Model
             'status' => CheckStatus::class,
             'status_code' => 'integer',
             'response_time_ms' => 'integer',
+            'response_headers' => 'array',
             'checked_at' => 'datetime',
         ];
     }

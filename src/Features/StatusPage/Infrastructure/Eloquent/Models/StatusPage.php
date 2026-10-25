@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
 
@@ -22,6 +23,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property bool $is_public
  * @property string|null $logo_url
  * @property string|null $accent_color
+ * @property string|null $password hashed
  * @property string|null $custom_domain
  * @property CustomDomainStatus|null $custom_domain_status
  * @property string|null $custom_domain_token
@@ -54,6 +56,10 @@ class StatusPage extends Model
         'accent_color',
     ];
 
+    protected $hidden = [
+        'password',
+    ];
+
     protected $attributes = [
         'is_public' => true,
     ];
@@ -67,14 +73,39 @@ class StatusPage extends Model
             'custom_domain_requested_at' => 'datetime',
             'custom_domain_checked_at' => 'datetime',
             'custom_domain_verified_at' => 'datetime',
+            'password' => 'hashed',
         ];
     }
 
     public function monitors(): BelongsToMany
     {
         return $this->belongsToMany(Monitor::class, 'status_page_monitor')
-            ->withPivot('sort_order')
+            ->withPivot('sort_order', 'group_name')
             ->orderByPivot('sort_order');
+    }
+
+    public function subscribers(): HasMany
+    {
+        return $this->hasMany(StatusPageSubscriber::class);
+    }
+
+    public function isPrivate(): bool
+    {
+        return $this->password !== null;
+    }
+
+    /**
+     * What visitors who entered the password present to see the page. It
+     * changes, and earlier ones stop working, when the password changes.
+     */
+    public function accessToken(): ?string
+    {
+        return $this->password === null ? null : hash_hmac('sha256', $this->id.'|'.$this->password, (string) config('app.key'));
+    }
+
+    public function allowsAccess(?string $token): bool
+    {
+        return ! $this->isPrivate() || ($token !== null && hash_equals((string) $this->accessToken(), $token));
     }
 
     public function hasActiveCustomDomain(): bool

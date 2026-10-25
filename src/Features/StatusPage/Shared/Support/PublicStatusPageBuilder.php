@@ -5,6 +5,7 @@ namespace Features\StatusPage\Shared\Support;
 use App\Models\Organization;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\IncidentUpdate;
+use Features\Monitoring\Infrastructure\Eloquent\Models\MaintenanceWindow;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Enums\MonitorStatus;
@@ -24,6 +25,8 @@ class PublicStatusPageBuilder
 
     public const int INCIDENT_DAYS = 7;
 
+    public const int MAINTENANCE_NOTICE_DAYS = 7;
+
     public function __construct(
         private readonly UptimeCalculator $calculator
     ) {}
@@ -38,6 +41,12 @@ class PublicStatusPageBuilder
         $monitors = $page->monitors()->withoutOrganization()->where('is_paused', false)->get();
         $limits = new MonitoringLimits($organization);
         $history = $this->calculator->dailyFor($monitors->pluck('id'), self::HISTORY_DAYS, $preferences->timezone());
+        $maintenances = $this->maintenances($monitors);
+        $underMaintenance = $maintenances
+            ->filter(fn (MaintenanceWindow $window) => $window->status() === 'in_progress')
+            ->flatMap(fn (MaintenanceWindow $window) => $window->monitors->pluck('id'))
+            ->unique()
+            ->flip();
 
         return [
             'title' => $page->title,
@@ -45,13 +54,15 @@ class PublicStatusPageBuilder
             'description' => $page->description,
             // Where the page is served besides its slug, e.g. for its canonical address.
             'custom_domain' => $page->hasActiveCustomDomain() && $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_CUSTOM_DOMAIN) ? $page->custom_domain : null,
-            'status' => $this->overallStatus($monitors),
+            'status' => $this->overallStatus($monitors, $underMaintenance->count()),
             'branding' => $this->branding($page, $limits, $preferences),
             'timezone' => $preferences->timezone(),
+            'subscriptions_enabled' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_SUBSCRIBERS),
             'monitors' => $monitors->map(fn (Monitor $monitor) => [
                 'id' => $monitor->id,
                 'name' => $monitor->name,
-                'status' => $this->monitorStatus($monitor),
+                'group' => $monitor->pivot?->group_name,
+                'status' => $underMaintenance->has($monitor->id) ? 'maintenance' : $this->monitorStatus($monitor),
                 'uptime_percentage' => $this->calculator->stats($monitor, now()->subDays(self::HISTORY_DAYS), now())['uptime_percentage'],
                 'history' => array_map(
                     fn (array $day) => ['date' => $day['date'], 'uptime_percentage' => $day['uptime_percentage']],
@@ -59,6 +70,14 @@ class PublicStatusPageBuilder
                 ),
             ])->values()->all(),
             'incidents' => $this->incidents($monitors),
+            'maintenances' => $maintenances->map(fn (MaintenanceWindow $window) => [
+                'title' => $window->title,
+                'description' => $window->description,
+                'status' => $window->status(),
+                'starts_at' => $window->starts_at->toIso8601String(),
+                'ends_at' => $window->ends_at->toIso8601String(),
+                'monitors' => $window->monitors->pluck('name')->values()->all(),
+            ])->values()->all(),
             'generated_at' => now()->toIso8601String(),
         ];
     }
@@ -66,7 +85,7 @@ class PublicStatusPageBuilder
     /**
      * @param  Collection<int, Monitor>  $monitors
      */
-    private function overallStatus(Collection $monitors): string
+    private function overallStatus(Collection $monitors, int $underMaintenance = 0): string
     {
         $known = $monitors->reject(fn (Monitor $monitor) => $monitor->status === MonitorStatus::PENDING);
 
@@ -75,18 +94,44 @@ class PublicStatusPageBuilder
         }
 
         $down = $known->filter(fn (Monitor $monitor) => $monitor->status === MonitorStatus::DOWN)->count();
+        $degraded = $known->contains(fn (Monitor $monitor) => $monitor->status === MonitorStatus::DEGRADED);
 
         return match (true) {
+            $down === 0 && $underMaintenance > 0 => 'maintenance',
+            $down === 0 && $degraded => 'degraded_performance',
             $down === 0 => 'operational',
             $down === $known->count() => 'major_outage',
             default => 'partial_outage',
         };
     }
 
+    /**
+     * Maintenance in progress and announced for the next days, limited to the
+     * page's monitors.
+     *
+     * @param  Collection<int, Monitor>  $monitors
+     * @return Collection<int, MaintenanceWindow>
+     */
+    private function maintenances(Collection $monitors): Collection
+    {
+        $ids = $monitors->pluck('id');
+
+        return MaintenanceWindow::query()
+            ->withoutOrganization()
+            ->where('ends_at', '>', now())
+            ->where('starts_at', '<=', now()->addDays(self::MAINTENANCE_NOTICE_DAYS))
+            ->whereHas('monitors', fn ($query) => $query->withoutOrganization()->whereIn('monitors.id', $ids))
+            ->with(['monitors' => fn ($query) => $query->withoutOrganization()->whereIn('monitors.id', $ids)])
+            ->orderBy('starts_at')
+            ->limit(10)
+            ->get();
+    }
+
     private function monitorStatus(Monitor $monitor): string
     {
         return match ($monitor->status) {
             MonitorStatus::UP => 'operational',
+            MonitorStatus::DEGRADED => 'degraded',
             MonitorStatus::DOWN => 'outage',
             MonitorStatus::PENDING => 'unknown',
         };
@@ -135,6 +180,7 @@ class PublicStatusPageBuilder
                 'started_at' => $incident->started_at->toIso8601String(),
                 'resolved_at' => $incident->resolved_at?->toIso8601String(),
                 'duration_seconds' => $incident->durationInSeconds(),
+                'postmortem' => $incident->postmortem_published_at ? $incident->postmortem : null,
                 'updates' => $incident->updates->map(fn (IncidentUpdate $update) => [
                     'status' => $update->status->value,
                     'message' => $update->message,

@@ -12,6 +12,7 @@ class GetMonitors
         public ?string $status,
         public ?string $type,
         public ?bool $paused,
+        public ?string $tag,
         public int $page,
         public int $perPage,
     ) {}

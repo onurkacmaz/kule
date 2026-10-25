@@ -11,7 +11,7 @@ class GetStatusPageHandler
         /** @var StatusPage $page */
         $page = StatusPage::query()
             ->forOrganization($command->organization->id)
-            ->with('monitors')
+            ->with('monitors')->withCount('subscribers')
             ->findOrFail($command->statusPageId);
 
         return $page;

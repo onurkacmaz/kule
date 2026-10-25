@@ -3,14 +3,18 @@
 namespace Features\Monitoring\Shared\Support;
 
 use App\Models\Organization;
+use Closure;
 use Features\Monitoring\Shared\Enums\MonitorType;
 use Illuminate\Validation\Rule;
 use Infrastructure\Security\Rules\IpOrCidr;
 use Infrastructure\Security\Rules\SafeUrl;
+use Infrastructure\Security\Support\UrlGuard;
 
 final class MonitorRules
 {
-    public const array METHODS = ['GET', 'HEAD', 'POST'];
+    public const array DNS_RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS'];
+
+    public const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'OPTIONS'];
 
     /**
      * Validation rules shared by the create and update requests.
@@ -21,6 +25,7 @@ final class MonitorRules
     {
         $required = $creating ? 'required' : 'sometimes';
         $isHeartbeat = $type === MonitorType::HEARTBEAT;
+        $isHttp = $type === null || $type === MonitorType::HTTP;
 
         $rules = [
             'name' => [$required, 'string', 'max:255'],
@@ -32,19 +37,111 @@ final class MonitorRules
             'heartbeat_grace_seconds' => ['sometimes', 'integer', 'between:0,86400'],
             'allowed_ips' => ['sometimes', 'nullable', 'array', 'max:20'],
             'allowed_ips.*' => ['required', 'string', 'distinct', new IpOrCidr],
+            'escalation_policy_id' => ['sometimes', 'nullable', 'uuid'],
+            'tags' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'tags.*' => ['required', 'string', 'max:30', 'regex:/^[\pL\pN][\pL\pN _.-]*$/u'],
+            'slo_target' => ['sometimes', 'nullable', 'numeric', 'between:90,99.999'],
+            // Null: every region.
+            'regions' => ['sometimes', 'nullable', 'array'],
+            'regions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CheckRegions::all()))],
+            // Empty or null: the organization's default channels.
+            'notification_channel_ids' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'notification_channel_ids.*' => ['required', 'uuid', 'distinct'],
         ];
 
         if ($creating) {
             $rules['type'] = ['sometimes', Rule::enum(MonitorType::class)];
         }
 
-        // Heartbeat monitors have no URL to request.
-        if (! $isHeartbeat) {
+        if ($type === MonitorType::TCP) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
+            $rules['port'] = [$required, 'integer', 'between:1,65535'];
+        }
+
+        if ($type === MonitorType::DNS) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: false)];
+            $rules['dns_record_type'] = ['sometimes', Rule::in(self::DNS_RECORD_TYPES)];
+            $rules['dns_expected_value'] = ['sometimes', 'nullable', 'string', 'max:255'];
+        }
+
+        // Only HTTP monitors have a URL to request.
+        if ($isHttp && ! $isHeartbeat) {
             $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeUrl];
             $rules['method'] = ['sometimes', Rule::in(self::METHODS)];
+            // Null turns the expiration checks off.
+            $rules['request_headers'] = ['sometimes', 'nullable', 'array', 'max:20', self::headers()];
+            $rules['request_body'] = ['sometimes', 'nullable', 'string', 'max:65535'];
+            $rules['request_auth'] = ['sometimes', 'nullable', 'array:type,username,password,token'];
+            $rules['request_auth.type'] = ['required_with:request_auth', Rule::in(['basic', 'bearer'])];
+            $rules['request_auth.username'] = ['required_if:request_auth.type,basic', 'nullable', 'string', 'max:255'];
+            $rules['request_auth.password'] = ['nullable', 'string', 'max:255'];
+            $rules['request_auth.token'] = ['nullable', 'string', 'max:2048'];
+            $rules['follow_redirects'] = ['sometimes', 'boolean'];
+            $rules = [...$rules, ...ResponseAssertions::rules()];
+            $rules['assertions.*.target'][] = self::validRegex();
+            $rules['degraded_threshold_ms'] = ['sometimes', 'nullable', 'integer', 'between:50,60000'];
+            $rules['certificate_alert_days'] = ['sometimes', 'nullable', 'integer', 'between:1,90'];
+            $rules['domain_alert_days'] = ['sometimes', 'nullable', 'integer', 'between:1,120'];
         }
 
         return $rules;
+    }
+
+    /**
+     * Header names are tokens and values single lines; Host and the
+     * hop-by-hop headers are set by the client.
+     */
+    private static function headers(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            foreach ((array) $value as $name => $header) {
+                if (! is_string($name) || ! preg_match('/^[A-Za-z0-9-]{1,100}$/', $name)
+                    || in_array(strtolower($name), ['host', 'content-length', 'connection', 'transfer-encoding'], true)) {
+                    $fail(__('The header name :name is not allowed.', ['name' => (string) $name]));
+
+                    return;
+                }
+
+                if (! is_string($header) || strlen($header) > 2000 || preg_match('/[\r\n]/', $header)) {
+                    $fail(__('The value of the :name header is not valid.', ['name' => $name]));
+
+                    return;
+                }
+            }
+        };
+    }
+
+    /**
+     * A host name or an IP address; TCP checks connect to it, so it must be
+     * public (SSRF).
+     */
+    private static function host(bool $publicOnly): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($publicOnly): void {
+            $host = strtolower(trim((string) $value));
+
+            if (! filter_var($host, FILTER_VALIDATE_IP) && ! preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $host)) {
+                $fail(__('Enter a host name or an IP address.'));
+
+                return;
+            }
+
+            if ($publicOnly && ! UrlGuard::isAllowed("http://{$host}")) {
+                $fail(__('The host must be a public address.'));
+            }
+        };
+    }
+
+    private static function validRegex(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $index = (int) explode('.', $attribute)[1];
+            $comparison = request()->input("assertions.{$index}.comparison");
+
+            if ($comparison === 'matches' && @preg_match(ResponseAssertions::pattern((string) $value), '') === false) {
+                $fail(__('The regular expression is not valid.'));
+            }
+        };
     }
 
     /**
