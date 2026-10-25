@@ -2,8 +2,10 @@
 
 namespace Features\StatusPage\GetStatusPageHistory\Application;
 
+use App\Models\Organization;
 use Dedoc\Scramble\Attributes\Group;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Features\StatusPage\Shared\Support\PublicStatusPageAccess;
 use Features\StatusPage\Shared\Support\PublicStatusPageBuilder;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +29,7 @@ class GetStatusPageHistoryController
         $page = PublicStatusPageAccess::bySlug($slug);
         PublicStatusPageAccess::ensureAllowed($page, $request->header(PublicStatusPageAccess::TOKEN_HEADER));
 
+        $preferences = new OrganizationPreferences(Organization::query()->findOrFail($page->organization_id));
         $names = $page->monitors()->withoutOrganization()->withTrashed()->pluck('monitors.name', 'monitors.id');
         $incidents = Incident::query()
             ->withoutOrganization()
@@ -41,6 +44,8 @@ class GetStatusPageHistoryController
             'data' => [
                 'title' => $page->title,
                 'slug' => $page->slug,
+                'timezone' => $preferences->timezone(),
+                'language' => $page->language ?? $preferences->locale(),
                 'incidents' => $builder->publicIncidents($incidents->items(), $names),
             ],
             'meta' => [

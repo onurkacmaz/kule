@@ -38,6 +38,7 @@ it('pages through the incident history', function (): void {
         ->assertJsonCount(20, 'data.incidents')
         ->assertJsonPath('data.incidents.0.title', 'Outage 1')
         ->assertJsonPath('data.incidents.0.monitor', 'API')
+        ->assertJsonPath('data.language', 'en')
         ->assertJsonPath('meta.total', 25)
         ->assertJsonPath('meta.last_page', 2);
 
