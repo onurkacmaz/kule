@@ -33,6 +33,15 @@ class SlackDriver implements ChannelDriver
             $blocks[] = ['type' => 'section', 'fields' => $fields];
         }
 
+        if ($message->acknowledgeLink) {
+            $blocks[] = ['type' => 'actions', 'elements' => [[
+                'type' => 'button',
+                'style' => 'primary',
+                'text' => ['type' => 'plain_text', 'text' => $message->acknowledgeLabel],
+                'url' => $message->acknowledgeLink,
+            ]]];
+        }
+
         $this->request($url, fn ($http) => $http->post($url, [
             'text' => $message->title.': '.$message->summary,
             'attachments' => [['color' => $message->color(), 'blocks' => $blocks]],

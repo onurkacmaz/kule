@@ -6,6 +6,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
+use Features\Monitoring\Shared\Events\SuppressedOutageReleased;
 use Features\Monitoring\Shared\Notifications\MonitorDownNotification;
 use Features\Monitoring\Shared\Notifications\MonitorRecoveredNotification;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
@@ -17,7 +18,8 @@ use Illuminate\Support\Facades\Notification;
 /**
  * E-mails the people on call (owner, admins and members allowed to manage
  * incidents) when a monitor changes state, unless the organization turned
- * e-mail notifications off in its settings.
+ * e-mail notifications off in its settings. Suppressed incidents (dependency,
+ * flapping) are e-mailed only once they are released.
  */
 class SendMonitorStatusNotifications
 {
@@ -26,11 +28,16 @@ class SendMonitorStatusNotifications
         return [
             MonitorWentDown::class => 'handleDown',
             MonitorRecovered::class => 'handleRecovered',
+            SuppressedOutageReleased::class => 'handleReleased',
         ];
     }
 
     public function handleDown(MonitorWentDown $event): void
     {
+        if ($event->incident->isSuppressed()) {
+            return;
+        }
+
         $organization = Organization::query()->find($event->monitor->organization_id);
 
         if (! $organization) {
@@ -51,6 +58,10 @@ class SendMonitorStatusNotifications
 
     public function handleRecovered(MonitorRecovered $event): void
     {
+        if ($event->incident?->isSuppressed()) {
+            return;
+        }
+
         $organization = Organization::query()->find($event->monitor->organization_id);
 
         if (! $organization) {
@@ -67,6 +78,11 @@ class SendMonitorStatusNotifications
             $this->recipients($organization),
             new MonitorRecoveredNotification($event->monitor, $event->incident, $preferences->formatDateTime($event->incident?->resolved_at ?? now())),
         );
+    }
+
+    public function handleReleased(SuppressedOutageReleased $event): void
+    {
+        $this->handleDown(new MonitorWentDown($event->monitor, $event->incident));
     }
 
     /**

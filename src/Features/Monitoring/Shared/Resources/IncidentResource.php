@@ -37,6 +37,9 @@ class IncidentResource extends JsonResource
             'acknowledged_at' => $this->acknowledged_at,
             'acknowledgement_note' => $this->acknowledgement_note,
             'escalation_step' => $this->escalation_step,
+            // Nobody was alerted: "dependency" (suppressed_by_monitor_id was down) or "flapping".
+            'suppressed_reason' => $this->suppressed_reason,
+            'suppressed_by_monitor_id' => $this->suppressed_by_monitor_id,
             'last_escalated_at' => $this->last_escalated_at,
             'postmortem' => $this->postmortem,
             'postmortem_published_at' => $this->postmortem_published_at,

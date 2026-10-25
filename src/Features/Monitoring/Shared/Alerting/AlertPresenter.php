@@ -4,6 +4,7 @@ namespace Features\Monitoring\Shared\Alerting;
 
 use Carbon\CarbonInterval;
 use Features\Monitoring\Shared\Enums\AlertKind;
+use Features\Monitoring\Shared\Support\AcknowledgementLink;
 
 /**
  * Writes an alert in the given language.
@@ -33,6 +34,18 @@ class AlertPresenter
                 $t('[Escalated] :monitor', ['monitor' => $monitor]),
                 $t('The incident on :monitor has not been acknowledged for :duration.', ['monitor' => $monitor, 'duration' => $this->duration((int) ($details['unacknowledged_seconds'] ?? 0), $locale)]),
             ],
+            AlertKind::MONITOR_FLAPPING => [
+                $t('[Flapping] :monitor', ['monitor' => $monitor]),
+                $t(':monitor keeps going down and up. Its alerts are paused until it holds a state for :minutes minutes.', ['monitor' => $monitor, 'minutes' => (int) ($details['window_minutes'] ?? 30)]),
+            ],
+            AlertKind::MONITOR_STABLE => [
+                $t('[Stable] :monitor', ['monitor' => $monitor]),
+                $t(':monitor stopped flapping and is up.', ['monitor' => $monitor]),
+            ],
+            AlertKind::MONITOR_SLOWDOWN => [
+                $t('[Slower than usual] :monitor', ['monitor' => $monitor]),
+                $t(':monitor took :recent ms on average over the last hour, against :baseline ms over the previous 7 days.', ['monitor' => $monitor, 'recent' => (int) ($details['recent_ms'] ?? 0), 'baseline' => (int) ($details['baseline_ms'] ?? 0)]),
+            ],
             AlertKind::TEST => [$t('Test notification from :app', ['app' => config('app.name')]), $t('Your channel works: this is a test alert.')],
         };
 
@@ -45,6 +58,10 @@ class AlertPresenter
             linkLabel: $alert->incidentId ? $t('View incident') : $t('View monitor'),
             dedupKey: $alert->dedupKey(),
             locale: $locale,
+            acknowledgeLink: $alert->incidentId !== null && in_array($alert->kind, [AlertKind::MONITOR_DOWN, AlertKind::INCIDENT_ESCALATED], true)
+                ? AcknowledgementLink::url($alert->incidentId)
+                : null,
+            acknowledgeLabel: $t('Acknowledge'),
         );
     }
 
@@ -103,6 +120,14 @@ class AlertPresenter
                 }
                 $facts[$t('Started at')] = $alert->occurredAt;
                 break;
+            case AlertKind::MONITOR_FLAPPING:
+                if (isset($details['incidents'])) {
+                    $facts[$t('Outages')] = $t(':count in :minutes minutes', ['count' => (int) $details['incidents'], 'minutes' => (int) ($details['window_minutes'] ?? 30)]);
+                }
+                $facts[$t('Time')] = $alert->occurredAt;
+                break;
+            case AlertKind::MONITOR_STABLE:
+            case AlertKind::MONITOR_SLOWDOWN:
             case AlertKind::TEST:
                 $facts[$t('Time')] = $alert->occurredAt;
                 break;

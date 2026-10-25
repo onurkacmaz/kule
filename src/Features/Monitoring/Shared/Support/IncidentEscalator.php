@@ -26,7 +26,7 @@ class IncidentEscalator
      */
     public function escalate(Incident $incident): int
     {
-        if (! $incident->isOpen() || $incident->acknowledged_at !== null) {
+        if (! $incident->isOpen() || $incident->acknowledged_at !== null || $incident->isSuppressed()) {
             return 0;
         }
 

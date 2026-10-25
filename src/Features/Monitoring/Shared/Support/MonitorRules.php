@@ -38,6 +38,9 @@ final class MonitorRules
             'allowed_ips' => ['sometimes', 'nullable', 'array', 'max:20'],
             'allowed_ips.*' => ['required', 'string', 'distinct', new IpOrCidr],
             'escalation_policy_id' => ['sometimes', 'nullable', 'uuid'],
+            'slowdown_alerts' => ['sometimes', 'boolean'],
+            // Alerts are held back while this monitor is down.
+            'parent_monitor_id' => ['sometimes', 'nullable', 'uuid'],
             'tags' => ['sometimes', 'nullable', 'array', 'max:10'],
             'tags.*' => ['required', 'string', 'max:30', 'regex:/^[\pL\pN][\pL\pN _.-]*$/u'],
             'slo_target' => ['sometimes', 'nullable', 'numeric', 'between:90,99.999'],
@@ -69,6 +72,10 @@ final class MonitorRules
         }
 
         // Only HTTP monitors have a URL to request.
+        if ($isHeartbeat) {
+            $rules['heartbeat_max_duration_seconds'] = ['sometimes', 'nullable', 'integer', 'between:1,86400'];
+        }
+
         if ($isHttp && ! $isHeartbeat) {
             $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeUrl];
             $rules['method'] = ['sometimes', Rule::in(self::METHODS)];

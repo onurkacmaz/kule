@@ -26,6 +26,7 @@ class StatusPageResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'is_public' => $this->is_public,
+            'language' => $this->language,
             'is_private' => $this->isPrivate(),
             'subscribers_count' => $this->whenCounted('subscribers'),
             'public_url' => $this->publicUrl(),

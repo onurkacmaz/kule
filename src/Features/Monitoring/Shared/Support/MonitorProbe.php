@@ -37,6 +37,14 @@ class MonitorProbe
      */
     private function missedHeartbeat(Monitor $monitor): CheckResult
     {
+        if ($monitor->runIsOverdue()) {
+            return CheckResult::down(sprintf(
+                'The job started at %s and has not finished within %d seconds.',
+                $monitor->last_run_started_at->toIso8601String(),
+                $monitor->heartbeat_max_duration_seconds,
+            ));
+        }
+
         if (! $monitor->last_heartbeat_at) {
             return CheckResult::down('No heartbeat has been received yet.');
         }

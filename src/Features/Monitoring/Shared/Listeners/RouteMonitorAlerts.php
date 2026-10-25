@@ -10,7 +10,11 @@ use Features\Monitoring\Shared\Enums\AlertKind;
 use Features\Monitoring\Shared\Events\MonitorDegraded;
 use Features\Monitoring\Shared\Events\MonitorPerformanceRecovered;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
+use Features\Monitoring\Shared\Events\MonitorStartedFlapping;
+use Features\Monitoring\Shared\Events\MonitorStoppedFlapping;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
+use Features\Monitoring\Shared\Events\SuppressedOutageReleased;
+use Features\Monitoring\Shared\Support\MonitorStatusRecorder;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Illuminate\Events\Dispatcher;
 
@@ -32,11 +36,18 @@ class RouteMonitorAlerts
             MonitorRecovered::class => 'handleRecovered',
             MonitorDegraded::class => 'handleDegraded',
             MonitorPerformanceRecovered::class => 'handlePerformanceRecovered',
+            MonitorStartedFlapping::class => 'handleStartedFlapping',
+            MonitorStoppedFlapping::class => 'handleStoppedFlapping',
+            SuppressedOutageReleased::class => 'handleReleased',
         ];
     }
 
     public function handleDown(MonitorWentDown $event): void
     {
+        if ($event->incident->isSuppressed()) {
+            return;
+        }
+
         $preferences = $this->preferences($event->monitor->organization_id);
 
         if (! $preferences) {
@@ -54,6 +65,10 @@ class RouteMonitorAlerts
 
     public function handleRecovered(MonitorRecovered $event): void
     {
+        if ($event->incident?->isSuppressed()) {
+            return;
+        }
+
         $preferences = $this->preferences($event->monitor->organization_id);
 
         if (! $preferences) {
@@ -77,6 +92,51 @@ class RouteMonitorAlerts
     public function handlePerformanceRecovered(MonitorPerformanceRecovered $event): void
     {
         $this->speedAlert(AlertKind::MONITOR_PERFORMANCE_RESTORED, $event->monitor, $event->responseTimeMs);
+    }
+
+    public function handleStartedFlapping(MonitorStartedFlapping $event): void
+    {
+        $preferences = $this->preferences($event->monitor->organization_id);
+
+        if (! $preferences) {
+            return;
+        }
+
+        $this->dispatcher->dispatchToTeamAndChannels(Alert::forMonitor(
+            AlertKind::MONITOR_FLAPPING,
+            $event->monitor,
+            null,
+            $preferences->formatDateTime(now()),
+            ['incidents' => MonitorStatusRecorder::FLAPPING_INCIDENTS, 'window_minutes' => MonitorStatusRecorder::FLAPPING_WINDOW_MINUTES],
+            "flapping:{$event->monitor->id}",
+        ));
+    }
+
+    /**
+     * A monitor that stopped flapping while up says so; one that is down is
+     * a real outage, released by SuppressedOutageReleased instead.
+     */
+    public function handleStoppedFlapping(MonitorStoppedFlapping $event): void
+    {
+        $preferences = $this->preferences($event->monitor->organization_id);
+
+        if (! $preferences || $event->incident !== null) {
+            return;
+        }
+
+        $this->dispatcher->dispatchToTeamAndChannels(Alert::forMonitor(
+            AlertKind::MONITOR_STABLE,
+            $event->monitor,
+            null,
+            $preferences->formatDateTime(now()),
+            [],
+            "flapping:{$event->monitor->id}",
+        ));
+    }
+
+    public function handleReleased(SuppressedOutageReleased $event): void
+    {
+        $this->handleDown(new MonitorWentDown($event->monitor, $event->incident));
     }
 
     private function speedAlert(AlertKind $kind, Monitor $monitor, int $responseTimeMs): void

@@ -31,6 +31,7 @@ class UpdateMonitorHandler
         }
 
         MonitorChannels::validatePolicy($command->organization->id, $command->data['escalation_policy_id'] ?? null);
+        MonitorChannels::validateParent($command->organization->id, $monitor->id, $command->data['parent_monitor_id'] ?? null);
 
         $data = $command->data;
 

@@ -20,6 +20,9 @@ class GoogleChatDriver implements ChannelDriver
         foreach ($message->facts as $label => $value) {
             $lines[] = "*{$label}:* {$value}";
         }
+        if ($message->acknowledgeLink) {
+            $lines[] = '<'.$message->acknowledgeLink.'|'.$message->acknowledgeLabel.'>';
+        }
         if ($message->link) {
             $lines[] = '<'.$message->link.'|'.$message->linkLabel.'>';
         }

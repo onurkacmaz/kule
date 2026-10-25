@@ -81,7 +81,7 @@ class DispatchMonitoringWebhooks
         $this->dispatcher->dispatch($event->incident->organization_id, 'incident.acknowledged', [
             'monitor' => $this->monitor($event->incident->monitor),
             'incident' => $this->incident($event->incident),
-            'acknowledged_by' => $event->user->id,
+            'acknowledged_by' => $event->user?->id,
         ]);
     }
 

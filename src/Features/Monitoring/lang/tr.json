@@ -121,5 +121,22 @@
     "{0} No monitor was imported.|{1} 1 monitor imported.|[2,*] :count monitors imported.": "{0} Hiç monitör içe aktarılmadı.|[1,*] :count monitör içe aktarıldı.",
     "{0} The TLS certificate of :monitor has expired.|{1} The TLS certificate of :monitor expires in 1 day.|[2,*] The TLS certificate of :monitor expires in :days days.": "{0} :monitor TLS sertifikasının süresi doldu.|{1} :monitor TLS sertifikasının süresi 1 gün içinde doluyor.|[2,*] :monitor TLS sertifikasının süresi :days gün içinde doluyor.",
     "{0} The domain :domain has expired.|{1} The domain :domain expires in 1 day.|[2,*] The domain :domain expires in :days days.": "{0} :domain alan adının süresi doldu.|{1} :domain alan adının süresi 1 gün içinde doluyor.|[2,*] :domain alan adının süresi :days gün içinde doluyor.",
-    "{0} no incidents|{1} 1 incident|[2,*] :count incidents": "{0} olay yok|[1,*] :count olay"
+    "{0} no incidents|{1} 1 incident|[2,*] :count incidents": "{0} olay yok|[1,*] :count olay",
+    ":count in :minutes minutes": ":minutes dakikada :count",
+    ":monitor keeps going down and up. Its alerts are paused until it holds a state for :minutes minutes.": ":monitor sürekli çöküp düzeliyor. Bir durumda :minutes dakika kalana kadar uyarıları duraklatıldı.",
+    ":monitor stopped flapping and is up.": ":monitor dalgalanmayı bıraktı ve çalışıyor.",
+    ":monitor took :recent ms on average over the last hour, against :baseline ms over the previous 7 days.": ":monitor son bir saatte ortalama :recent ms'de yanıt verdi; önceki 7 günün ortalaması :baseline ms.",
+    "A monitor cannot depend on itself.": "Bir monitör kendisine bağlı olamaz.",
+    "Acknowledge": "Üstlen",
+    "Acknowledged from an alert link by :name.": "Uyarı linkinden :name tarafından üstlenildi.",
+    "Acknowledged from an alert link.": "Uyarı linkinden üstlenildi.",
+    "Dependencies can be :depth levels deep at most.": "Bağımlılıklar en fazla :depth seviye derin olabilir.",
+    "Outages": "Kesintiler",
+    "Performance fetched successfully": "Performans verileri getirildi",
+    "This link is not valid.": "Bu link geçerli değil.",
+    "This monitor already depends on :monitor.": "Bu monitör zaten :monitor monitörüne bağlı.",
+    "Unknown monitor.": "Bilinmeyen monitör.",
+    "[Flapping] :monitor": "[Dalgalanma] :monitor",
+    "[Slower than usual] :monitor": "[Normalden yavaş] :monitor",
+    "[Stable] :monitor": "[Kararlı] :monitor"
 }

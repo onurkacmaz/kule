@@ -50,6 +50,8 @@ class Incident extends Model
         'acknowledged_at',
         'acknowledgement_note',
         'postmortem',
+        'suppressed_reason',
+        'suppressed_by_monitor_id',
     ];
 
     protected function casts(): array
@@ -86,6 +88,15 @@ class Incident extends Model
     public function isOpen(): bool
     {
         return $this->status === IncidentStatus::OPEN;
+    }
+
+    /**
+     * Whether nobody was alerted about the incident: its monitor depends on
+     * one that was down already, or it kept going down and up (flapping).
+     */
+    public function isSuppressed(): bool
+    {
+        return $this->suppressed_reason !== null;
     }
 
     /**

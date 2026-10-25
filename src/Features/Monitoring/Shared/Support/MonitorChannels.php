@@ -46,6 +46,40 @@ final class MonitorChannels
     }
 
     /**
+     * The parent must be another monitor of the organization, and cannot
+     * depend on the monitor itself.
+     *
+     * @throws ValidationException
+     */
+    public static function validateParent(string $organizationId, ?string $monitorId, ?string $parentId): void
+    {
+        if ($parentId === null) {
+            return;
+        }
+
+        $fail = fn (string $message) => throw ValidationException::withMessages(['parent_monitor_id' => $message]);
+
+        if ($parentId === $monitorId) {
+            $fail(__('A monitor cannot depend on itself.'));
+        }
+
+        $depth = 0;
+        $current = Monitor::query()->forOrganization($organizationId)->find($parentId) ?? $fail(__('Unknown monitor.'));
+
+        while ($current?->parent_monitor_id !== null) {
+            if ($current->parent_monitor_id === $monitorId) {
+                $fail(__('This monitor already depends on :monitor.', ['monitor' => $current->name]));
+            }
+
+            if (++$depth >= Monitor::MAX_DEPENDENCY_DEPTH) {
+                $fail(__('Dependencies can be :depth levels deep at most.', ['depth' => Monitor::MAX_DEPENDENCY_DEPTH]));
+            }
+
+            $current = Monitor::query()->forOrganization($organizationId)->find($current->parent_monitor_id);
+        }
+    }
+
+    /**
      * @param  list<string>|null  $channelIds
      */
     public static function sync(Monitor $monitor, ?array $channelIds): void

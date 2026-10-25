@@ -54,6 +54,7 @@ class StatusPage extends Model
         'is_public',
         'logo_url',
         'accent_color',
+        'language',
     ];
 
     protected $hidden = [

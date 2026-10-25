@@ -81,6 +81,13 @@ class MonitorResource extends JsonResource
                 'grace_seconds' => $this->heartbeat_grace_seconds,
                 'allowed_ips' => $this->allowed_ips ?? [],
                 'last_received_at' => $this->last_heartbeat_at,
+                'max_duration_seconds' => $this->heartbeat_max_duration_seconds,
+                'last_run' => $this->last_run_started_at === null ? null : [
+                    'started_at' => $this->last_run_started_at,
+                    'running' => $this->runIsInProgress(),
+                    'duration_ms' => $this->runIsInProgress() ? null : $this->last_run_duration_ms,
+                    'exit_code' => $this->runIsInProgress() ? null : $this->last_run_exit_code,
+                ],
             ]),
             'certificate' => $this->when($this->isHttps(), fn () => [
                 'alert_days' => $this->certificate_alert_days,
@@ -100,6 +107,9 @@ class MonitorResource extends JsonResource
             ]),
             'regions' => $this->when(! $isHeartbeat, fn () => $this->regions),
             'escalation_policy_id' => $this->escalation_policy_id,
+            'parent_monitor_id' => $this->parent_monitor_id,
+            'flapping_since' => $this->flapping_since,
+            'slowdown_alerts' => $this->when(! $isHeartbeat, fn () => (bool) $this->slowdown_alerts),
             'tags' => $this->tags ?? [],
             'slo_target' => $this->slo_target === null ? null : (float) $this->slo_target,
             'notification_channel_ids' => $this->whenLoaded('notificationChannels', fn () => $this->notificationChannels->pluck('id')->values()),
