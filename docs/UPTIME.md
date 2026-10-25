@@ -88,8 +88,10 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/monitors/{id}/pause`, `/resume` (`402` when the plan does not cover the monitor) | `monitors.manage` |
 | `GET` | `/api/v1/monitors/{id}/checks` (`status`) | – |
 | `GET` | `/api/v1/monitors/{id}/uptime?days=30` (days in the organization timezone) | – |
+| `GET` | `/api/v1/monitors/{id}/performance?period=24h` (`24h`, `7d`, `30d`: p50, p95 and p99 response times per bucket and region) | – |
 | `GET` | `/api/v1/incidents` (`status`, `monitor_id`), `/api/v1/incidents/{id}` | – |
 | `POST` | `/api/v1/incidents/{id}/acknowledge` | `incidents.manage` |
+| `GET`, `POST` | `/api/v1/public/incident-acknowledgements/{token}` (the link in outage alerts) | public |
 | `PUT` | `/api/v1/incidents/{id}` (`title`, `null` for the monitor's name) | `incidents.manage` |
 | `POST` | `/api/v1/incidents/{id}/updates` (`status`, `message`) | `incidents.manage` |
 | `PUT`, `DELETE` | `/api/v1/incidents/{id}/updates/{update}` | `incidents.manage` |
@@ -118,6 +120,7 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/status-pages/{id}/domain/verify` (6 per minute) | `status-pages.manage`, `plan.feature:status-page-custom-domain` |
 | `DELETE` | `/api/v1/status-pages/{id}/domain` | `status-pages.manage` |
 | `GET` | `/api/v1/public/status-pages/{slug}` | public |
+| `GET` | `/api/v1/public/status-pages/{slug}/history?page=1` (every incident, 20 per page) | public |
 | `GET` | `/api/v1/public/status-pages/domains/{domain}` (active custom domains) | public |
 | `GET`, `POST`, `HEAD` | `/api/v1/heartbeats/{token}` | public |
 
@@ -152,7 +155,11 @@ curl -X POST http://localhost/api/v1/monitors \
   (`ping_available` in `/api/v1/monitoring/usage`).
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
-  `allowed_ips` restricts the senders (addresses or CIDR ranges).
+  `allowed_ips` restricts the senders (addresses or CIDR ranges). A job can
+  also ping `…/start` when it begins, `…/fail` when it fails, or end with
+  `?exit_code=` (anything but 0 is a failure): runs are timed
+  (`heartbeat.last_run`), and with `heartbeat_max_duration_seconds` a run
+  still going after that long marks the monitor down.
 - **HTTPS** monitors also watch their TLS certificate: `certificate_alert_days`
   (default 14, `null` turns it off) alerts when it expires within that many
   days, then again at 7, 3 and 1 day(s) and when it expires. With
@@ -177,6 +184,20 @@ curl -X POST http://localhost/api/v1/monitors \
 - A monitor goes **down** after `failure_threshold` consecutive failed checks,
   which opens an incident. One successful check brings it **up** again and
   resolves the incident.
+- **Dependencies:** with `parent_monitor_id` (up to 5 levels, no loops), an
+  outage that starts while a monitor up the chain is down alerts nobody: the
+  incident shows `suppressed_reason: dependency` and the monitor that explains
+  it. If the monitor is still down 5 minutes after the parent recovered, the
+  outage is alerted then.
+- **Flapping:** a monitor with 3 incidents within 30 minutes alerts once
+  (`monitor.flapping`) and its next outages stay quiet
+  (`suppressed_reason: flapping`, `flapping_since` on the monitor) until it
+  holds a state for 30 minutes: then `monitor.stable` if it is up, or the
+  outage is alerted if it is down. Status page subscribers are not told about
+  outages while their monitor flaps.
+- **Slowdowns:** with `slowdown_alerts`, a monitor whose last hour averaged at
+  least twice the 7 days before (and 200 ms more) alerts `monitor.slowdown`,
+  at most every 6 hours (`monitors:detect-slowdowns`, hourly).
 
 ### Maintenance windows
 
@@ -222,6 +243,15 @@ to notification channels:
 - Voice channels call each number and read the alert's summary twice, in the
   organization's language. Only `monitor.down`, `incident.escalated` and test
   alerts ring a phone; warnings and recoveries are skipped.
+- `quiet_hours` (`{"start": "22:00", "end": "08:00", "timezone": …}`, the
+  organization's time zone when left out) holds back everything but critical
+  alerts (`monitor.down`, `incident.escalated`) and tests during those hours.
+- Outage and escalation alerts carry an **Acknowledge** link (a button in
+  Slack, Telegram and Teams). It opens a frontend page that acknowledges the
+  incident without signing in, through
+  `/api/v1/public/incident-acknowledgements/{token}`; the token is signed with
+  the application key and only works while the incident is open and
+  unacknowledged.
 
 ### On call and escalation
 
@@ -275,8 +305,15 @@ organization turned the `custom_branding` flag on.
   link (`POST /api/v1/public/status-page-subscriptions/{token}/confirm`) and
   unsubscribe from any e-mail (`DELETE …/status-page-subscriptions/{token}`).
   Confirmed subscribers are e-mailed when an incident starts, is updated or is
-  resolved, and when maintenance is scheduled, in the organization's language.
-  `GET /api/v1/status-pages/{id}/subscribers` lists them.
+  resolved, and when maintenance is scheduled, in the page's language.
+  `GET /api/v1/status-pages/{id}/subscribers` lists them. Visitors can also
+  subscribe a Slack webhook (`channel: slack`, `hooks.slack.com`) or any HTTPS
+  webhook (`channel: webhook`, a JSON `status_page.update` event with an
+  `unsubscribe_url`) with `webhook_url`; those are subscribed at once.
+- `language` (`en`, `tr`; null for the organization's) is the language of the
+  page and of its subscriber messages.
+- `GET /api/v1/public/status-pages/{slug}/history` pages through every
+  incident of the page.
 - `GET /api/v1/public/status-pages/{slug}/badge.svg` is an SVG badge of the
   overall status; `?monitor=<id>` shows a monitor's status, `&metric=uptime`
   its 30-day uptime, and `label` replaces the text on the left.
@@ -323,6 +360,8 @@ queue worker as usual.
 | `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
 | `incidents:escalate` | every minute | Notifies the due steps of escalation policies |
 | `monitors:weekly-reports` | hourly | E-mails the weekly summary on Monday at 8:00 in the organization's timezone, to organizations that turned `weekly_report` on (`PUT /api/v1/monitoring/settings`) |
+| `incidents:review-suppressed` | every five minutes | Alerts the outages held back by a dependency or flapping once that no longer explains them |
+| `monitors:detect-slowdowns` | hourly | Alerts monitors with `slowdown_alerts` that are much slower than usual |
 | `monitors:check-expirations` | hourly | Queues a `CheckExpirationsJob` for HTTPS monitors: certificates are read every six hours, domains once a day |
 | `status-pages:check-domains` | every five minutes | Queues a `CheckCustomDomainJob` for every custom domain waiting for its DNS records |
 

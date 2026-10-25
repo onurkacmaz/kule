@@ -30,7 +30,10 @@ class TeamsDriver implements ChannelDriver
                 ['type' => 'TextBlock', 'wrap' => true, 'text' => $message->summary],
                 $facts !== [] ? ['type' => 'FactSet', 'facts' => $facts] : null,
             ])),
-            'actions' => $message->link ? [['type' => 'Action.OpenUrl', 'title' => $message->linkLabel, 'url' => $message->link]] : [],
+            'actions' => array_values(array_filter([
+                $message->acknowledgeLink ? ['type' => 'Action.OpenUrl', 'title' => $message->acknowledgeLabel, 'url' => $message->acknowledgeLink] : null,
+                $message->link ? ['type' => 'Action.OpenUrl', 'title' => $message->linkLabel, 'url' => $message->link] : null,
+            ])),
         ];
 
         $this->request($url, fn ($http) => $http->post($url, [

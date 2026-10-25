@@ -7,6 +7,11 @@ use Illuminate\Validation\Rule;
 final class StatusPageRules
 {
     /**
+     * The languages the public pages are written in.
+     */
+    public const array LANGUAGES = ['en', 'tr'];
+
+    /**
      * Validation rules shared by the create and update requests.
      *
      * @return array<string, array<int, mixed>>
@@ -21,6 +26,8 @@ final class StatusPageRules
             'slug' => [$required, 'string', 'max:60', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('status_pages', 'slug')->ignore($ignoreId)],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'is_public' => ['sometimes', 'boolean'],
+            // Null: the organization's language.
+            'language' => ['sometimes', 'nullable', Rule::in(self::LANGUAGES)],
             'monitor_ids' => ['sometimes', 'array', 'max:100'],
             'monitor_ids.*' => ['required', 'uuid', 'distinct'],
             // Instead of monitor_ids: the monitors in named groups, in order.

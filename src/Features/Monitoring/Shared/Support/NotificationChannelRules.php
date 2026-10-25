@@ -28,6 +28,11 @@ final class NotificationChannelRules
             'events.*' => ['required', 'string', 'distinct', Rule::in(AlertKind::subscribable())],
             'is_default' => ['sometimes', 'boolean'],
             'is_enabled' => ['sometimes', 'boolean'],
+            // Null turns them off.
+            'quiet_hours' => ['sometimes', 'nullable', 'array:start,end,timezone'],
+            'quiet_hours.start' => ['required_with:quiet_hours', 'date_format:H:i'],
+            'quiet_hours.end' => ['required_with:quiet_hours', 'date_format:H:i', 'different:quiet_hours.start'],
+            'quiet_hours.timezone' => ['sometimes', 'timezone:all'],
         ];
 
         if ($creating) {

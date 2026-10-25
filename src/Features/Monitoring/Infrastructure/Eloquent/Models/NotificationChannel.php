@@ -3,6 +3,7 @@
 namespace Features\Monitoring\Infrastructure\Eloquent\Models;
 
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Features\Monitoring\Infrastructure\Eloquent\Factories\NotificationChannelFactory;
 use Features\Monitoring\Shared\Enums\AlertKind;
 use Features\Monitoring\Shared\Enums\NotificationChannelType;
@@ -57,6 +58,7 @@ class NotificationChannel extends Model
         'is_default',
         'is_enabled',
         'created_by',
+        'quiet_hours',
     ];
 
     protected $attributes = [
@@ -76,6 +78,7 @@ class NotificationChannel extends Model
             'events' => 'array',
             'is_default' => 'boolean',
             'is_enabled' => 'boolean',
+            'quiet_hours' => 'array',
             'last_delivery_at' => 'datetime',
         ];
     }
@@ -88,6 +91,25 @@ class NotificationChannel extends Model
     /**
      * Whether the channel wants alerts of this kind. Tests always go through.
      */
+    /**
+     * Whether the channel's quiet hours ("22:00" to "08:00" in their time
+     * zone) are on at the moment: only critical alerts are delivered then.
+     */
+    public function isQuiet(?CarbonInterface $at = null): bool
+    {
+        $hours = $this->quiet_hours;
+
+        if (empty($hours['start']) || empty($hours['end']) || $hours['start'] === $hours['end']) {
+            return false;
+        }
+
+        $time = ($at ?? now())->copy()->setTimezone($hours['timezone'] ?? 'UTC')->format('H:i');
+
+        return $hours['start'] < $hours['end']
+            ? $time >= $hours['start'] && $time < $hours['end']
+            : $time >= $hours['start'] || $time < $hours['end'];
+    }
+
     public function accepts(AlertKind $kind): bool
     {
         return $kind === AlertKind::TEST || $this->events === null || in_array($kind->value, $this->events, true);

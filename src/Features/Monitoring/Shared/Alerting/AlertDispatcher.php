@@ -5,6 +5,7 @@ namespace Features\Monitoring\Shared\Alerting;
 use App\Models\Organization;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
+use Features\Monitoring\Shared\Enums\AlertKind;
 use Features\Monitoring\Shared\Notifications\MonitorAlertNotification;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Features\Monitoring\Shared\Support\TeamRecipients;
@@ -55,15 +56,18 @@ class AlertDispatcher
     }
 
     /**
-     * Queue the alert on the given channels, skipping the ones that are off
-     * or do not want this kind of alert.
+     * Queue the alert on the given channels, skipping the ones that are off,
+     * do not want this kind of alert, or are in their quiet hours (only
+     * critical alerts and tests go through then).
      *
      * @param  iterable<NotificationChannel>  $channels
      */
     public function send(Alert $alert, iterable $channels): void
     {
+        $urgent = $alert->kind->severity() === 'critical' || $alert->kind === AlertKind::TEST;
+
         foreach ($channels as $channel) {
-            if ($channel->is_enabled && $channel->organization_id === $alert->organizationId && $channel->accepts($alert->kind)) {
+            if ($channel->is_enabled && $channel->organization_id === $alert->organizationId && $channel->accepts($alert->kind) && ($urgent || ! $channel->isQuiet())) {
                 DeliverAlertJob::dispatch($channel->id, $alert);
             }
         }

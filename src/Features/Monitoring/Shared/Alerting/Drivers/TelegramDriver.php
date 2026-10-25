@@ -24,12 +24,15 @@ class TelegramDriver implements ChannelDriver
             $lines[] = '<a href="'.$this->escape($message->link).'">'.$this->escape($message->linkLabel).'</a>';
         }
 
-        $this->request($url, fn ($http) => $http->post($url, [
+        $this->request($url, fn ($http) => $http->post($url, array_filter([
             'chat_id' => $channel->config['chat_id'],
             'text' => implode("\n", $lines),
             'parse_mode' => 'HTML',
             'disable_web_page_preview' => true,
-        ]));
+            'reply_markup' => $message->acknowledgeLink
+                ? ['inline_keyboard' => [[['text' => $message->acknowledgeLabel, 'url' => $message->acknowledgeLink]]]]
+                : null,
+        ], fn ($value) => $value !== null)));
     }
 
     private function escape(string $text): string

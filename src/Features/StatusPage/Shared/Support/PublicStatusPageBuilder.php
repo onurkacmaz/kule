@@ -57,6 +57,7 @@ class PublicStatusPageBuilder
             'status' => $this->overallStatus($monitors, $underMaintenance->count()),
             'branding' => $this->branding($page, $limits, $preferences),
             'timezone' => $preferences->timezone(),
+            'language' => $page->language ?? $preferences->locale(),
             'subscriptions_enabled' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_SUBSCRIBERS),
             'monitors' => $monitors->map(fn (Monitor $monitor) => [
                 'id' => $monitor->id,
@@ -164,7 +165,7 @@ class PublicStatusPageBuilder
     {
         $names = $monitors->pluck('name', 'id');
 
-        return Incident::query()
+        return $this->publicIncidents(Incident::query()
             ->withoutOrganization()
             ->whereIn('monitor_id', $names->keys())
             ->where(fn ($query) => $query->where('status', IncidentStatus::OPEN->value)
@@ -172,7 +173,18 @@ class PublicStatusPageBuilder
             ->with(['updates' => fn ($query) => $query->withoutOrganization()])
             ->latest('started_at')
             ->limit(20)
-            ->get()
+            ->get(), $names);
+    }
+
+    /**
+     * Incidents as visitors see them.
+     *
+     * @param  iterable<Incident>  $incidents
+     * @param  Collection<string, string>  $names  monitor names by id
+     */
+    public function publicIncidents(iterable $incidents, Collection $names): array
+    {
+        return collect($incidents)
             ->map(fn (Incident $incident) => [
                 'title' => $incident->title,
                 'monitor' => $names[$incident->monitor_id],

@@ -79,6 +79,8 @@ class Monitor extends Model
         return MonitorFactory::new();
     }
 
+    public const int MAX_DEPENDENCY_DEPTH = 5;
+
     protected $fillable = [
         'organization_id',
         'created_by',
@@ -117,6 +119,13 @@ class Monitor extends Model
         'escalation_policy_id',
         'tags',
         'slo_target',
+        'parent_monitor_id',
+        'flapping_since',
+        'heartbeat_max_duration_seconds',
+        'last_run_started_at',
+        'last_run_duration_ms',
+        'last_run_exit_code',
+        'slowdown_alerts',
     ];
 
     protected $attributes = [
@@ -167,6 +176,12 @@ class Monitor extends Model
             'domain_expires_at' => 'datetime',
             'domain_checked_at' => 'datetime',
             'domain_alerted_days' => 'integer',
+            'flapping_since' => 'datetime',
+            'heartbeat_max_duration_seconds' => 'integer',
+            'last_run_started_at' => 'datetime',
+            'last_run_duration_ms' => 'integer',
+            'last_run_exit_code' => 'integer',
+            'slowdown_alerts' => 'boolean',
         ];
     }
 
@@ -207,6 +222,54 @@ class Monitor extends Model
     /**
      * Whether a maintenance window covers the monitor right now.
      */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_monitor_id');
+    }
+
+    /**
+     * The closest monitor up the dependency chain that is down, if any.
+     */
+    public function downAncestor(): ?self
+    {
+        $seen = [$this->id];
+        $parentId = $this->parent_monitor_id;
+
+        while ($parentId !== null && ! in_array($parentId, $seen, true) && count($seen) <= self::MAX_DEPENDENCY_DEPTH) {
+            /** @var self|null $parent */
+            $parent = self::query()->withoutOrganization()->where('organization_id', $this->organization_id)->find($parentId);
+
+            if (! $parent) {
+                return null;
+            }
+
+            if ($parent->status === MonitorStatus::DOWN && ! $parent->is_paused) {
+                return $parent;
+            }
+
+            $seen[] = $parent->id;
+            $parentId = $parent->parent_monitor_id;
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a heartbeat run that pinged /start is past its maximum duration.
+     */
+    public function runIsOverdue(): bool
+    {
+        return $this->heartbeat_max_duration_seconds !== null
+            && $this->runIsInProgress()
+            && $this->last_run_started_at->lte(now()->subSeconds($this->heartbeat_max_duration_seconds));
+    }
+
+    public function runIsInProgress(): bool
+    {
+        return $this->last_run_started_at !== null
+            && ($this->last_heartbeat_at === null || $this->last_run_started_at->gt($this->last_heartbeat_at));
+    }
+
     public function isUnderMaintenance(): bool
     {
         return $this->maintenanceWindows()->withoutOrganization()->active()->exists();

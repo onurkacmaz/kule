@@ -26,7 +26,7 @@ class DiscordDriver implements ChannelDriver
             'username' => config('app.name'),
             'embeds' => [array_filter([
                 'title' => Str::limit($message->title, 250),
-                'description' => Str::limit($message->summary, 4000),
+                'description' => Str::limit($message->summary, 3500).($message->acknowledgeLink ? "\n\n[{$message->acknowledgeLabel}]({$message->acknowledgeLink})" : ''),
                 'url' => $message->link,
                 'color' => hexdec(ltrim($message->color(), '#')),
                 'fields' => $fields,

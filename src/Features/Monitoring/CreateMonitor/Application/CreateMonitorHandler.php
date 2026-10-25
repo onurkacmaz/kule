@@ -29,6 +29,7 @@ class CreateMonitorHandler
         $channelIds = $command->attributes['notification_channel_ids'] ?? null;
         MonitorChannels::validate($command->organization->id, $channelIds);
         MonitorChannels::validatePolicy($command->organization->id, $command->attributes['escalation_policy_id'] ?? null);
+        MonitorChannels::validateParent($command->organization->id, null, $command->attributes['parent_monitor_id'] ?? null);
 
         $monitor = new Monitor([
             ...Arr::except($command->attributes, ['notification_channel_ids']),

@@ -25,7 +25,7 @@ final class StatusPageEditor
     {
         $wasPublic = $page->exists && $page->getOriginal('is_public');
 
-        $page->fill(Arr::only($data, ['title', 'slug', 'description', 'is_public']));
+        $page->fill(Arr::only($data, ['title', 'slug', 'description', 'is_public', 'language']));
         $page->organization_id = $organization->id;
 
         // Pages unpublished after a downgrade stay private until the plan allows them.

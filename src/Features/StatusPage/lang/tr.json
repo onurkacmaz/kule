@@ -46,5 +46,10 @@
     "Your plan does not allow more public status pages.": "Planınız daha fazla herkese açık durum sayfasına izin vermiyor.",
     "status page branding": "durum sayfası markalama",
     "status page custom domain": "durum sayfası özel alan adı",
-    "status pages": "durum sayfası"
+    "status pages": "durum sayfası",
+    "Incident history fetched successfully": "Olay geçmişi getirildi",
+    "Subscribed to :title": ":title aboneliği başladı",
+    "Subscribed. Updates are posted to the webhook.": "Abone olundu. Güncellemeler webhook'a gönderilecek.",
+    "This channel now receives the incidents and maintenance of :title.": "Bu kanal artık :title olaylarını ve bakımlarını alacak.",
+    "Unsubscribe": "Aboneliği iptal et"
 }

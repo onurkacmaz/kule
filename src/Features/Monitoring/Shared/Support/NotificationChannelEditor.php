@@ -22,9 +22,10 @@ final class NotificationChannelEditor
     public function create(Organization $organization, User $creator, NotificationChannelType $type, array $data): NotificationChannel
     {
         $this->ensurePlanAllows($organization, $type);
+        $data = $this->withQuietHoursTimezone($organization, $data);
 
         $channel = new NotificationChannel([
-            ...Arr::only($data, ['name', 'config', 'events', 'is_default', 'is_enabled']),
+            ...Arr::only($data, ['name', 'config', 'events', 'is_default', 'is_enabled', 'quiet_hours']),
             'organization_id' => $organization->id,
             'type' => $type,
             'created_by' => $creator->id,
@@ -42,7 +43,8 @@ final class NotificationChannelEditor
      */
     public function update(Organization $organization, NotificationChannel $channel, array $data): NotificationChannel
     {
-        $channel->fill(Arr::only($data, ['name', 'events', 'is_default', 'is_enabled']));
+        $data = $this->withQuietHoursTimezone($organization, $data);
+        $channel->fill(Arr::only($data, ['name', 'events', 'is_default', 'is_enabled', 'quiet_hours']));
 
         if (array_key_exists('config', $data)) {
             $config = [...(array) $channel->config, ...(array) $data['config']];
@@ -81,5 +83,17 @@ final class NotificationChannelEditor
         if ($type->isAdvanced() && ! (new MonitoringLimits($organization))->hasFeature(MonitoringLimits::FEATURE_ADVANCED_ALERT_CHANNELS)) {
             throw new InvalidArgumentException('This channel type is not included in your plan.', 402);
         }
+    }
+
+    /**
+     * Quiet hours without a time zone follow the organization's.
+     */
+    private function withQuietHoursTimezone(Organization $organization, array $data): array
+    {
+        if (! empty($data['quiet_hours']) && empty($data['quiet_hours']['timezone'])) {
+            $data['quiet_hours']['timezone'] = (new OrganizationPreferences($organization))->timezone();
+        }
+
+        return $data;
     }
 }

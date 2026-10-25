@@ -7,6 +7,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\PlanSeeder;
 use Features\Compliance\Shared\Support\UserDataExporter;
 use Features\Monitoring\AcknowledgeIncident\Providers\AcknowledgeIncidentServiceProvider;
+use Features\Monitoring\AcknowledgeIncidentByLink\Providers\AcknowledgeIncidentByLinkServiceProvider;
 use Features\Monitoring\BulkUpdateMonitors\Providers\BulkUpdateMonitorsServiceProvider;
 use Features\Monitoring\CreateEscalationPolicy\Providers\CreateEscalationPolicyServiceProvider;
 use Features\Monitoring\CreateMaintenanceWindow\Providers\CreateMaintenanceWindowServiceProvider;
@@ -32,6 +33,7 @@ use Features\Monitoring\GetMonitor\Providers\GetMonitorServiceProvider;
 use Features\Monitoring\GetMonitorChecks\Providers\GetMonitorChecksServiceProvider;
 use Features\Monitoring\GetMonitoringSettings\Providers\GetMonitoringSettingsServiceProvider;
 use Features\Monitoring\GetMonitoringUsage\Providers\GetMonitoringUsageServiceProvider;
+use Features\Monitoring\GetMonitorPerformance\Providers\GetMonitorPerformanceServiceProvider;
 use Features\Monitoring\GetMonitors\Providers\GetMonitorsServiceProvider;
 use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvider;
 use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelServiceProvider;
@@ -50,9 +52,11 @@ use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvid
 use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
 use Features\Monitoring\Shared\Commands\CheckExpirations;
+use Features\Monitoring\Shared\Commands\DetectSlowdowns;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
 use Features\Monitoring\Shared\Commands\EscalateIncidents;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
+use Features\Monitoring\Shared\Commands\ReviewSuppressedAlerts;
 use Features\Monitoring\Shared\Commands\SendWeeklyReports;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
 use Features\Monitoring\Shared\Listeners\AuditMonitoringEvents;
@@ -154,6 +158,8 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(DeleteOnCallScheduleServiceProvider::class);
         $this->app->register(CreateOnCallOverrideServiceProvider::class);
         $this->app->register(DeleteOnCallOverrideServiceProvider::class);
+        $this->app->register(AcknowledgeIncidentByLinkServiceProvider::class);
+        $this->app->register(GetMonitorPerformanceServiceProvider::class);
         $this->app->register(GetEscalationPoliciesServiceProvider::class);
         $this->app->register(GetEscalationPolicyServiceProvider::class);
         $this->app->register(CreateEscalationPolicyServiceProvider::class);
@@ -191,6 +197,8 @@ class MonitoringServiceProvider extends ServiceProvider
                 CheckExpirations::class,
                 EscalateIncidents::class,
                 SendWeeklyReports::class,
+                ReviewSuppressedAlerts::class,
+                DetectSlowdowns::class,
             ]);
         }
 
@@ -199,6 +207,8 @@ class MonitoringServiceProvider extends ServiceProvider
             $schedule->command('monitors:prune-checks')->daily()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:weekly-reports')->hourly()->withoutOverlapping()->onOneServer();
             $schedule->command('incidents:escalate')->everyMinute()->withoutOverlapping()->onOneServer();
+            $schedule->command('monitors:detect-slowdowns')->hourly()->withoutOverlapping()->onOneServer();
+            $schedule->command('incidents:review-suppressed')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:check-expirations')->hourly()->withoutOverlapping()->onOneServer();
         });
     }
@@ -226,6 +236,8 @@ class MonitoringServiceProvider extends ServiceProvider
                 Limit::perMinute(300)->by('heartbeat:ip:'.$request->ip()),
             ];
         });
+
+        RateLimiter::for('incident-acknowledgement-link', fn (Request $request) => Limit::perMinute(20)->by('incident-acknowledgement-link:'.$request->ip()));
 
         RateLimiter::for('notification-channel-test', fn (Request $request) => Limit::perMinute(6)->by('notification-channel-test:'.$request->route('notificationChannel')));
     }

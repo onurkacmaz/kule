@@ -9,18 +9,20 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\MaintenanceWindow;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
+use Features\Monitoring\Shared\Events\SuppressedOutageReleased;
 use Features\Monitoring\Shared\Support\MonitoringLimits;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPageSubscriber;
+use Features\StatusPage\Shared\Jobs\DeliverSubscriberWebhookJob;
 use Features\StatusPage\Shared\Notifications\StatusPageUpdateMail;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * E-mails the confirmed subscribers of the public status pages showing the
- * monitors concerned, in the organization's language.
+ * Tells the confirmed subscribers of the public status pages showing the
+ * monitors concerned, by e-mail or webhook, in the page's language.
  */
 class NotifyStatusPageSubscribers
 {
@@ -29,11 +31,17 @@ class NotifyStatusPageSubscribers
         return [
             MonitorWentDown::class => 'handleDown',
             MonitorRecovered::class => 'handleRecovered',
+            SuppressedOutageReleased::class => 'handleReleased',
         ];
     }
 
     public function handleDown(MonitorWentDown $event): void
     {
+        // A flapping monitor is announced once it settles down.
+        if ($event->incident->suppressed_reason === 'flapping') {
+            return;
+        }
+
         $this->notify([$event->monitor->id], fn (string $locale, OrganizationPreferences $preferences) => [
             __(':name is having issues', ['name' => $this->title($event->incident, $event->monitor)], $locale),
             [
@@ -45,7 +53,7 @@ class NotifyStatusPageSubscribers
 
     public function handleRecovered(MonitorRecovered $event): void
     {
-        if (! $event->incident) {
+        if (! $event->incident || $event->incident->suppressed_reason === 'flapping') {
             return;
         }
 
@@ -56,6 +64,11 @@ class NotifyStatusPageSubscribers
                 __('Recovered at: :time', ['time' => $preferences->formatDateTime($event->incident->resolved_at ?? now())], $locale),
             ],
         ]);
+    }
+
+    public function handleReleased(SuppressedOutageReleased $event): void
+    {
+        $this->handleDown(new MonitorWentDown($event->monitor, $event->incident));
     }
 
     public function handleUpdate(IncidentUpdate $update): void
@@ -103,13 +116,16 @@ class NotifyStatusPageSubscribers
             }
 
             $preferences = new OrganizationPreferences($organization);
-            [$subject, $lines] = $message($preferences->locale(), $preferences);
+            $locale = $page->language ?? $preferences->locale();
+            [$subject, $lines] = $message($locale, $preferences);
 
             StatusPageSubscriber::query()
                 ->where('status_page_id', $page->id)
                 ->whereNotNull('confirmed_at')
-                ->each(fn (StatusPageSubscriber $subscriber) => Notification::route('mail', $subscriber->email)
-                    ->notify((new StatusPageUpdateMail($page, $subject, $lines, $subscriber->token))->locale($preferences->locale())));
+                ->each(fn (StatusPageSubscriber $subscriber) => $subscriber->channel === 'email'
+                    ? Notification::route('mail', $subscriber->email)
+                        ->notify((new StatusPageUpdateMail($page, $subject, $lines, $subscriber->token))->locale($locale))
+                    : DeliverSubscriberWebhookJob::dispatch($subscriber->id, $subject, $lines));
         });
     }
 

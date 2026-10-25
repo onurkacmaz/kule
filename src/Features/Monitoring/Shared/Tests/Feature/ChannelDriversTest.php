@@ -67,7 +67,9 @@ it('posts teams adaptive cards', function (): void {
         return $request['attachments'][0]['contentType'] === 'application/vnd.microsoft.card.adaptive'
             && $card['body'][0]['color'] === 'Attention'
             && $card['body'][2]['facts'][0] === ['title' => 'Target', 'value' => 'https://shop.example.com/health']
-            && $card['actions'][0]['title'] === 'View incident';
+            && $card['actions'][0]['title'] === 'Acknowledge'
+            && str_contains($card['actions'][0]['url'], '/acknowledge/'.$this->incident->id.'.')
+            && $card['actions'][1]['title'] === 'View incident';
     });
 });
 

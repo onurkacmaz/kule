@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Monitor dependencies (`parent_monitor_id`): outages explained by a parent that is down alert nobody, and are alerted if they outlast it (`incidents:review-suppressed`).
+- Flapping: 3 outages within 30 minutes alert once (`monitor.flapping`), then the monitor stays quiet until it holds a state for 30 minutes (`monitor.stable`, or the outage is alerted).
+- Quiet hours per notification channel (`quiet_hours`): only critical alerts go through during them.
+- Acknowledge links in outage and escalation alerts (buttons in Slack, Telegram and Teams), through `/api/v1/public/incident-acknowledgements/{token}`.
+- Heartbeat runs: `/start`, `/fail` and `?exit_code=` pings, run durations, and `heartbeat_max_duration_seconds` for runs that take too long.
+- `GET /api/v1/monitors/{id}/performance`: p50, p95 and p99 response times per hour, 6 hours or day, per region; `slowdown_alerts` alerts `monitor.slowdown` when the last hour is much slower than the week before.
+- Status pages: incident history (`/api/v1/public/status-pages/{slug}/history`), a `language` per page, and Slack or webhook subscribers.
 - Ping monitors (`type=ping`, `host`): one ICMP echo request per check through the server's `ping` executable (`MONITORING_PING_BINARY`), offered only when it is found (`ping_available` in the monitoring usage).
 - Voice call channels (`type=voice`, Pro): Twilio calls each number and reads outages and escalations out in the organization's language.
 - On-call overrides: `POST /api/v1/on-call-schedules/{id}/overrides` puts another member on call for a while, `DELETE …/overrides/{override}` removes one; the schedule's shifts show them in place and escalations page the person covering.

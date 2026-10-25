@@ -13,6 +13,7 @@ class IncidentAcknowledged
 
     public function __construct(
         public Incident $incident,
-        public User $user,
+        // Null when acknowledged from an alert's link.
+        public ?User $user,
     ) {}
 }

@@ -21,6 +21,9 @@ final readonly class AlertMessage
         public string $linkLabel,
         public string $dedupKey,
         public string $locale = 'en',
+        // Acknowledges the incident without signing in (outages and escalations).
+        public ?string $acknowledgeLink = null,
+        public string $acknowledgeLabel = 'Acknowledge',
     ) {}
 
     public function severity(): string

@@ -29,6 +29,7 @@ class NotificationChannelResource extends JsonResource
             'config' => self::mask($this->resource),
             'events' => $this->events,
             'is_default' => $this->is_default,
+            'quiet_hours' => $this->quiet_hours,
             'is_enabled' => $this->is_enabled,
             'disabled_reason' => $this->disabled_reason,
             'monitors_count' => $this->whenCounted('monitors'),
