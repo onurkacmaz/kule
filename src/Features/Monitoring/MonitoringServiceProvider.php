@@ -12,12 +12,14 @@ use Features\Monitoring\CreateEscalationPolicy\Providers\CreateEscalationPolicyS
 use Features\Monitoring\CreateMaintenanceWindow\Providers\CreateMaintenanceWindowServiceProvider;
 use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
 use Features\Monitoring\CreateNotificationChannel\Providers\CreateNotificationChannelServiceProvider;
+use Features\Monitoring\CreateOnCallOverride\Providers\CreateOnCallOverrideServiceProvider;
 use Features\Monitoring\CreateOnCallSchedule\Providers\CreateOnCallScheduleServiceProvider;
 use Features\Monitoring\DeleteEscalationPolicy\Providers\DeleteEscalationPolicyServiceProvider;
 use Features\Monitoring\DeleteIncidentUpdate\Providers\DeleteIncidentUpdateServiceProvider;
 use Features\Monitoring\DeleteMaintenanceWindow\Providers\DeleteMaintenanceWindowServiceProvider;
 use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
 use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationChannelServiceProvider;
+use Features\Monitoring\DeleteOnCallOverride\Providers\DeleteOnCallOverrideServiceProvider;
 use Features\Monitoring\DeleteOnCallSchedule\Providers\DeleteOnCallScheduleServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
 use Features\Monitoring\GetEscalationPolicies\Providers\GetEscalationPoliciesServiceProvider;
@@ -150,6 +152,8 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(CreateOnCallScheduleServiceProvider::class);
         $this->app->register(UpdateOnCallScheduleServiceProvider::class);
         $this->app->register(DeleteOnCallScheduleServiceProvider::class);
+        $this->app->register(CreateOnCallOverrideServiceProvider::class);
+        $this->app->register(DeleteOnCallOverrideServiceProvider::class);
         $this->app->register(GetEscalationPoliciesServiceProvider::class);
         $this->app->register(GetEscalationPolicyServiceProvider::class);
         $this->app->register(CreateEscalationPolicyServiceProvider::class);

@@ -107,6 +107,12 @@ class MonitorImporter
                     'interval_seconds' => $interval,
                     'keyword' => $type === 2 && (int) ($monitor['keyword_type'] ?? 2) === 2 ? ($monitor['keyword_value'] ?? null) : null,
                 ], fn ($value) => $value !== null),
+                3 => [
+                    'name' => $monitor['friendly_name'] ?? null,
+                    'type' => 'ping',
+                    'host' => $monitor['url'] ?? null,
+                    'interval_seconds' => $interval,
+                ],
                 4 => [
                     'name' => $monitor['friendly_name'] ?? null,
                     'type' => 'tcp',

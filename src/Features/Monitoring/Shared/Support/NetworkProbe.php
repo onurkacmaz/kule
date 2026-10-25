@@ -3,13 +3,76 @@
 namespace Features\Monitoring\Shared\Support;
 
 use Infrastructure\Security\Support\UrlGuard;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 
 /**
- * TCP and DNS checks. Bound in the container so tests can replace the
+ * TCP, DNS and ping checks. Bound in the container so tests can replace the
  * network calls.
  */
 class NetworkProbe
 {
+    /**
+     * The ping executable, or null when the server has none.
+     */
+    public static function pingBinary(): ?string
+    {
+        $binary = (string) config('monitoring.ping_binary', 'ping');
+
+        if ($binary === '') {
+            return null;
+        }
+
+        return str_contains($binary, '/') ? (is_executable($binary) ? $binary : null) : (new ExecutableFinder)->find($binary);
+    }
+
+    public function ping(string $host, int $timeout): CheckResult
+    {
+        $ip = $this->publicAddress($host);
+
+        if ($ip === null) {
+            return CheckResult::down('The host is not a public address or does not resolve.');
+        }
+
+        $binary = self::pingBinary();
+
+        if ($binary === null) {
+            return CheckResult::down('Ping is not available on the checking server.');
+        }
+
+        // The resolved address is pinged, so the host cannot resolve to
+        // another address between the check above and the request.
+        [$exitCode, $output, $elapsed] = $this->runPing($binary, $ip, $timeout);
+
+        if ($exitCode !== 0) {
+            return CheckResult::down("No reply to ping from {$ip}.", null, $elapsed);
+        }
+
+        // "time=12.3 ms" in the reply line; the process run time otherwise.
+        $time = preg_match('/time[=<]\s*([\d.]+)\s*ms/i', $output, $matches) ? (int) round((float) $matches[1]) : $elapsed;
+
+        return CheckResult::up(null, $time);
+    }
+
+    /**
+     * @return array{0: int, 1: string, 2: int} exit code, output, milliseconds
+     */
+    protected function runPing(string $binary, string $ip, int $timeout): array
+    {
+        $process = new Process([$binary, str_contains($ip, ':') ? '-6' : '-4', '-n', '-c', '1', '-W', (string) $timeout, $ip]);
+        $process->setTimeout($timeout + 5);
+
+        $startedAt = hrtime(true);
+
+        try {
+            $process->run();
+        } catch (\Throwable) {
+            return [1, '', (int) round((hrtime(true) - $startedAt) / 1_000_000)];
+        }
+
+        return [(int) $process->getExitCode(), $process->getOutput(), (int) round((hrtime(true) - $startedAt) / 1_000_000)];
+    }
+
     public function tcp(string $host, int $port, int $timeout): CheckResult
     {
         $ip = $this->publicAddress($host);

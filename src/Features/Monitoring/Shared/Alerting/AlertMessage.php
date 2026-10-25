@@ -20,6 +20,7 @@ final readonly class AlertMessage
         public ?string $link,
         public string $linkLabel,
         public string $dedupKey,
+        public string $locale = 'en',
     ) {}
 
     public function severity(): string

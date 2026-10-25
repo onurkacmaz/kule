@@ -80,6 +80,14 @@ final class NotificationChannelRules
                 'to' => ['required', 'array', 'min:1', 'max:5'],
                 'to.*' => ['required', 'string', 'distinct', 'regex:/^\+[1-9]\d{6,14}$/'],
             ],
+            NotificationChannelType::VOICE => [
+                'account_sid' => ['required', 'string', 'regex:/^AC[0-9a-fA-F]{32}$/'],
+                'auth_token' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9]{16,}$/'],
+                // Calls need a Twilio phone number; sender IDs only work for SMS.
+                'from' => ['required', 'string', 'regex:/^\+[1-9]\d{6,14}$/'],
+                'to' => ['required', 'array', 'min:1', 'max:5'],
+                'to.*' => ['required', 'string', 'distinct', 'regex:/^\+[1-9]\d{6,14}$/'],
+            ],
         };
     }
 

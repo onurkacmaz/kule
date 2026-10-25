@@ -7,11 +7,12 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
 
 /**
  * A rotation of team members on call: each takes a shift of a day or a week,
- * in turn, from starts_at.
+ * in turn, from starts_at. Overrides put someone else on call for a while.
  *
  * @property string $id
  * @property string $organization_id
@@ -71,9 +72,70 @@ class OnCallSchedule extends Model
         return $shifts;
     }
 
+    public function overrides(): HasMany
+    {
+        return $this->hasMany(OnCallOverride::class)->orderBy('starts_at');
+    }
+
+    /**
+     * The current shift and the next ones, with the overrides in place: an
+     * override replaces the part of the shifts it covers.
+     *
+     * @return list<array{user_id: string, starts_at: CarbonImmutable, ends_at: CarbonImmutable, override_id: string|null}>
+     */
+    public function timeline(int $count = 4, ?CarbonImmutable $at = null): array
+    {
+        $at ??= CarbonImmutable::now();
+        $shifts = $this->shifts($count, $at);
+
+        if ($shifts === []) {
+            return [];
+        }
+
+        $end = $shifts[count($shifts) - 1]['ends_at'];
+        $overrides = $this->overrides()->where('ends_at', '>', $at)->where('starts_at', '<', $end)->get();
+
+        $rotation = function (CarbonImmutable $from, CarbonImmutable $to) use ($shifts): array {
+            $segments = [];
+
+            foreach ($shifts as $shift) {
+                $start = $shift['starts_at']->max($from);
+                $finish = $shift['ends_at']->min($to);
+
+                if ($start->lt($finish)) {
+                    $segments[] = [...$shift, 'starts_at' => $start, 'ends_at' => $finish, 'override_id' => null];
+                }
+            }
+
+            return $segments;
+        };
+
+        $timeline = [];
+        $cursor = $shifts[0]['starts_at'];
+
+        foreach ($overrides as $override) {
+            $start = CarbonImmutable::instance($override->starts_at)->max($cursor);
+            $finish = CarbonImmutable::instance($override->ends_at)->min($end);
+
+            if ($start->gte($finish)) {
+                continue;
+            }
+
+            array_push($timeline, ...$rotation($cursor, $start));
+            $timeline[] = ['user_id' => $override->user_id, 'starts_at' => $start, 'ends_at' => $finish, 'override_id' => $override->id];
+            $cursor = $finish;
+        }
+
+        // Parts of the current shift that an override already took over and
+        // that are over by now are not shown.
+        return array_values(array_filter([...$timeline, ...$rotation($cursor, $end)], fn (array $segment) => $segment['ends_at']->gt($at)));
+    }
+
     public function currentUserId(): ?string
     {
-        return $this->shifts()[0]['user_id'] ?? null;
+        $override = $this->overrides()->where('starts_at', '<=', now())->where('ends_at', '>', now())->first();
+
+        return $override?->user_id ?? ($this->shifts()[0]['user_id'] ?? null);
     }
 
     public function currentUser(): ?User

@@ -15,4 +15,7 @@ enum MonitorType: string
 
     // The application resolves a DNS record of the host.
     case DNS = 'dns';
+
+    // The application sends an ICMP echo request to the host.
+    case PING = 'ping';
 }

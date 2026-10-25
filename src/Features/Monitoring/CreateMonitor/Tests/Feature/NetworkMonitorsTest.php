@@ -64,3 +64,55 @@ it('probes tcp and dns monitors through the network probe', function (): void {
 it('refuses tcp checks of hosts that resolve to private networks', function (): void {
     expect((new NetworkProbe)->tcp('127.0.0.1', 22, 1)->error)->toBe('The host is not a public address or does not resolve.');
 });
+
+it('creates ping monitors on public hosts when the server can ping', function (): void {
+    config(['monitoring.ping_binary' => '/bin/sh']);
+
+    ($this->api)()->postJson('/api/v1/monitors', ['name' => 'Router', 'type' => 'ping', 'host' => '203.0.113.1'])
+        ->assertCreated()
+        ->assertJsonPath('data.type', 'ping')
+        ->assertJsonPath('data.url', null)
+        ->assertJsonPath('data.ping', ['host' => '203.0.113.1']);
+
+    ($this->api)()->postJson('/api/v1/monitors', ['name' => 'Internal', 'type' => 'ping', 'host' => '192.168.1.1'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['host']);
+
+    ($this->api)()->getJson('/api/v1/monitoring/usage')->assertJsonPath('data.ping_available', true);
+});
+
+it('does not offer ping monitors when the server has no ping executable', function (): void {
+    config(['monitoring.ping_binary' => 'kule-missing-ping']);
+
+    ($this->api)()->postJson('/api/v1/monitors', ['name' => 'Router', 'type' => 'ping', 'host' => '203.0.113.1'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['type' => 'Ping monitors are not available on this server.']);
+
+    ($this->api)()->getJson('/api/v1/monitoring/usage')->assertJsonPath('data.ping_available', false);
+    expect((new NetworkProbe)->ping('203.0.113.1', 1)->error)->toBe('Ping is not available on the checking server.');
+});
+
+it('pings the resolved address and reads the reply time', function (): void {
+    config(['monitoring.ping_binary' => '/bin/sh']);
+    $probe = new class extends NetworkProbe
+    {
+        public array $pinged = [];
+
+        protected function runPing(string $binary, string $ip, int $timeout): array
+        {
+            $this->pinged[] = $ip;
+
+            return $ip === '203.0.113.1'
+                ? [0, "64 bytes from 203.0.113.1: icmp_seq=1 ttl=57 time=23.6 ms\n", 40]
+                : [1, '', 2000];
+        }
+    };
+
+    expect($probe->ping('203.0.113.1', 2)->responseTimeMs)->toBe(24)
+        ->and($probe->ping('203.0.113.2', 2)->error)->toBe('No reply to ping from 203.0.113.2.')
+        ->and($probe->ping('127.0.0.1', 2)->error)->toBe('The host is not a public address or does not resolve.')
+        ->and($probe->pinged)->toBe(['203.0.113.1', '203.0.113.2']);
+
+    $this->app->instance(NetworkProbe::class, $probe);
+    expect(app(MonitorProbe::class)->probe(Monitor::factory()->make(['type' => 'ping', 'host' => '203.0.113.1']))->isUp())->toBeTrue();
+});

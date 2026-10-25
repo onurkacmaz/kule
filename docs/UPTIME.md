@@ -104,6 +104,8 @@ shown (owners and admins hold every permission).
 | `GET` | `/api/v1/on-call-schedules`, `/api/v1/on-call-schedules/{id}`, `/api/v1/escalation-policies`, `/api/v1/escalation-policies/{id}` | – |
 | `POST` | `/api/v1/on-call-schedules`, `/api/v1/escalation-policies` | `alerting.manage` |
 | `PUT`, `DELETE` | `/api/v1/on-call-schedules/{id}`, `/api/v1/escalation-policies/{id}` | `alerting.manage` |
+| `POST` | `/api/v1/on-call-schedules/{id}/overrides` | `alerting.manage` |
+| `DELETE` | `/api/v1/on-call-schedules/{id}/overrides/{override}` | `alerting.manage` |
 | `PUT` | `/api/v1/incidents/{id}/postmortem` (`postmortem`, `published`) | `incidents.manage` |
 | `GET` | `/api/v1/notification-channels`, `/api/v1/notification-channels/{id}` | – |
 | `POST` | `/api/v1/notification-channels` | `alerting.manage`, `limit:notification_channels` |
@@ -143,9 +145,11 @@ curl -X POST http://localhost/api/v1/monitors \
 - **TCP** monitors (`type=tcp`) open a connection to `host` and `port`, which
   must be public. **DNS** monitors (`type=dns`) resolve the `dns_record_type`
   record (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) of `host` and, with
-  `dns_expected_value`, require one of the values to contain it. ICMP ping is
-  not offered: it needs raw sockets the application servers do not have; a TCP
-  monitor on a known port covers the same need.
+  `dns_expected_value`, require one of the values to contain it. **Ping**
+  monitors (`type=ping`) send one ICMP echo request to `host`, which must be
+  public, through the server's `ping` executable (`MONITORING_PING_BINARY`);
+  the type is only offered when that executable is found
+  (`ping_available` in `/api/v1/monitoring/usage`).
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
   `allowed_ips` restricts the senders (addresses or CIDR ranges).
@@ -200,6 +204,7 @@ to notification channels:
 | `pagerduty` | `routing_key` of an Events API v2 integration | Pro |
 | `opsgenie` | `api_key` and `region` (`us`, `eu`) | Pro |
 | `sms` | the organization's own Twilio `account_sid`, `auth_token`, `from` and `to` (up to 5 numbers) | Pro |
+| `voice` | the same Twilio settings; `from` must be a Twilio phone number | Pro |
 
 - A monitor sends its alerts to the channels in its `notification_channel_ids`;
   when it picks none, to the organization's default channels (`is_default`).
@@ -214,6 +219,9 @@ to notification channels:
   resolved right away).
 - PagerDuty and Opsgenie incidents are opened by `monitor.down` and resolved
   by `monitor.up`, grouped by the incident's id.
+- Voice channels call each number and read the alert's summary twice, in the
+  organization's language. Only `monitor.down`, `incident.escalated` and test
+  alerts ring a phone; warnings and recoveries are skipped.
 
 ### On call and escalation
 
@@ -224,7 +232,12 @@ next three. An **escalation policy** has up to five `steps`, each with a
 `user_ids` and `schedule_ids` (whoever is on call) to notify. A monitor uses
 one with `escalation_policy_id`; `incidents:escalate` (every minute) notifies
 each step once while the incident is open and unacknowledged, and stops as
-soon as someone acknowledges it. Schedule overrides are not supported yet.
+soon as someone acknowledges it.
+
+An **override** puts another member on call from `starts_at` to `ends_at`
+(up to 90 days; overrides of a schedule cannot overlap), for a day off or a
+swap. The schedule's `shifts` show the overrides in place (`override_id`) and
+`overrides` lists the ones running or ahead.
 
 ### Incidents
 
@@ -319,6 +332,7 @@ queue worker as usual.
 |----------|---------|-------------|
 | `MONITORING_USER_AGENT` | `Kule/1.0 (+https://kule.watch)` | User agent of check requests |
 | `MONITORING_REGIONS` | – | Regions checks run from, as `id=Name` pairs (`eu=Europe (Frankfurt),us=United States (Virginia)`); each one needs a worker for its `checks-<id>` queue deployed there. Empty: one region, the default queue |
+| `MONITORING_PING_BINARY` | `ping` | The ping executable of ping monitors; empty turns them off |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 | `STATUS_PAGE_DOMAIN_PROVISIONER` | `none` | `laravel_cloud` adds custom domains to the frontend's Laravel Cloud environment; `none` leaves routing and certificates to the infrastructure (e.g. a reverse proxy with on-demand TLS) |

@@ -97,6 +97,17 @@ it('keeps incident tools and sms for paid plans', function (): void {
         ->assertJsonPath('data.config.account_sid', 'AC'.str_repeat('0', 32))
         ->assertJsonPath('data.config.auth_token', '••••bbbb')
         ->assertJsonPath('data.config.to', ['+905551112233']);
+
+    $voice = ['account_sid' => 'AC'.str_repeat('0', 32), 'auth_token' => str_repeat('c', 32), 'from' => '+15005550006', 'to' => ['+905551112233']];
+
+    ($this->api)()->postJson('/api/v1/notification-channels', ['name' => 'Call', 'type' => 'voice', 'config' => $voice])
+        ->assertCreated()
+        ->assertJsonPath('data.config.auth_token', '••••cccc');
+
+    // Calls need a phone number to call from.
+    ($this->api)()->postJson('/api/v1/notification-channels', ['name' => 'Call', 'type' => 'voice', 'config' => [...$voice, 'from' => 'Kule']])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['config.from']);
 });
 
 it('stops at the plan channel limit', function (): void {

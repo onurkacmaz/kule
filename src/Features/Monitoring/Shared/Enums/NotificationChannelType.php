@@ -16,13 +16,14 @@ enum NotificationChannelType: string
     case PAGERDUTY = 'pagerduty';
     case OPSGENIE = 'opsgenie';
     case SMS = 'sms';
+    case VOICE = 'voice';
 
     /**
-     * Incident management tools and SMS are part of the paid plans.
+     * Incident management tools, SMS and voice calls are part of the paid plans.
      */
     public function isAdvanced(): bool
     {
-        return in_array($this, [self::PAGERDUTY, self::OPSGENIE, self::SMS], true);
+        return in_array($this, [self::PAGERDUTY, self::OPSGENIE, self::SMS, self::VOICE], true);
     }
 
     /**
@@ -38,7 +39,7 @@ enum NotificationChannelType: string
             self::TELEGRAM => ['bot_token'],
             self::PAGERDUTY => ['routing_key'],
             self::OPSGENIE => ['api_key'],
-            self::SMS => ['auth_token'],
+            self::SMS, self::VOICE => ['auth_token'],
             self::EMAIL => [],
         };
     }

@@ -20,6 +20,12 @@ return [
     */
     'regions' => CheckRegions::parse(env('MONITORING_REGIONS')),
 
+    /*
+    | The ping executable ICMP monitors run. The monitor type is only offered
+    | when it is found on the server.
+    */
+    'ping_binary' => env('MONITORING_PING_BINARY', 'ping'),
+
     // Number of due monitors dispatched per scheduler run.
     'dispatch_batch_size' => (int) env('MONITORING_DISPATCH_BATCH_SIZE', 500),
 

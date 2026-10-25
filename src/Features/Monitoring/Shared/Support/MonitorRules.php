@@ -50,12 +50,16 @@ final class MonitorRules
         ];
 
         if ($creating) {
-            $rules['type'] = ['sometimes', Rule::enum(MonitorType::class)];
+            $rules['type'] = ['sometimes', Rule::enum(MonitorType::class), self::pingAvailable()];
         }
 
         if ($type === MonitorType::TCP) {
             $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
             $rules['port'] = [$required, 'integer', 'between:1,65535'];
+        }
+
+        if ($type === MonitorType::PING) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
         }
 
         if ($type === MonitorType::DNS) {
@@ -128,6 +132,15 @@ final class MonitorRules
 
             if ($publicOnly && ! UrlGuard::isAllowed("http://{$host}")) {
                 $fail(__('The host must be a public address.'));
+            }
+        };
+    }
+
+    private static function pingAvailable(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if ($value === MonitorType::PING->value && NetworkProbe::pingBinary() === null) {
+                $fail(__('Ping monitors are not available on this server.'));
             }
         };
     }

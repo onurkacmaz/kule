@@ -12,6 +12,7 @@ use Features\Monitoring\Shared\Alerting\Drivers\SlackDriver;
 use Features\Monitoring\Shared\Alerting\Drivers\TeamsDriver;
 use Features\Monitoring\Shared\Alerting\Drivers\TelegramDriver;
 use Features\Monitoring\Shared\Alerting\Drivers\TwilioSmsDriver;
+use Features\Monitoring\Shared\Alerting\Drivers\TwilioVoiceDriver;
 use Features\Monitoring\Shared\Enums\NotificationChannelType;
 
 /**
@@ -31,6 +32,7 @@ class ChannelDrivers
             NotificationChannelType::PAGERDUTY => PagerDutyDriver::class,
             NotificationChannelType::OPSGENIE => OpsgenieDriver::class,
             NotificationChannelType::SMS => TwilioSmsDriver::class,
+            NotificationChannelType::VOICE => TwilioVoiceDriver::class,
         });
     }
 }
