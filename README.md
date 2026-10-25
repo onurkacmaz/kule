@@ -311,6 +311,11 @@ Tests check that every message, in the core and in modules, has a Turkish transl
      unpaid) is put back on the free plan.
 5. Until the Stripe account is live, set `STRIPE_PAID_PLANS_ENABLED=false`: the paid plans are still listed, with
    `coming_soon: true`, and subscribing to one is a 422. The free plan works as usual.
+   Meanwhile a plan can be granted by hand, without Stripe:
+   `php artisan subscriptions:grant-plan <organization-id> pro-monthly` (or `free` to take it back). Nothing is
+   charged, the plan runs until it is changed, and the subscription shows `is_local: true`. Organizations that
+   pay through Stripe are refused. Once paid plans are on, such an organization can subscribe from the app as
+   usual: the checkout replaces the granted plan.
 6. `POST /api/v1/subscriptions/portal` returns the address of a Stripe Customer Portal session, where admins
    update the payment method, download invoices and manage the subscription. It sends them back to
    `FRONTEND_URL` + `STRIPE_PORTAL_RETURN_PATH` (`/settings/billing`). Configure the portal's features in the

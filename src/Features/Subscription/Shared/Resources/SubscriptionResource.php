@@ -29,6 +29,8 @@ class SubscriptionResource extends JsonResource
             'is_canceled' => $this->isCanceled(),
             'is_expired' => $this->isExpired(),
             'on_grace_period' => $this->onGracePeriod(),
+            // Not billed through Stripe: a free plan, or a plan granted by hand.
+            'is_local' => $this->isLocal(),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }
