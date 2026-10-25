@@ -9,6 +9,7 @@ use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Features\Tenant\SendInvitation\Notifications\OrganizationInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -22,6 +23,9 @@ uses(TestCase::class, RefreshDatabase::class);
  * invitations, custom roles and permissions, plan limits, audit and GDPR.
  */
 it('takes a team from sign-up to a resolved outage', function (): void {
+    // Midday in the organization's timezone (Europe/Istanbul), so the outage
+    // and the uptime query below fall on the same day.
+    $this->travelTo(Carbon::parse('2026-10-20 12:00:00', 'Europe/Istanbul'));
     Notification::fake();
     config(['monitoring.status_page_cache_seconds' => 0]);
     $this->seed(RoleSeeder::class);
