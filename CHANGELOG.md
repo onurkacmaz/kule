@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Ping monitors also work without the `ping` executable: through an unprivileged ICMP socket when the `sockets` extension is loaded (`MONITORING_PING_SOCKETS`). The executable is also looked for in the standard directories, since PHP-FPM clears `PATH`. `php artisan monitors:diagnose-ping` shows how the server can ping.
 - Monitor dependencies (`parent_monitor_id`): outages explained by a parent that is down alert nobody, and are alerted if they outlast it (`incidents:review-suppressed`).
 - Flapping: 3 outages within 30 minutes alert once (`monitor.flapping`), then the monitor stays quiet until it holds a state for 30 minutes (`monitor.stable`, or the outage is alerted).
 - Quiet hours per notification channel (`quiet_hours`): only critical alerts go through during them.

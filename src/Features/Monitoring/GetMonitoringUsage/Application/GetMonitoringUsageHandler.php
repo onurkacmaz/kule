@@ -26,7 +26,7 @@ class GetMonitoringUsageHandler
             'checks_this_month' => (new UsageTracker($command->organization))->getCurrentPeriodTotal('checks'),
             'min_interval_seconds' => $limits->minIntervalSeconds(),
             'check_retention_days' => $limits->checkRetentionDays(),
-            'ping_available' => NetworkProbe::pingBinary() !== null,
+            'ping_available' => NetworkProbe::pingAvailable(),
             'regions' => collect(CheckRegions::all())->map(fn (string $name, string $id) => ['id' => $id, 'name' => $name])->values()->all(),
             'features' => [
                 'heartbeat_monitors' => $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS),

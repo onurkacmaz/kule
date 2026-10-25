@@ -150,9 +150,11 @@ curl -X POST http://localhost/api/v1/monitors \
   record (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) of `host` and, with
   `dns_expected_value`, require one of the values to contain it. **Ping**
   monitors (`type=ping`) send one ICMP echo request to `host`, which must be
-  public, through the server's `ping` executable (`MONITORING_PING_BINARY`);
-  the type is only offered when that executable is found
-  (`ping_available` in `/api/v1/monitoring/usage`).
+  public: through an unprivileged ICMP socket when the `sockets` extension is
+  loaded and `net.ipv4.ping_group_range` allows the PHP user, or else through
+  the `ping` executable. The type is only offered when one of them works
+  (`ping_available` in `/api/v1/monitoring/usage`); `php artisan
+  monitors:diagnose-ping` shows which, on the server it runs on.
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
   `allowed_ips` restricts the senders (addresses or CIDR ranges). A job can
@@ -371,7 +373,8 @@ queue worker as usual.
 |----------|---------|-------------|
 | `MONITORING_USER_AGENT` | `Kule/1.0 (+https://kule.watch)` | User agent of check requests |
 | `MONITORING_REGIONS` | – | Regions checks run from, as `id=Name` pairs (`eu=Europe (Frankfurt),us=United States (Virginia)`); each one needs a worker for its `checks-<id>` queue deployed there. Empty: one region, the default queue |
-| `MONITORING_PING_BINARY` | `ping` | The ping executable of ping monitors; empty turns them off |
+| `MONITORING_PING_SOCKETS` | `true` | Ping through unprivileged ICMP sockets (the `sockets` extension) when the server allows them |
+| `MONITORING_PING_BINARY` | `ping` | The ping executable, used when ICMP sockets are not available; empty turns it off |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 | `STATUS_PAGE_DOMAIN_PROVISIONER` | `none` | `laravel_cloud` adds custom domains to the frontend's Laravel Cloud environment; `none` leaves routing and certificates to the infrastructure (e.g. a reverse proxy with on-demand TLS) |

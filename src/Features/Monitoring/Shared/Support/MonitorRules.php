@@ -146,7 +146,7 @@ final class MonitorRules
     private static function pingAvailable(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
-            if ($value === MonitorType::PING->value && NetworkProbe::pingBinary() === null) {
+            if ($value === MonitorType::PING->value && ! NetworkProbe::pingAvailable()) {
                 $fail(__('Ping monitors are not available on this server.'));
             }
         };
