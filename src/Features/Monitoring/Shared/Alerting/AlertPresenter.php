@@ -44,6 +44,7 @@ class AlertPresenter
             link: $this->link($alert),
             linkLabel: $alert->incidentId ? $t('View incident') : $t('View monitor'),
             dedupKey: $alert->dedupKey(),
+            locale: $locale,
         );
     }
 

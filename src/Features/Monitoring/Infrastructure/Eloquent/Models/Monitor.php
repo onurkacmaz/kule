@@ -226,6 +226,7 @@ class Monitor extends Model
             MonitorType::HEARTBEAT => null,
             MonitorType::TCP => "{$this->host}:{$this->port}",
             MonitorType::DNS => "{$this->dns_record_type} {$this->host}",
+            MonitorType::PING => $this->host,
             default => $this->url,
         };
     }

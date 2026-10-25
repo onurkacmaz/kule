@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\OrganizationSetting;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
@@ -129,6 +130,39 @@ it('texts every number through twilio and reports the ones that failed', functio
         && $request['From'] === 'Kule'
         && str_starts_with($request['Body'], '[Down] Checkout: Checkout is down.'));
     expect($channel->fresh()->last_delivery_status)->toBe('failed');
+});
+
+it('calls every number through twilio for outages only', function (): void {
+    Http::fake(['api.twilio.com/*' => Http::response(['sid' => 'CA1'], 201)]);
+    $channel = ($this->channel)(NotificationChannelType::VOICE, [
+        'account_sid' => 'AC'.str_repeat('a', 32), 'auth_token' => str_repeat('t', 32), 'from' => '+15005550006', 'to' => ['+905551112233', '+15005550001'],
+    ]);
+
+    ($this->deliver)($channel, $this->down);
+    ($this->deliver)($channel, $this->up);
+
+    $requests = Http::recorded()->map(fn (array $pair) => $pair[0]);
+    expect($requests)->toHaveCount(2)
+        ->and($requests[0]->url())->toBe('https://api.twilio.com/2010-04-01/Accounts/AC'.str_repeat('a', 32).'/Calls.json')
+        ->and($requests[0]['To'])->toBe('+905551112233')
+        ->and($requests[1]['To'])->toBe('+15005550001')
+        ->and($requests[0]['From'])->toBe('+15005550006')
+        ->and($requests[0]['Twiml'])->toContain('<Say language="en-US" voice="Polly.Joanna">Checkout is down.</Say><Pause length="1"/>');
+    expect($channel->fresh()->last_delivery_status)->toBe('success');
+});
+
+it('reads voice alerts out in the organization language', function (): void {
+    Http::fake(['api.twilio.com/*' => Http::response(['sid' => 'CA1'], 201)]);
+    OrganizationSetting::factory()->create(['organization_id' => $this->organization->id, 'locale' => 'tr']);
+    $this->monitor->update(['name' => 'Ödeme & <API>']);
+    $alert = Alert::forMonitor(AlertKind::MONITOR_DOWN, $this->monitor->fresh(), $this->incident, '2026-10-25 09:00:00 UTC', ['cause' => 'Timeout']);
+
+    ($this->deliver)(($this->channel)(NotificationChannelType::VOICE, [
+        'account_sid' => 'AC'.str_repeat('a', 32), 'auth_token' => str_repeat('t', 32), 'from' => '+15005550006', 'to' => ['+905551112233'],
+    ]), $alert);
+
+    Http::assertSent(fn (Request $request) => str_contains($request['Twiml'], '<Say language="tr-TR" voice="Polly.Filiz">')
+        && str_contains($request['Twiml'], 'Ödeme &amp; &lt;API&gt;'));
 });
 
 it('e-mails the addresses of e-mail channels', function (): void {

@@ -233,5 +233,10 @@
     "projects": "proje",
     "storage": "depolama",
     "users": "kullanıcı",
-    "webhooks": "webhook"
+    "webhooks": "webhook",
+    "Ping monitors are not available on this server.": "Bu sunucuda ping monitörleri kullanılamıyor.",
+    "An override can last :days days at most.": "Bir nöbet devri en fazla :days gün sürebilir.",
+    "Another override of this schedule covers part of this time.": "Bu takvimde bu zamanın bir kısmını kapsayan başka bir nöbet devri var.",
+    "A schedule can have :count upcoming overrides at most.": "Bir takvimde en fazla :count yaklaşan nöbet devri olabilir.",
+    "On-call override created successfully": "Nöbet devri oluşturuldu"
 }
