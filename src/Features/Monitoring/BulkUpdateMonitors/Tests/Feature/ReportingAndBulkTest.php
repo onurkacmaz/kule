@@ -90,20 +90,24 @@ it('imports monitors from csv', function (): void {
 });
 
 it('imports monitors from uptimerobot', function (): void {
+    // Ping monitors are imported where the server can ping.
+    config(['monitoring.ping_binary' => '/bin/sh']);
     Http::fake(['api.uptimerobot.com/*' => Http::sequence()->push(['stat' => 'ok', 'monitors' => [
         ['friendly_name' => 'Site', 'url' => 'https://site.example.com', 'type' => 1, 'interval' => 300],
         ['friendly_name' => 'Keyword', 'url' => 'https://kw.example.com', 'type' => 2, 'interval' => 60, 'keyword_type' => 2, 'keyword_value' => 'OK'],
         ['friendly_name' => 'Postgres', 'url' => '203.0.113.5', 'type' => 4, 'port' => 5432, 'interval' => 120],
         ['friendly_name' => 'Ping', 'url' => '203.0.113.6', 'type' => 3, 'interval' => 60],
+        ['friendly_name' => 'Heartbeat', 'type' => 5, 'interval' => 300],
     ]])->push(['stat' => 'fail'])]);
 
     ($this->api)()->postJson('/api/v1/monitors/import', ['source' => 'uptimerobot', 'api_key' => 'ur-key'])
         ->assertOk()
-        ->assertJsonCount(3, 'data.created')
-        ->assertJsonPath('data.skipped.0.name', 'Ping');
+        ->assertJsonCount(4, 'data.created')
+        ->assertJsonPath('data.skipped.0.name', 'Heartbeat');
 
     Http::assertSent(fn (Request $request) => $request['api_key'] === 'ur-key');
-    expect(Monitor::query()->withoutOrganization()->where('name', 'Postgres')->sole())->type->value->toBe('tcp')->port->toBe(5432);
+    expect(Monitor::query()->withoutOrganization()->where('name', 'Postgres')->sole())->type->value->toBe('tcp')->port->toBe(5432)
+        ->and(Monitor::query()->withoutOrganization()->where('name', 'Ping')->sole())->type->value->toBe('ping')->host->toBe('203.0.113.6');
 
     ($this->api)()->postJson('/api/v1/monitors/import', ['source' => 'uptimerobot', 'api_key' => 'bad'])->assertUnprocessable();
 });
