@@ -448,6 +448,7 @@ Each contributor adds one section, named by its `section()` method. Names alread
 | `DOCS_URL` | Documentation linked from the welcome e-mail. Empty by default: the e-mail has no documentation link. |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed frontend origins. |
 | `DB_*`, `REDIS_*`, `QUEUE_CONNECTION`, `CACHE_STORE` | Infrastructure settings. |
+| `SITE_URL`, `SITE_CONTACT_EMAIL` | Main site and contact e-mail linked from the API host's public pages: the product page at `/` and the Paddle checkout page. `SITE_URL` defaults to `FRONTEND_URL`, then `https://kule.watch`. |
 | `BILLING_PROVIDER` | `stripe` (default) or `paddle`. See [Billing](#billing). |
 | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` | Stripe credentials. The webhook secret is required in production. |
 | `STRIPE_PORTAL_RETURN_PATH` | Page of the frontend the Stripe Customer Portal returns to (`/settings/billing`). |

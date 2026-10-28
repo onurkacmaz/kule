@@ -1,18 +1,21 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+@extends('site::layout')
+
+@section('title', config('app.name').' checkout')
+
+@push('head')
     <meta name="robots" content="noindex">
-    <title>{{ config('app.name') }}</title>
     <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
-    <style>
-        body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; color: #52525b; }
-        a { color: inherit; }
-    </style>
-</head>
-<body>
+@endpush
+
+@section('content')
+    <h1>{{ config('app.name') }} checkout</h1>
+    <p>{{ config('app.name') }} is uptime monitoring for websites, APIs and cron jobs, with alerting and public status pages.</p>
+    <p>Your secure checkout opens on this page. Payments are processed by Paddle.com, our merchant of record.</p>
+    <noscript><p>Checkout needs JavaScript. Turn it on and reload this page.</p></noscript>
     <p><a href="{{ $cancelUrl }}">{{ __('Back') }}</a></p>
+@endsection
+
+@push('scripts')
     <script>
         @if ($sandbox)
             Paddle.Environment.set('sandbox');
@@ -27,5 +30,4 @@
             },
         });
     </script>
-</body>
-</html>
+@endpush

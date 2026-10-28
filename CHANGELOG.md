@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- The API host serves a product page at `/` (what Kule does, the plans and their prices, the merchant of record, links to the policies and contact) instead of a 404, and the Paddle checkout page shows the product and the policy links around the checkout. Paddle's website review requires every domain the checkout runs on to serve the real product. `SITE_URL` and `SITE_CONTACT_EMAIL` set the links.
 - Paddle billing through Laravel Cashier Paddle, next to Stripe through Laravel Cashier (boilerplate#33). `BILLING_PROVIDER` picks the provider (`stripe` by default). Paddle subscriptions are kept in the new `paddle_*` tables; `POST /paddle/webhook` keeps them in sync and `GET /paddle/checkout` is the default payment link that opens Paddle Checkout. Plans get `paddle_price_id` and `paddle_trial_price_id`, since Paddle sets trials on prices.
 - Ping monitors also work without the `ping` executable: through an unprivileged ICMP socket when the `sockets` extension is loaded (`MONITORING_PING_SOCKETS`). The executable is also looked for in the standard directories, since PHP-FPM clears `PATH`. `php artisan monitors:diagnose-ping` shows how the server can ping.
 - Monitor dependencies (`parent_monitor_id`): outages explained by a parent that is down alert nobody, and are alerted if they outlast it (`incidents:review-suppressed`).
