@@ -41,9 +41,6 @@ return [
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
         // Where the Customer Portal sends people back, on FRONTEND_URL.
         'portal_return_path' => env('STRIPE_PORTAL_RETURN_PATH', '/settings/billing'),
-        // Off while the Stripe account is not live: paid plans are listed as
-        // coming soon and cannot be subscribed to.
-        'paid_plans_enabled' => (bool) env('STRIPE_PAID_PLANS_ENABLED', true),
     ],
 
 ];

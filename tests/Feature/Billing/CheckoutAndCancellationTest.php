@@ -297,7 +297,7 @@ it('forbids members from changing the subscription', function (): void {
 });
 
 it('refuses paid plans while they are coming soon', function (): void {
-    config(['services.stripe.paid_plans_enabled' => false]);
+    config(['billing.paid_plans_enabled' => false]);
 
     subscribeTo($this->plan)
         ->assertUnprocessable()
@@ -308,7 +308,7 @@ it('refuses paid plans while they are coming soon', function (): void {
 });
 
 it('still activates the free plan while paid plans are coming soon', function (): void {
-    config(['services.stripe.paid_plans_enabled' => false]);
+    config(['billing.paid_plans_enabled' => false]);
     $free = Plan::factory()->create(['price' => 0, 'stripe_price_id' => null]);
 
     subscribeTo($free)

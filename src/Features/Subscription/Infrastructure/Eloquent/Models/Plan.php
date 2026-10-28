@@ -23,6 +23,8 @@ use Illuminate\Support\Carbon;
  * @property bool $is_active
  * @property string|null $stripe_product_id
  * @property string|null $stripe_price_id
+ * @property string|null $paddle_price_id
+ * @property string|null $paddle_trial_price_id
  * @property array $features
  * @property array $limits
  * @property Carbon $created_at
@@ -44,6 +46,8 @@ class Plan extends Model
         'is_active',
         'stripe_product_id',
         'stripe_price_id',
+        'paddle_price_id',
+        'paddle_trial_price_id',
         'features',
         'limits',
     ];
@@ -97,11 +101,11 @@ class Plan extends Model
 
     /**
      * A paid plan that is listed but cannot be subscribed to yet, while paid
-     * plans are turned off (STRIPE_PAID_PLANS_ENABLED).
+     * plans are turned off (BILLING_PAID_PLANS_ENABLED).
      */
     public function isComingSoon(): bool
     {
-        return ! $this->isFree() && ! config('services.stripe.paid_plans_enabled');
+        return ! $this->isFree() && ! config('billing.paid_plans_enabled');
     }
 
     public static function newFactory(): PlanFactory

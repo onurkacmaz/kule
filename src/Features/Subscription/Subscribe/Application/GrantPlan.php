@@ -17,18 +17,21 @@ class GrantPlan
     ) {}
 
     /**
-     * Put an organization on a plan without Stripe: nothing is charged and the
-     * plan runs until it is changed. Paid plans are granted this way by hand
-     * while paid plans are turned off, e.g. when a team asks for one by e-mail.
+     * Put an organization on a plan without a payment provider: nothing is
+     * charged and the plan runs until it is changed. Paid plans are granted
+     * this way by hand while paid plans are turned off, e.g. when a team asks
+     * for one by e-mail.
      *
-     * @throws DomainException when Stripe bills the organization, or it is already on the plan
+     * @throws DomainException when a payment provider bills the organization, or it is already on the plan
      */
     public function __invoke(Organization $organization, Plan $plan): Subscription
     {
         $current = $organization->activeSubscription();
 
         if ($current && ! $current->isLocal()) {
-            throw new DomainException('The organization pays for its plan through Stripe. Change it from the app or the Stripe Dashboard instead.');
+            $provider = ucfirst($current->provider());
+
+            throw new DomainException("The organization pays for its plan through {$provider}. Change it from the app or the {$provider} dashboard instead.");
         }
 
         if ($current?->plan_id === $plan->id) {

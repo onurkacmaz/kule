@@ -23,6 +23,8 @@ class PlanResource extends JsonResource
             'coming_soon' => $this->isComingSoon(),
             'stripe_product_id' => $this->stripe_product_id,
             'stripe_price_id' => $this->stripe_price_id,
+            'paddle_price_id' => $this->paddle_price_id,
+            'paddle_trial_price_id' => $this->paddle_trial_price_id,
             'features' => $this->features,
             'limits' => $this->limits,
             'created_at' => $this->created_at?->toISOString(),

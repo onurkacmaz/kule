@@ -25,7 +25,7 @@ it('returns only active subscription plans', function (): void {
 });
 
 it('lists the paid plans as coming soon while paid plans are turned off', function (): void {
-    config(['services.stripe.paid_plans_enabled' => false]);
+    config(['billing.paid_plans_enabled' => false]);
 
     $user = User::factory()->create();
     $free = Plan::factory()->create(['price' => 0, 'stripe_price_id' => null]);
