@@ -7,7 +7,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
@@ -58,9 +57,7 @@ class ListUsersCommand extends Command
         }
 
         $users = $query
-            ->with(['organizations' => fn ($query) => $query->orderBy('name')->with([
-                'subscriptions' => fn (HasMany $query) => $query->whereIn('stripe_status', ['active', 'trialing'])->with('plan'),
-            ])])
+            ->with(['organizations' => fn ($query) => $query->orderBy('name')])
             ->latest()
             ->latest('id')
             ->when($limit > 0, fn (Builder $query) => $query->limit($limit))
@@ -96,7 +93,7 @@ class ListUsersCommand extends Command
 
         return [
             $organizations->pluck('name')->implode("\n"),
-            $organizations->map(fn (Organization $organization) => $organization->subscriptions->first()?->plan?->slug ?? 'none')->implode("\n"),
+            $organizations->map(fn (Organization $organization) => $organization->activeSubscription()?->plan?->slug ?? 'none')->implode("\n"),
             $organizations->pluck('id')->implode("\n"),
         ];
     }

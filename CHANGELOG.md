@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Paddle billing through Laravel Cashier Paddle, next to Stripe through Laravel Cashier (boilerplate#33). `BILLING_PROVIDER` picks the provider (`stripe` by default). Paddle subscriptions are kept in the new `paddle_*` tables; `POST /paddle/webhook` keeps them in sync and `GET /paddle/checkout` is the default payment link that opens Paddle Checkout. Plans get `paddle_price_id` and `paddle_trial_price_id`, since Paddle sets trials on prices.
 - Ping monitors also work without the `ping` executable: through an unprivileged ICMP socket when the `sockets` extension is loaded (`MONITORING_PING_SOCKETS`). The executable is also looked for in the standard directories, since PHP-FPM clears `PATH`. `php artisan monitors:diagnose-ping` shows how the server can ping.
 - Monitor dependencies (`parent_monitor_id`): outages explained by a parent that is down alert nobody, and are alerted if they outlast it (`incidents:review-suppressed`).
 - Flapping: 3 outages within 30 minutes alert once (`monitor.flapping`), then the monitor stays quiet until it holds a state for 30 minutes (`monitor.stable`, or the outage is alerted).
@@ -39,6 +40,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Incident updates: `POST /api/v1/incidents/{id}/updates` posts a status (`investigating`, `identified`, `monitoring`, `resolved`) and a message, `PUT` and `DELETE /api/v1/incidents/{id}/updates/{update}` fix or remove one. `GET /api/v1/incidents/{id}` lists them, and the public status pages show each incident's title and updates, refreshed at once. They need the `incidents.manage` permission and are part of the author's GDPR export.
 
 ### Changed
+- The application reads subscriptions through the `BillingSubscription` contract and talks to the payment provider through `BillingGateway` (boilerplate#33). `Organization::activeSubscription()` prefers the paid subscription over the free plan. `GET /api/v1/subscriptions` returns the `provider` (`local`, `stripe` or `paddle`); `stripe_status` and `stripe_price` are null for Paddle subscriptions.
+- `BILLING_PAID_PLANS_ENABLED` replaces `STRIPE_PAID_PLANS_ENABLED`, which still works, and applies to either provider. `subscriptions:grant-plan` refuses organizations that pay through Paddle too, and `users:list` shows their plan.
 - From [boilerplate#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27): `POST /api/v1/subscriptions` grants the plan's trial unless the request sends `use_trial: false`. The Pro trial was never granted, because the frontend left `use_trial` out.
 - E-mails carry the new Kule brand: the bar-tower symbol (`public/images/email/logo.png`) and the "kule." wordmark with its green full stop, as in the web app.
 - E-mails carry the Kule design: the logo and name in the header, the web app's palette (near-black buttons, rounded card, neutral greys) and a translated footer. The header and footer link to `FRONTEND_URL` instead of the API. The templates are in `resources/views/vendor/mail`, the logo in `public/images/email`.

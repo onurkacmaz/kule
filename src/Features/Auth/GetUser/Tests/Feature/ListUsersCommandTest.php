@@ -4,6 +4,8 @@ use App\Models\Organization;
 use App\Models\User;
 use Features\Acl\Shared\Support\SystemRoles;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
+use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
+use Features\Subscription\Infrastructure\Paddle\PaddleBillable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,6 +25,24 @@ it('lists users newest first with their organizations and plans', function (): v
             ],
         )
         ->expectsOutput('Showing 2 of 2 user(s).')
+        ->assertSuccessful();
+});
+
+it('shows the plan of an organization billed through Paddle', function (): void {
+    config(['billing.provider' => 'paddle']);
+    [$owner, $organization] = MonitoringFixtures::organization();
+    PaddleBillable::of($organization)->subscriptions()->create([
+        'type' => 'default',
+        'paddle_id' => 'sub_1',
+        'status' => 'active',
+        'plan_id' => Plan::query()->where('slug', 'pro-monthly')->value('id'),
+    ]);
+
+    $this->artisan('users:list')
+        ->expectsTable(
+            ['Registered', 'Name', 'E-mail', 'Verified', 'Organization', 'Plan', 'Organization ID'],
+            [[$owner->created_at->format('Y-m-d H:i'), $owner->name, $owner->email, 'yes', $organization->name, 'pro-monthly', $organization->id]],
+        )
         ->assertSuccessful();
 });
 
