@@ -13,6 +13,10 @@ use Tests\TestCase;
 uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function (): void {
+    // Assertions compare timestamps computed by the code under test and by
+    // the test itself: keep both on the same second.
+    $this->freezeTime();
+
     config(['monitoring.status_page_cache_seconds' => 0]);
     [$this->owner, $this->organization] = MonitoringFixtures::organization('pro-monthly');
     $this->page = StatusPage::factory()->forOrganization($this->organization)->create([
