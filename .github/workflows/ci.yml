@@ -133,7 +133,7 @@ jobs:
       - code-quality
       - security
     # Deploy main once every check passed. Forks have no deploy hook.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/uptime-monitor'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/kule'
     concurrency:
       group: deploy-production
       cancel-in-progress: false
