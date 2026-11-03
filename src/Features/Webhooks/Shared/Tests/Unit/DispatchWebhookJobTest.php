@@ -43,6 +43,9 @@ it('dispatches webhook deliveries for subscribed events', function (): void {
         ->forOrganization($organization)
         ->withEvents(['user.created'])
         ->create([
+            // A fixed URL: a random faker domain can resolve to a private
+            // address, which UrlGuard blocks at delivery time.
+            'url' => 'https://example.com/webhook',
             'timeout' => 10,
         ]);
 
