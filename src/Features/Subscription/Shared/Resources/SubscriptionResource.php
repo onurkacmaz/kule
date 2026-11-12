@@ -32,6 +32,10 @@ class SubscriptionResource extends JsonResource
             'on_grace_period' => $this->onGracePeriod(),
             // Not billed through Stripe: a free plan, or a plan granted by hand.
             'is_local' => $this->isLocal(),
+            // A renewal payment failed: the plan stays until payment_grace_ends_at.
+            'past_due_at' => $this->pastDueSince()?->toISOString(),
+            'on_payment_grace_period' => $this->onPaymentGracePeriod(),
+            'payment_grace_ends_at' => $this->paymentGraceEndsAt()?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }
