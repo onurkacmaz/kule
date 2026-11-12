@@ -28,6 +28,7 @@ instead of its workaround:
 | Found while building the frontend | [#21](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/21) to [#23](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/23) |
 | Found in a billing review | [#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26) |
 | Found in the first test checkout | [#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27) |
+| Found in a failed payment | [#43](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/43) |
 
 Legend: 🔴 the feature looked available but did not work for applications ·
 🟠 an extension point was missing, so a workaround was needed · 🟡 friction or
@@ -123,7 +124,7 @@ check older than 7 days, although the payment went through on a retry.
 
 | Gap | Problem | What the product uses now |
 |-----|---------|---------------------------|
-| 🔴 Failed payments | `activeSubscription()` accepted only active and trialing subscriptions, with Stripe and with Paddle. A past due subscription, which the provider is still retrying, counted as no subscription: the free limits applied at the first failed payment, and `OrganizationSubscriptionChanged` let modules act on them at once. | Fixed upstream on the boilerplate's `claude/eloquent-brahmagupta-8inyt3` branch: a payment grace period (`BILLING_PAST_DUE_GRACE_DAYS`, 7 days) keeps the plan, and `subscriptions:end-payment-grace` reports its end. |
+| 🔴 Failed payments | `activeSubscription()` accepted only active and trialing subscriptions, with Stripe and with Paddle. A past due subscription, which the provider is still retrying, counted as no subscription: the free limits applied at the first failed payment, and `OrganizationSubscriptionChanged` let modules act on them at once. | Fixed upstream in [boilerplate#43](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/43): a payment grace period (`BILLING_PAST_DUE_GRACE_DAYS`, 7 days) keeps the plan, and `subscriptions:end-payment-grace` reports its end. |
 
 Losing data is worse than losing limits, so the product goes further than the
 grace period: `monitors:prune-checks` keeps the retention of the plan being
