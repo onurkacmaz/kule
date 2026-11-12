@@ -115,6 +115,22 @@ has a 14-day trial:
 |-----|---------|---------------------------|
 | 🟡 Trials | `POST /api/v1/subscriptions` granted the plan's trial only when the request sent `use_trial`, and the README did not mention it. The frontend left it out. | Fixed upstream in [boilerplate#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27): the trial applies unless `use_trial: false`. The frontend also sends `use_trial: true`. |
 
+## Found in a failed payment
+
+A Pro customer's renewal payment failed. Within a day, the organization had the
+free limits: monitors above 3 were paused, and the daily pruning deleted every
+check older than 7 days, although the payment went through on a retry.
+
+| Gap | Problem | What the product uses now |
+|-----|---------|---------------------------|
+| 🔴 Failed payments | `activeSubscription()` accepted only active and trialing subscriptions, with Stripe and with Paddle. A past due subscription, which the provider is still retrying, counted as no subscription: the free limits applied at the first failed payment, and `OrganizationSubscriptionChanged` let modules act on them at once. | Fixed upstream on the boilerplate's `claude/eloquent-brahmagupta-8inyt3` branch: a payment grace period (`BILLING_PAST_DUE_GRACE_DAYS`, 7 days) keeps the plan, and `subscriptions:end-payment-grace` reports its end. |
+
+Losing data is worse than losing limits, so the product goes further than the
+grace period: `monitors:prune-checks` keeps the retention of the plan being
+paid for as long as the subscription is past due
+(`MonitoringLimits::checkRetentionDaysToKeep()`). History is only deleted down
+to the free plan's 7 days once the subscription has ended.
+
 ### Plan downgrades
 
 On `OrganizationSubscriptionChanged`, the product brings existing resources in
