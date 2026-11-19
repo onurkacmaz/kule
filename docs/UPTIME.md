@@ -69,6 +69,13 @@ deleted:
 - Custom domains are suspended on plans without them and removed from the hosting provider; an upgrade brings them back, checking the ownership record again.
 - PagerDuty, Opsgenie and SMS channels are turned off on plans without them (`disabled_reason: plan`) and turned back on by an upgrade; channels the team turned off stay off.
 
+A failed renewal payment is not a plan change yet: the subscription is past due
+and keeps its plan for the boilerplate's payment grace period
+(`BILLING_PAST_DUE_GRACE_DAYS`, 7 days) while Stripe or Paddle retries it. Only
+then do the free limits apply. Check history is not deleted below the paid
+plan's retention while the subscription is past due, even after the grace
+period: `monitors:prune-checks` waits until it has ended.
+
 Resuming such a monitor or publishing such a page answers `402` until the plan
 allows it; an upgrade does not resume anything by itself.
 
@@ -359,7 +366,7 @@ queue worker as usual.
 | Command | Schedule | Purpose |
 |---------|----------|---------|
 | `monitors:dispatch` | every minute | Queues a `CheckMonitorJob` for every due monitor and meters the requests |
-| `monitors:prune-checks` | daily | Deletes check results older than the plan's retention |
+| `monitors:prune-checks` | daily | Deletes check results older than the plan's retention (the paid plan's while its subscription is past due) |
 | `incidents:escalate` | every minute | Notifies the due steps of escalation policies |
 | `monitors:weekly-reports` | hourly | E-mails the weekly summary on Monday at 8:00 in the organization's timezone, to organizations that turned `weekly_report` on (`PUT /api/v1/monitoring/settings`) |
 | `incidents:review-suppressed` | every five minutes | Alerts the outages held back by a dependency or flapping once that no longer explains them |

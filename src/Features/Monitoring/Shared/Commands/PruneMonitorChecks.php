@@ -20,7 +20,7 @@ class PruneMonitorChecks extends Command
         $organizationIds = MonitorCheck::query()->withoutOrganization()->distinct()->pluck('organization_id');
 
         Organization::query()->withTrashed()->whereIn('id', $organizationIds)->each(function (Organization $organization) use (&$deleted) {
-            $days = (new MonitoringLimits($organization))->checkRetentionDays();
+            $days = (new MonitoringLimits($organization))->checkRetentionDaysToKeep();
 
             if ($days < 0) {
                 return;
