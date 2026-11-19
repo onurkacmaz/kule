@@ -3,6 +3,9 @@
 namespace Features\Monitoring\Shared\Support;
 
 use App\Models\Organization;
+use Features\Subscription\Shared\Contracts\BillingGateway;
+use Features\Subscription\Shared\Contracts\BillingSubscription;
+use Features\Subscription\Shared\Enums\SubscriptionStatus;
 use Features\Subscription\Shared\Support\ResourceLimits;
 use Features\Subscription\Shared\Support\UsageTracker;
 
@@ -78,8 +81,48 @@ final class MonitoringLimits
         return $this->limit('check_retention_days');
     }
 
+    /**
+     * How long check history is kept before it is deleted: the plan's
+     * retention, or the longer retention of the plan the organization pays
+     * for while that subscription is past due. Past the payment grace period
+     * the free limits apply, yet the payment can still go through: the
+     * history is only deleted down to the lower retention once the
+     * subscription has ended. Negative means unlimited.
+     */
+    public function checkRetentionDaysToKeep(): int
+    {
+        $days = $this->checkRetentionDays();
+
+        foreach ($this->pastDueSubscriptions() as $subscription) {
+            $paid = $subscription->plan?->getLimit('check_retention_days');
+
+            if (! is_numeric($paid)) {
+                continue;
+            }
+
+            $paid = (int) $paid;
+
+            if ($paid < 0 || $days < 0) {
+                return -1;
+            }
+
+            $days = max($days, $paid);
+        }
+
+        return $days;
+    }
+
     public function hasFeature(string $feature): bool
     {
         return $this->limits->hasFeature($feature);
+    }
+
+    /**
+     * @return iterable<BillingSubscription>
+     */
+    private function pastDueSubscriptions(): iterable
+    {
+        return app(BillingGateway::class)->subscriptions($this->organization)
+            ->filter(fn (BillingSubscription $subscription) => $subscription->subscriptionStatus() === SubscriptionStatus::PAST_DUE);
     }
 }
