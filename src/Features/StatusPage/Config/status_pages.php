@@ -34,6 +34,9 @@ return [
         // infrastructure (e.g. a reverse proxy with on-demand TLS).
         'provisioner' => env('STATUS_PAGE_DOMAIN_PROVISIONER', 'none'),
 
+        // Shared secret of /internal/tls-allowed, the check our Caddy makes before issuing a certificate.
+        'tls_ask_token' => env('TLS_ASK_TOKEN'),
+
         'laravel_cloud' => [
             'base_url' => env('LARAVEL_CLOUD_API_URL', 'https://cloud.laravel.com/api'),
             'token' => env('LARAVEL_CLOUD_API_TOKEN'),
