@@ -1,0 +1,55 @@
+{
+	email {$ACME_EMAIL}
+
+	# A certificate for a host we have not been configured for is issued only if
+	# the API says the host is a customer's custom domain (see TlsAllowedController).
+	on_demand_tls {
+		ask http://127.0.0.1:8080/internal/tls-allowed?token={$TLS_ASK_TOKEN}
+	}
+}
+
+# Talk FastCGI to php-fpm. The public/ folder is not mounted here, so every request
+# goes through index.php (the API has no static files worth serving).
+(api_php) {
+	rewrite * /index.php
+	reverse_proxy app:9000 {
+		transport fastcgi {
+			root /var/www/html/public
+			split .php
+		}
+	}
+}
+
+# Internal only: the ask check above. Not published, bound to loopback.
+http://127.0.0.1:8080 {
+	bind 127.0.0.1
+	import api_php
+}
+
+# The frontend server calls the API over the internal network with this name.
+http://api.internal {
+	import api_php
+}
+
+{$API_HOST} {
+	@internal path /internal/*
+	respond @internal 404
+	encode zstd gzip
+	import api_php
+}
+
+# The app's own hosts (marketing site, dashboard, public status pages).
+{$FE_HOSTS} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# Any other host is a customer's custom status page domain: the certificate
+# is issued on the first request, if the ask check allows it.
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	reverse_proxy web:3000
+}

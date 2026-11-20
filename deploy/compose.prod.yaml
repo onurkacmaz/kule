@@ -1,0 +1,120 @@
+# Production stack for the Hetzner VPS. Lives in /opt/kule next to .env and web.env.
+#   docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
+# Only caddy publishes ports; postgres and valkey stay on the internal network.
+
+name: kule
+
+x-api: &api
+  image: ${KULE_API_IMAGE:-ghcr.io/onurkacmaz/kule-api:latest}
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    valkey: { condition: service_healthy }
+  networks: [internal]
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST in .env}
+      FE_HOSTS: ${FE_HOSTS:?set FE_HOSTS in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      TLS_ASK_TOKEN: ${TLS_ASK_TOKEN:?set TLS_ASK_TOKEN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app, web]
+    deploy:
+      resources:
+        limits: { memory: 128M }
+    networks:
+      internal:
+        aliases: [api.internal]
+
+  app:
+    <<: *api
+    deploy:
+      resources:
+        limits: { memory: 768M }
+
+  queue:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "--tries=3", "--max-time=3600", "--sleep=3"]
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits: { memory: 384M }
+
+  scheduler:
+    <<: *api
+    command: ["php", "artisan", "schedule:work"]
+    deploy:
+      resources:
+        limits: { memory: 256M }
+
+  web:
+    image: ${KULE_WEB_IMAGE:-ghcr.io/onurkacmaz/kule-web:latest}
+    env_file: web.env
+    restart: unless-stopped
+    networks: [internal]
+    deploy:
+      resources:
+        limits: { memory: 512M }
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?}
+      POSTGRES_USER: ${DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB", "-c", "max_connections=60"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 1G }
+    networks: [internal]
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    # noeviction: the queue lives here, a full cache must fail loudly instead of dropping jobs.
+    command: ["valkey-server", "--requirepass", "${REDIS_PASSWORD:?}", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes:
+      - valkeydata:/data
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 256M }
+    networks: [internal]
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  pgdata:
+  valkeydata:
+  caddy_data:
+  caddy_config:
