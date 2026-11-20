@@ -202,7 +202,7 @@ jobs:
 
           # Pull and migrate with the new image; a failing migration stops here and nothing is switched.
           KULE_API_IMAGE=$new_api dc pull app queue scheduler
-          dc up -d --wait --no-deps postgres valkey
+          dc up -d --wait --no-deps postgres
           KULE_API_IMAGE=$new_api dc run --rm --no-deps app php artisan migrate --force
 
           pin KULE_API_IMAGE "$new_api"
