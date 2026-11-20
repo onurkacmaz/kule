@@ -24,13 +24,16 @@ use Features\StatusPage\RemoveCustomDomain\Providers\RemoveCustomDomainServicePr
 use Features\StatusPage\SetCustomDomain\Providers\SetCustomDomainServiceProvider;
 use Features\StatusPage\Shared\Commands\CheckCustomDomains;
 use Features\StatusPage\Shared\Listeners\NotifyStatusPageSubscribers;
+use Features\StatusPage\Shared\Support\CustomDomains\CaddyProvisioner;
 use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainManager;
 use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainProvisioner;
+use Features\StatusPage\Shared\Support\CustomDomains\DnsResolver;
 use Features\StatusPage\Shared\Support\CustomDomains\LaravelCloudProvisioner;
 use Features\StatusPage\Shared\Support\CustomDomains\UnmanagedProvisioner;
 use Features\StatusPage\Shared\Support\StatusPageCache;
 use Features\StatusPage\Shared\Support\StatusPagePlanReconciler;
 use Features\StatusPage\SubscribeToStatusPage\Providers\SubscribeToStatusPageServiceProvider;
+use Features\StatusPage\TlsAllowed\Providers\TlsAllowedServiceProvider;
 use Features\StatusPage\UnlockStatusPage\Providers\UnlockStatusPageServiceProvider;
 use Features\StatusPage\UpdateStatusPage\Providers\UpdateStatusPageServiceProvider;
 use Features\StatusPage\VerifyCustomDomain\Providers\VerifyCustomDomainServiceProvider;
@@ -78,6 +81,7 @@ class StatusPageServiceProvider extends ServiceProvider
         $this->app->register(ConfirmStatusPageSubscriptionServiceProvider::class);
         $this->app->register(CancelStatusPageSubscriptionServiceProvider::class);
         $this->app->register(GetStatusPageBadgeServiceProvider::class);
+        $this->app->register(TlsAllowedServiceProvider::class);
         $this->app->register(GetStatusPageSubscribersServiceProvider::class);
         $this->app->register(DeleteStatusPageSubscriberServiceProvider::class);
 
@@ -90,6 +94,7 @@ class StatusPageServiceProvider extends ServiceProvider
                     token: (string) $config['laravel_cloud']['token'],
                     environmentId: (string) $config['laravel_cloud']['environment'],
                 ),
+                'caddy' => new CaddyProvisioner(app(DnsResolver::class), CustomDomainManager::cnameTarget()),
                 default => new UnmanagedProvisioner,
             };
         });

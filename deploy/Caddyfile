@@ -1,0 +1,76 @@
+{
+	email {$ACME_EMAIL}
+
+	# Behind the Cloudflare proxy the TLS-ALPN challenge cannot reach us; HTTP-01 on port 80 does.
+	cert_issuer acme {
+		disable_tlsalpn_challenge
+	}
+
+	# A certificate for a host we have not been configured for is issued only if
+	# the API says the host is a customer's custom domain (see TlsAllowedController).
+	on_demand_tls {
+		ask http://127.0.0.1:8080/internal/tls-allowed?token={$TLS_ASK_TOKEN}
+	}
+
+	# Trust X-Forwarded-For only from the frontend container (fixed address in compose.prod.yaml).
+	# It forwards the real visitor's IP on its calls to the API; everyone else's header is replaced
+	# with the address they connected from. Never widen this to the whole network or a gateway address.
+	servers {
+		trusted_proxies static 172.28.0.10/32
+	}
+}
+
+# Talk FastCGI to php-fpm. The public/ folder is not mounted here, so every request
+# goes through index.php (the API has no static files worth serving).
+(api_php) {
+	rewrite * /index.php
+	reverse_proxy app:9000 {
+		transport fastcgi {
+			root /var/www/html/public
+			split .php
+		}
+	}
+}
+
+# Internal only: the ask check above. Not published, bound to loopback.
+http://127.0.0.1:8080 {
+	bind 127.0.0.1
+	import api_php
+}
+
+# The frontend server calls the API over the internal network with this name. Port 8081 is not
+# published (only 80/443 are), so it cannot be reached from the internet.
+http://api.internal:8081 {
+	import api_php
+}
+
+{$API_HOST} {
+	encode zstd gzip
+
+	# `handle` blocks match the original path. A bare `respond` would run after the
+	# rewrite inside api_php, which has already turned every path into /index.php.
+	@internal path /internal/*
+	handle @internal {
+		respond 404
+	}
+
+	handle {
+		import api_php
+	}
+}
+
+# The app's own hosts (marketing site, dashboard, public status pages).
+{$FE_HOSTS} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# Any other host is a customer's custom status page domain: the certificate
+# is issued on the first request, if the ask check allows it.
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	reverse_proxy web:3000
+}

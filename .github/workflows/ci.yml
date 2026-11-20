@@ -126,14 +126,118 @@ jobs:
       - name: Security Audit
         run: composer audit
 
-  deploy:
+  # Image build: runs on every push to main once the checks passed, whichever host serves production.
+  publish:
+    runs-on: ubuntu-latest
+    needs:
+      - tests
+      - code-quality
+      - security
+    # Also on a manual run from any branch, to produce an image without deploying anything.
+    if: github.repository == 'onurkacmaz/kule' && (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && github.event_name == 'push'))
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # The VPS is arm64 (Hetzner CAX); the runner is amd64, so build under QEMU.
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          # :latest only from main, so a branch build never replaces what compose falls back to.
+          tags: |
+            ${{ github.ref == 'refs/heads/main' && 'ghcr.io/onurkacmaz/kule-api:latest' || '' }}
+            ghcr.io/onurkacmaz/kule-api:${{ github.sha }}
+          # A token keeps composer clear of anonymous GitHub rate limits.
+          secrets: |
+            composer_auth={"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Hetzner VPS. Switched on with the repository variable DEPLOY_TARGET=vps (the cutover).
+  deploy-vps:
+    runs-on: ubuntu-latest
+    needs: publish
+    # Never from a branch: a manual branch run only builds an image.
+    if: vars.DEPLOY_TARGET == 'vps' && github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Copy stack files
+        run: |
+          scp -i ~/.ssh/id_deploy deploy/compose.prod.yaml deploy/Caddyfile deploy/backup.sh deploy/restore-test.sh \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/kule/"
+
+      - name: Migrate, then switch the API over
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /opt/kule
+          dc() { docker compose -f compose.prod.yaml "$@"; }
+          # Pin the image in .env (compose reads it for every later command), so a plain
+          # `docker compose up` never drifts to :latest and other services are left alone.
+          pin() { { grep -v "^$1=" .env || true; echo "$1=$2"; } > .env.new && cat .env.new > .env && rm .env.new; }
+          old_api=$(grep '^KULE_API_IMAGE=' .env | cut -d= -f2- || true)
+          new_api=ghcr.io/onurkacmaz/kule-api:${{ github.sha }}
+
+          # Pull and migrate with the new image; a failing migration stops here and nothing is switched.
+          KULE_API_IMAGE=$new_api dc pull app queue scheduler
+          dc up -d --wait --no-deps postgres
+          KULE_API_IMAGE=$new_api dc run --rm --no-deps app php artisan migrate --force
+
+          pin KULE_API_IMAGE "$new_api"
+          dc up -d --no-deps app queue scheduler caddy
+          dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+          # A scheduler killed mid-run leaves its overlap locks behind in the cache; clear them.
+          dc exec -T app php artisan schedule:clear-cache
+
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if dc exec -T caddy wget -q -O /dev/null http://api.internal:8081/up; then echo "API is up"; exit 0; fi
+            sleep 3
+          done
+          echo "API did not become healthy" >&2
+          if [ -n "$old_api" ]; then echo "Roll back: set KULE_API_IMAGE=$old_api in /opt/kule/.env and run docker compose up -d --no-deps app queue scheduler" >&2; fi
+          exit 1
+          REMOTE
+
+  # Laravel Cloud, until the cutover.
+  deploy-cloud:
     runs-on: ubuntu-latest
     needs:
       - tests
       - code-quality
       - security
     # Deploy main once every check passed. Forks have no deploy hook.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/kule'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/kule' && vars.DEPLOY_TARGET != 'vps'
     concurrency:
       group: deploy-production
       cancel-in-progress: false
