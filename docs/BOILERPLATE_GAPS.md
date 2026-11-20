@@ -145,6 +145,16 @@ Resuming or publishing them answers `402` until then, and an upgrade does not
 resume anything on its own. The listeners are idempotent, as the event
 requires.
 
+## Found in a plan switch
+
+A Pro customer on the monthly plan clicked "Switch to Pro" on the yearly plan.
+The card on file was charged at once and the plan changed, with no
+confirmation and no amount shown.
+
+| Gap | Problem | What the product uses now |
+|-----|---------|---------------------------|
+| 🟠 Plan change charges | Moving a paid subscription to another paid plan swaps it in place, and the provider charges the prorated difference to the payment method on file with no checkout page. The API had no way to tell a client what the change would charge, so it could not warn the user. | Fixed upstream in the boilerplate (branch `claude/trusting-sagan-zf3rph`): `POST /api/v1/subscriptions/preview` and `BillingGateway::previewSwap()`. The plans page asks before every paid plan change and shows the amount charged now. |
+
 ## Summary
 
 | Area | Verdict |
