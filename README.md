@@ -319,9 +319,10 @@ never reach a provider. The rest of the application reads subscriptions through
 2. Paddle sets trials on prices, not on checkouts. For each paid plan, create a price without a trial and, if the plan
    has `trial_days`, a second one with the trial. Seed the plans with `PADDLE_PRICE_PRO_MONTHLY`,
    `PADDLE_PRICE_PRO_YEARLY` and `PADDLE_TRIAL_PRICE_PRO_MONTHLY`, `PADDLE_TRIAL_PRICE_PRO_YEARLY`.
-3. Set the default payment link (Paddle › Checkout › Checkout settings) to `APP_URL/paddle/checkout`, and have its
-   domain approved. That page opens Paddle Checkout with Paddle.js, then sends the customer to the frontend's success
-   page.
+3. Set the default payment link (Paddle › Checkout › Checkout settings) to the frontend's `/checkout` page
+   (`https://kule.watch/checkout`), and have its domain approved. That page opens Paddle Checkout with Paddle.js, then
+   sends the customer to the frontend's success page. The API's own `APP_URL/paddle/checkout` is not served in
+   production: Caddy only lets the webhooks, the heartbeat pings and `/up` through on `API_HOST` (see `deploy/README.md`).
 4. Create a notification destination for `POST /paddle/webhook` with the `subscription.*` and `transaction.*`
    events. Its secret key is `PADDLE_WEBHOOK_SECRET`; in production, webhooks are refused (503, logged) until it is
    set.

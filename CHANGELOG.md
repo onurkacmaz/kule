@@ -56,7 +56,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The deploy job of the CI workflow (a Laravel Cloud deploy hook). Laravel Cloud deploys on push by itself, and an application built on the boilerplate has its own deployment.
 
 ### Security
-- The public API host (`API_HOST`) answers only the payment provider webhooks (`/paddle/webhook`, `/stripe/webhook`, `/polar/webhook`) and the heartbeat pings (`/api/v1/heartbeats/*`); every other path, the product page at `/` included, is a 404. Browsers never called it: the frontend reaches the API over the internal network. Before, the whole API, its sign-in and sign-up endpoints and the product page were open on it to anyone.
+- The public API host (`API_HOST`) answers only the payment provider webhooks (`/paddle/webhook`, `/stripe/webhook`, `/polar/webhook`) the heartbeat pings (`/api/v1/heartbeats/*`) and the `/up` health check; every other path, the product page at `/` included, is a 404. Browsers never called it: the frontend reaches the API over the internal network. Before, the whole API, its sign-in and sign-up endpoints and the product page were open on it to anyone.
 - Authorization was missing: organization-wide actions are now restricted to admins and owners (`tenant.role` middleware), and deleting an organization to its owner.
 - A member of one organization could act on another organization by changing the `{organization}` URL parameter. The parameter must now match `X-Organization-Id`.
 - Webhooks and audit logs of other organizations could be read, updated or deleted by id. They are now scoped to the current tenant.

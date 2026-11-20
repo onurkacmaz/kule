@@ -48,6 +48,7 @@ http://api.internal:8081 {
 # reach the API here: the frontend proxies their calls over api.internal:8081.
 # - payment provider webhooks (signed by the provider)
 # - heartbeat pings from customers' cron jobs (the ping URL is APP_URL/api/v1/heartbeats/...)
+# - /up, Laravel's health check, for outside uptime monitoring (it answers only up or down)
 # Everything else (/api/v1/*, auth, the product page, /paddle/checkout, /internal/*) is 404.
 # Paddle's default payment link is the frontend's /checkout, so /paddle/checkout is not needed.
 {$API_HOST} {
@@ -55,7 +56,7 @@ http://api.internal:8081 {
 
 	# `handle` blocks match the original path. A bare `respond` would run after the
 	# rewrite inside api_php, which has already turned every path into /index.php.
-	@public path /paddle/webhook /stripe/webhook /polar/webhook /api/v1/heartbeats/*
+	@public path /up /paddle/webhook /stripe/webhook /polar/webhook /api/v1/heartbeats/*
 	handle @public {
 		import api_php
 	}
