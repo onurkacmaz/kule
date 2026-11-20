@@ -199,7 +199,7 @@ jobs:
 
       - name: Migrate, then switch the API over
         run: |
-          ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' <<'REMOTE'
+          ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' 2>&1 <<'REMOTE' | tee deploy.log
           set -euo pipefail
           cd /opt/kule
           dc() { docker compose -f compose.prod.yaml "$@"; }
@@ -212,7 +212,9 @@ jobs:
           # Pull and migrate with the new image; a failing migration stops here and nothing is switched.
           KULE_API_IMAGE=$new_api dc pull app queue scheduler
           dc up -d --wait --no-deps postgres
-          KULE_API_IMAGE=$new_api dc run --rm --no-deps app php artisan migrate --force
+          # -T and </dev/null: without them `run` reads the rest of this script from stdin and the deploy
+          # silently stops here while still reporting success.
+          KULE_API_IMAGE=$new_api dc run --rm -T --no-deps app php artisan migrate --force </dev/null
 
           pin KULE_API_IMAGE "$new_api"
           dc up -d --no-deps app queue scheduler caddy
@@ -228,6 +230,8 @@ jobs:
           if [ -n "$old_api" ]; then echo "Roll back: set KULE_API_IMAGE=$old_api in /opt/kule/.env and run docker compose up -d --no-deps app queue scheduler" >&2; fi
           exit 1
           REMOTE
+          # A script that stops early must not count as a deploy: require the final marker.
+          grep -q '^API is up$' deploy.log
 
   # Laravel Cloud, until the cutover.
   deploy-cloud:
