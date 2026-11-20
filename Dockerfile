@@ -8,16 +8,17 @@ RUN install-php-extensions pdo_pgsql redis intl bcmath pcntl zip opcache \
 COPY deploy/php/php.ini /usr/local/etc/php/conf.d/zz-kule.ini
 COPY deploy/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-kule.conf
 
-FROM base AS vendor
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Pure PHP: runs on the build machine's own architecture, so an arm64 image build does not
+# emulate composer. The runtime stage has the extensions the platform check would look for.
+FROM --platform=$BUILDPLATFORM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
 # A GitHub token avoids anonymous rate limits when composer downloads dists (optional build secret).
 RUN --mount=type=secret,id=composer_auth \
     if [ -s /run/secrets/composer_auth ]; then export COMPOSER_AUTH="$(cat /run/secrets/composer_auth)"; fi; \
-    composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
+    composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader --ignore-platform-reqs
 COPY . .
-RUN composer dump-autoload --no-dev --optimize --classmap-authoritative
+RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --ignore-platform-reqs
 
 FROM base AS runtime
 WORKDIR /var/www/html

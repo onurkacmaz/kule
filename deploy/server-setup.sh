@@ -25,8 +25,15 @@ if ! command -v docker >/dev/null 2>&1; then
     . /etc/os-release
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${UBUNTU_CODENAME:-$VERSION_CODENAME} stable" \
         > /etc/apt/sources.list.d/docker.list
-    apt-get update -y
-    apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    if apt-get update -y && apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; then
+        :
+    else
+        # Docker's repository may not have this Ubuntu release yet: use Ubuntu's own packages.
+        echo "Docker repository unusable here, falling back to Ubuntu packages"
+        rm -f /etc/apt/sources.list.d/docker.list
+        apt-get update -y
+        apt-get install -y docker.io docker-compose-v2 docker-buildx
+    fi
 fi
 # Keep container logs from filling the disk.
 cat > /etc/docker/daemon.json <<'JSON'
