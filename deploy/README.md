@@ -32,7 +32,7 @@ Internet -> caddy (80/443)
 ## GitHub settings (both repos)
 
 - Secrets: `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (private key), `VPS_KNOWN_HOSTS` (output of `ssh-keyscan <ip>`, checked against the server's real fingerprint).
-- Variables: `DEPLOY_TARGET=vps` switches pushes to `main` from the Laravel Cloud hook to the VPS. `kule-fe` also takes `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LEGAL_COMPANY`, `NEXT_PUBLIC_LEGAL_ADDRESS`, `NEXT_PUBLIC_CONTACT_EMAIL`.
+- Every push to `main` builds the image and deploys it to the VPS. Variables (`kule-fe` only; the repository variable `DEPLOY_TARGET` is no longer used and can be deleted): `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LEGAL_COMPANY`, `NEXT_PUBLIC_LEGAL_ADDRESS`, `NEXT_PUBLIC_CONTACT_EMAIL`.
 
 ## Day to day
 
