@@ -1,0 +1,2 @@
+# Install as /etc/cron.d/kule-backup. Nightly at 03:15 UTC as the deploy user.
+15 3 * * * deploy /opt/kule/backup.sh >> /var/log/kule-backup.log 2>&1
