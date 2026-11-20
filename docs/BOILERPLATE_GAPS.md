@@ -29,6 +29,7 @@ instead of its workaround:
 | Found in a billing review | [#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26) |
 | Found in the first test checkout | [#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27) |
 | Found in a failed payment | [#43](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/43) |
+| Found in a plan switch | [#47](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/47) |
 
 Legend: 🔴 the feature looked available but did not work for applications ·
 🟠 an extension point was missing, so a workaround was needed · 🟡 friction or
@@ -144,6 +145,16 @@ Paused monitors and private pages stay that way until the plan allows them.
 Resuming or publishing them answers `402` until then, and an upgrade does not
 resume anything on its own. The listeners are idempotent, as the event
 requires.
+
+## Found in a plan switch
+
+A Pro customer on the monthly plan clicked "Switch to Pro" on the yearly plan.
+The card on file was charged at once and the plan changed, with no
+confirmation and no amount shown.
+
+| Gap | Problem | What the product uses now |
+|-----|---------|---------------------------|
+| 🟠 Plan change charges | Moving a paid subscription to another paid plan swaps it in place, and the provider charges the prorated difference to the payment method on file with no checkout page. The API had no way to tell a client what the change would charge, so it could not warn the user. | Fixed upstream in [boilerplate#47](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/47): `POST /api/v1/subscriptions/preview` and `BillingGateway::previewSwap()`. The plans page asks before every paid plan change and shows the amount charged now. |
 
 ## Summary
 
