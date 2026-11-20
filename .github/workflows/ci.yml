@@ -193,23 +193,30 @@ jobs:
           ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' <<'REMOTE'
           set -euo pipefail
           cd /opt/kule
-          export KULE_API_IMAGE=ghcr.io/onurkacmaz/kule-api:${{ github.sha }}
           dc() { docker compose -f compose.prod.yaml "$@"; }
+          # Pin the image in .env (compose reads it for every later command), so a plain
+          # `docker compose up` never drifts to :latest and other services are left alone.
+          pin() { { grep -v "^$1=" .env || true; echo "$1=$2"; } > .env.new && cat .env.new > .env && rm .env.new; }
+          old_api=$(grep '^KULE_API_IMAGE=' .env | cut -d= -f2- || true)
+          new_api=ghcr.io/onurkacmaz/kule-api:${{ github.sha }}
 
-          dc pull app queue scheduler
-          dc up -d --wait postgres valkey
+          # Pull and migrate with the new image; a failing migration stops here and nothing is switched.
+          KULE_API_IMAGE=$new_api dc pull app queue scheduler
+          dc up -d --wait --no-deps postgres valkey
+          KULE_API_IMAGE=$new_api dc run --rm --no-deps app php artisan migrate --force
 
-          # A failing migration stops here: the running containers keep the old image.
-          dc run --rm app php artisan migrate --force
-
-          dc up -d app queue scheduler caddy
+          pin KULE_API_IMAGE "$new_api"
+          dc up -d --no-deps app queue scheduler caddy
           dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+          # A scheduler killed mid-run leaves its overlap locks behind in the cache; clear them.
+          dc exec -T app php artisan schedule:clear-cache
 
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            if dc exec -T caddy wget -q -O /dev/null http://api.internal/up; then echo "API is up"; exit 0; fi
+            if dc exec -T caddy wget -q -O /dev/null http://api.internal:8081/up; then echo "API is up"; exit 0; fi
             sleep 3
           done
           echo "API did not become healthy" >&2
+          if [ -n "$old_api" ]; then echo "Roll back: set KULE_API_IMAGE=$old_api in /opt/kule/.env and run docker compose up -d --no-deps app queue scheduler" >&2; fi
           exit 1
           REMOTE
 

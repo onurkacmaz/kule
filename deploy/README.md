@@ -46,10 +46,10 @@ dc exec postgres psql -U "$DB_USERNAME" "$DB_DATABASE"
 free -h; docker stats --no-stream   # memory, the thing to watch on 4 GB
 ```
 
-A bad deploy: redeploy the previous commit's image, e.g. `KULE_API_IMAGE=ghcr.io/onurkacmaz/kule-api:<old-sha> dc up -d app queue scheduler`. Database migrations are not rolled back automatically.
+Each deploy pins the image it deployed (`KULE_API_IMAGE` / `KULE_WEB_IMAGE` in `/opt/kule/.env`), so a plain `docker compose up -d` keeps the running version. A bad deploy: set the previous commit's image in `.env` and `dc up -d --no-deps app queue scheduler` (or `web`). Database migrations are not rolled back automatically.
 
 ## Notes
 
 - Postgres and Valkey publish no ports. Reach them with `docker compose exec`.
-- Valkey runs with `noeviction`: if it fills up, writes fail loudly instead of dropping queued jobs.
+- Valkey runs with `volatile-lru`: cache, sessions and throttle counters (which have a TTL) are evicted first when memory fills up; queue lists have no TTL and are kept.
 - Backups: `backup.sh` runs nightly (03:15 UTC), keeps 14 days off-server and 3 days locally. Run `restore-test.sh <dump>` now and then.

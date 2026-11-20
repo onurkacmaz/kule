@@ -8,7 +8,7 @@ Laravel Cloud stays untouched (and running) until the last step, so there is alw
 - [ ] Hostnames: API (`API_HOST`), frontend hosts (`FE_HOSTS`, `APP_HOSTS`), the CNAME target customers use (`STATUS_PAGE_DOMAIN_CNAME_TARGET`).
 - [ ] **Where do existing customers' custom domains point today?** If `STATUS_PAGE_DOMAIN_CNAME_TARGET` is a hostname we own, only that one DNS record changes at cutover. If it is a Laravel Cloud hostname, every customer must change their CNAME: announce it first and keep Laravel Cloud serving until they have.
 - [ ] All Laravel Cloud environment variables, copied into `/opt/kule/.env`. Check `QUEUE_CONNECTION`, `CACHE_STORE`, `SESSION_DRIVER`: `.env.example` mentions RabbitMQ, so confirm what production really uses and whether a RabbitMQ service is needed.
-- [ ] Set `STATUS_PAGE_DOMAIN_PROVISIONER=caddy`, `TLS_ASK_TOKEN` (`openssl rand -hex 32`), `TRUSTED_PROXIES=172.28.0.0/16`, and the frontend's `BACKEND_URL=http://api.internal`.
+- [ ] Set `STATUS_PAGE_DOMAIN_PROVISIONER=caddy`, `TLS_ASK_TOKEN` (`openssl rand -hex 32`), `TRUSTED_PROXIES=172.28.0.0/16`, and the frontend's `BACKEND_URL=http://api.internal:8081`.
 - [ ] Backup destination chosen and `rclone config` done on the server.
 - [ ] GitHub secrets and variables from `README.md` set (but **not** `DEPLOY_TARGET=vps` yet).
 

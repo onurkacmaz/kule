@@ -6,6 +6,13 @@
 	on_demand_tls {
 		ask http://127.0.0.1:8080/internal/tls-allowed?token={$TLS_ASK_TOKEN}
 	}
+
+	# Trust X-Forwarded-For only from the frontend container (fixed address in compose.prod.yaml).
+	# It forwards the real visitor's IP on its calls to the API; everyone else's header is replaced
+	# with the address they connected from. Never widen this to the whole network or a gateway address.
+	servers {
+		trusted_proxies static 172.28.0.10/32
+	}
 }
 
 # Talk FastCGI to php-fpm. The public/ folder is not mounted here, so every request
@@ -26,16 +33,25 @@ http://127.0.0.1:8080 {
 	import api_php
 }
 
-# The frontend server calls the API over the internal network with this name.
-http://api.internal {
+# The frontend server calls the API over the internal network with this name. Port 8081 is not
+# published (only 80/443 are), so it cannot be reached from the internet.
+http://api.internal:8081 {
 	import api_php
 }
 
 {$API_HOST} {
-	@internal path /internal/*
-	respond @internal 404
 	encode zstd gzip
-	import api_php
+
+	# `handle` blocks match the original path. A bare `respond` would run after the
+	# rewrite inside api_php, which has already turned every path into /index.php.
+	@internal path /internal/*
+	handle @internal {
+		respond 404
+	}
+
+	handle {
+		import api_php
+	}
 }
 
 # The app's own hosts (marketing site, dashboard, public status pages).

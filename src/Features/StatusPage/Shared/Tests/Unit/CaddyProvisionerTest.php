@@ -44,12 +44,14 @@ it('is not ready when the CNAME points elsewhere', function (): void {
     expect($provisioner->find('status.acme.com')->ready)->toBeFalse();
 });
 
-it('treats an old provider id as a domain name and deletes nothing', function (): void {
+it('does not know a provider id that is not a domain name, so the manager creates it afresh', function (): void {
     $provisioner = new CaddyProvisioner(caddyDns([]), 'domains.kule.watch');
 
-    $provisioner->delete('cloud-domain-123');
+    // Ids left over from the Laravel Cloud provisioner are not host names.
+    expect($provisioner->find('cloud-domain-123'))->toBeNull()
+        ->and($provisioner->find('01hxyzulid0000000000000000'))->toBeNull();
 
-    expect($provisioner->find('cloud-domain-123')->id)->toBe('cloud-domain-123');
+    $provisioner->delete('cloud-domain-123');
 });
 
 it('normalises DNS answers: uppercase and trailing dot', function (): void {

@@ -6,6 +6,7 @@ RUN install-php-extensions pdo_pgsql redis intl bcmath pcntl zip opcache \
     && apt-get update && apt-get install -y --no-install-recommends curl unzip \
     && rm -rf /var/lib/apt/lists/*
 COPY deploy/php/php.ini /usr/local/etc/php/conf.d/zz-kule.ini
+COPY deploy/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-kule.conf
 
 FROM base AS vendor
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

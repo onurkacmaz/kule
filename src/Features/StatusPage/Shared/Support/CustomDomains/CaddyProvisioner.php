@@ -8,8 +8,9 @@ namespace Features\StatusPage\Shared\Support\CustomDomains;
  * `ask` endpoint) and does so on the first request. A domain is ready once
  * its CNAME points at our target; the certificate follows by itself.
  *
- * The provider id is the domain name, so ids left over from the Laravel
- * Cloud provisioner are harmless.
+ * The provider id is the domain name. An id that is not a host name (one
+ * left over from the Laravel Cloud provisioner) is unknown here, so the
+ * manager creates the domain again and stores the new id.
  */
 final class CaddyProvisioner implements CustomDomainProvisioner
 {
@@ -25,6 +26,10 @@ final class CaddyProvisioner implements CustomDomainProvisioner
 
     public function find(string $id): ?ProvisionedDomain
     {
+        if (! str_contains($id, '.')) {
+            return null;
+        }
+
         return $this->describe($id);
     }
 
