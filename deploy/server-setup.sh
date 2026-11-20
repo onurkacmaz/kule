@@ -45,6 +45,11 @@ systemctl restart docker
 echo "== deploy user"
 id deploy >/dev/null 2>&1 || adduser --disabled-password --gecos "" deploy
 usermod -aG docker deploy
+# deploy is in the docker group (root-equivalent already); passwordless sudo lets it administer
+# the box once root logins are off. It has no password, so it can only be used through its key.
+echo 'deploy ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-kule-deploy
+chmod 440 /etc/sudoers.d/90-kule-deploy
+visudo -cf /etc/sudoers.d/90-kule-deploy
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 touch /home/deploy/.ssh/authorized_keys
 grep -qxF "$DEPLOY_SSH_PUBKEY" /home/deploy/.ssh/authorized_keys || echo "$DEPLOY_SSH_PUBKEY" >> /home/deploy/.ssh/authorized_keys
@@ -84,7 +89,10 @@ dpkg-reconfigure -f noninteractive unattended-upgrades
 echo "== ssh hardening"
 # Only once the deploy key is in place, so this cannot lock everyone out.
 if [ -s /home/deploy/.ssh/authorized_keys ]; then
-    cat > /etc/ssh/sshd_config.d/99-kule.conf <<'SSH'
+    # sshd uses the FIRST value it reads, files in alphabetical order: this one must sort before
+    # cloud-init's 50-cloud-init.conf (which sets PasswordAuthentication yes).
+    rm -f /etc/ssh/sshd_config.d/99-kule.conf
+    cat > /etc/ssh/sshd_config.d/00-kule.conf <<'SSH'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
