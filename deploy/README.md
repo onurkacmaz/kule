@@ -4,7 +4,7 @@ One VPS runs everything: Caddy, the API (`app`, `queue`, `scheduler`), the front
 
 ```
 Internet -> caddy (80/443)
-              |- API_HOST        -> app (php-fpm)
+              |- API_HOST        -> app (php-fpm), webhooks and heartbeat pings only
               |- FE_HOSTS        -> web (Next.js)
               '- anything else   -> web, certificate on demand (customer custom domains)
 ```
@@ -50,6 +50,7 @@ Each deploy pins the image it deployed (`KULE_API_IMAGE` / `KULE_WEB_IMAGE` in `
 
 ## Notes
 
+- `API_HOST` is not the API browsers use: the frontend calls the API over the internal network (`api.internal:8081`). Caddy lets only the payment provider webhooks and the heartbeat pings through on `API_HOST`, and answers 404 to everything else. A new endpoint that outside services must call has to be added to the `@public` matcher in the `Caddyfile`.
 - Postgres publishes no ports. Reach it with `docker compose exec`.
 - Cache, queue and sessions use the database, as they did on Laravel Cloud. There is no Redis/Valkey; if it is ever added, switch `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER` deliberately (queued jobs and sessions do not carry over).
 - Backups: `backup.sh` runs nightly (03:15 UTC), keeps 14 days off-server and 3 days locally. Run `restore-test.sh <dump>` now and then.

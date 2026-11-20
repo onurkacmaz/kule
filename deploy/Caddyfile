@@ -44,18 +44,24 @@ http://api.internal:8081 {
 	import api_php
 }
 
+# The public API host answers only what the outside world has to call. Browsers never
+# reach the API here: the frontend proxies their calls over api.internal:8081.
+# - payment provider webhooks (signed by the provider)
+# - heartbeat pings from customers' cron jobs (the ping URL is APP_URL/api/v1/heartbeats/...)
+# Everything else (/api/v1/*, auth, the product page, /paddle/checkout, /internal/*) is 404.
+# Paddle's default payment link is the frontend's /checkout, so /paddle/checkout is not needed.
 {$API_HOST} {
 	encode zstd gzip
 
 	# `handle` blocks match the original path. A bare `respond` would run after the
 	# rewrite inside api_php, which has already turned every path into /index.php.
-	@internal path /internal/*
-	handle @internal {
-		respond 404
+	@public path /paddle/webhook /stripe/webhook /polar/webhook /api/v1/heartbeats/*
+	handle @public {
+		import api_php
 	}
 
 	handle {
-		import api_php
+		respond 404
 	}
 }
 
