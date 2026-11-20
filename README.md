@@ -322,7 +322,7 @@ never reach a provider. The rest of the application reads subscriptions through
 3. Set the default payment link (Paddle › Checkout › Checkout settings) to the frontend's `/checkout` page
    (`https://kule.watch/checkout`), and have its domain approved. That page opens Paddle Checkout with Paddle.js, then
    sends the customer to the frontend's success page. The API's own `APP_URL/paddle/checkout` is not served in
-   production: Caddy only lets the webhooks and the heartbeat pings through on `API_HOST` (see `deploy/README.md`).
+   production: Caddy only lets the webhooks, the heartbeat pings and `/up` through on `API_HOST` (see `deploy/README.md`).
 4. Create a notification destination for `POST /paddle/webhook` with the `subscription.*` and `transaction.*`
    events. Its secret key is `PADDLE_WEBHOOK_SECRET`; in production, webhooks are refused (503, logged) until it is
    set.
