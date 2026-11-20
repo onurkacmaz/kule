@@ -202,7 +202,8 @@ jobs:
           ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' 2>&1 <<'REMOTE' | tee deploy.log
           set -euo pipefail
           cd /opt/kule
-          dc() { docker compose -f compose.prod.yaml "$@"; }
+          # Never let a compose command read stdin: this script arrives on stdin, and `run`/`exec` would eat it.
+          dc() { docker compose -f compose.prod.yaml "$@" </dev/null; }
           # Pin the image in .env (compose reads it for every later command), so a plain
           # `docker compose up` never drifts to :latest and other services are left alone.
           pin() { { grep -v "^$1=" .env || true; echo "$1=$2"; } > .env.new && cat .env.new > .env && rm .env.new; }
