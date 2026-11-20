@@ -24,8 +24,10 @@ use Features\StatusPage\RemoveCustomDomain\Providers\RemoveCustomDomainServicePr
 use Features\StatusPage\SetCustomDomain\Providers\SetCustomDomainServiceProvider;
 use Features\StatusPage\Shared\Commands\CheckCustomDomains;
 use Features\StatusPage\Shared\Listeners\NotifyStatusPageSubscribers;
+use Features\StatusPage\Shared\Support\CustomDomains\CaddyProvisioner;
 use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainManager;
 use Features\StatusPage\Shared\Support\CustomDomains\CustomDomainProvisioner;
+use Features\StatusPage\Shared\Support\CustomDomains\DnsResolver;
 use Features\StatusPage\Shared\Support\CustomDomains\LaravelCloudProvisioner;
 use Features\StatusPage\Shared\Support\CustomDomains\UnmanagedProvisioner;
 use Features\StatusPage\Shared\Support\StatusPageCache;
@@ -90,6 +92,7 @@ class StatusPageServiceProvider extends ServiceProvider
                     token: (string) $config['laravel_cloud']['token'],
                     environmentId: (string) $config['laravel_cloud']['environment'],
                 ),
+                'caddy' => new CaddyProvisioner(app(DnsResolver::class), CustomDomainManager::cnameTarget()),
                 default => new UnmanagedProvisioner,
             };
         });

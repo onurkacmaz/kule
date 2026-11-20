@@ -29,4 +29,25 @@ class DnsResolver
 
         return $values;
     }
+
+    /**
+     * The CNAME targets of a host, lower case and without a trailing dot.
+     *
+     * @return list<string>
+     */
+    public function cname(string $host): array
+    {
+        $records = @dns_get_record($host, DNS_CNAME) ?: [];
+
+        return $this->normaliseCnames(array_map(fn (array $record) => (string) ($record['target'] ?? ''), $records));
+    }
+
+    /**
+     * @param  list<string>  $targets
+     * @return list<string>
+     */
+    protected function normaliseCnames(array $targets): array
+    {
+        return array_values(array_filter(array_map(fn (string $target) => rtrim(strtolower(trim($target)), '.'), $targets)));
+    }
 }
