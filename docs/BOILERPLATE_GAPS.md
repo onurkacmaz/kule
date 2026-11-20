@@ -29,6 +29,7 @@ instead of its workaround:
 | Found in a billing review | [#26](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/26) |
 | Found in the first test checkout | [#27](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/27) |
 | Found in a failed payment | [#43](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/43) |
+| Found in a plan switch | [#47](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/47) |
 
 Legend: 🔴 the feature looked available but did not work for applications ·
 🟠 an extension point was missing, so a workaround was needed · 🟡 friction or
@@ -153,7 +154,7 @@ confirmation and no amount shown.
 
 | Gap | Problem | What the product uses now |
 |-----|---------|---------------------------|
-| 🟠 Plan change charges | Moving a paid subscription to another paid plan swaps it in place, and the provider charges the prorated difference to the payment method on file with no checkout page. The API had no way to tell a client what the change would charge, so it could not warn the user. | Fixed upstream in the boilerplate (branch `claude/trusting-sagan-zf3rph`): `POST /api/v1/subscriptions/preview` and `BillingGateway::previewSwap()`. The plans page asks before every paid plan change and shows the amount charged now. |
+| 🟠 Plan change charges | Moving a paid subscription to another paid plan swaps it in place, and the provider charges the prorated difference to the payment method on file with no checkout page. The API had no way to tell a client what the change would charge, so it could not warn the user. | Fixed upstream in [boilerplate#47](https://github.com/onurkacmaz/laravel-saas-boilerplate/pull/47): `POST /api/v1/subscriptions/preview` and `BillingGateway::previewSwap()`. The plans page asks before every paid plan change and shows the amount charged now. |
 
 ## Summary
 
