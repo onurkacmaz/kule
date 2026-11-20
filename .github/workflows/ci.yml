@@ -133,7 +133,8 @@ jobs:
       - tests
       - code-quality
       - security
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/kule'
+    # Also on a manual run from any branch, to produce an image without deploying anything.
+    if: github.repository == 'onurkacmaz/kule' && (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && github.event_name == 'push'))
     permissions:
       contents: read
       packages: write
@@ -158,8 +159,9 @@ jobs:
           context: .
           platforms: linux/arm64
           push: true
+          # :latest only from main, so a branch build never replaces what compose falls back to.
           tags: |
-            ghcr.io/onurkacmaz/kule-api:latest
+            ${{ github.ref == 'refs/heads/main' && 'ghcr.io/onurkacmaz/kule-api:latest' || '' }}
             ghcr.io/onurkacmaz/kule-api:${{ github.sha }}
           # A token keeps composer clear of anonymous GitHub rate limits.
           secrets: |
@@ -171,7 +173,8 @@ jobs:
   deploy-vps:
     runs-on: ubuntu-latest
     needs: publish
-    if: vars.DEPLOY_TARGET == 'vps'
+    # Never from a branch: a manual branch run only builds an image.
+    if: vars.DEPLOY_TARGET == 'vps' && github.ref == 'refs/heads/main'
     timeout-minutes: 15
     concurrency:
       group: deploy-production
