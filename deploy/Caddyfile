@@ -1,6 +1,11 @@
 {
 	email {$ACME_EMAIL}
 
+	# Behind the Cloudflare proxy the TLS-ALPN challenge cannot reach us; HTTP-01 on port 80 does.
+	cert_issuer acme {
+		disable_tlsalpn_challenge
+	}
+
 	# A certificate for a host we have not been configured for is issued only if
 	# the API says the host is a customer's custom domain (see TlsAllowedController).
 	on_demand_tls {
