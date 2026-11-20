@@ -126,14 +126,102 @@ jobs:
       - name: Security Audit
         run: composer audit
 
-  deploy:
+  # Image build: runs on every push to main once the checks passed, whichever host serves production.
+  publish:
+    runs-on: ubuntu-latest
+    needs:
+      - tests
+      - code-quality
+      - security
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/kule'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/onurkacmaz/kule-api:latest
+            ghcr.io/onurkacmaz/kule-api:${{ github.sha }}
+          # A token keeps composer clear of anonymous GitHub rate limits.
+          secrets: |
+            composer_auth={"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Hetzner VPS. Switched on with the repository variable DEPLOY_TARGET=vps (the cutover).
+  deploy-vps:
+    runs-on: ubuntu-latest
+    needs: publish
+    if: vars.DEPLOY_TARGET == 'vps'
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Copy stack files
+        run: |
+          scp -i ~/.ssh/id_deploy deploy/compose.prod.yaml deploy/Caddyfile deploy/backup.sh deploy/restore-test.sh \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/kule/"
+
+      - name: Migrate, then switch the API over
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /opt/kule
+          export KULE_API_IMAGE=ghcr.io/onurkacmaz/kule-api:${{ github.sha }}
+          dc() { docker compose -f compose.prod.yaml "$@"; }
+
+          dc pull app queue scheduler
+          dc up -d --wait postgres valkey
+
+          # A failing migration stops here: the running containers keep the old image.
+          dc run --rm app php artisan migrate --force
+
+          dc up -d app queue scheduler caddy
+          dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if dc exec -T caddy wget -q -O /dev/null http://api.internal/up; then echo "API is up"; exit 0; fi
+            sleep 3
+          done
+          echo "API did not become healthy" >&2
+          exit 1
+          REMOTE
+
+  # Laravel Cloud, until the cutover.
+  deploy-cloud:
     runs-on: ubuntu-latest
     needs:
       - tests
       - code-quality
       - security
     # Deploy main once every check passed. Forks have no deploy hook.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/kule'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'onurkacmaz/kule' && vars.DEPLOY_TARGET != 'vps'
     concurrency:
       group: deploy-production
       cancel-in-progress: false
