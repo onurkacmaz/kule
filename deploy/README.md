@@ -1,0 +1,55 @@
+# Deploying Kule on a Hetzner VPS
+
+One VPS runs everything: Caddy, the API (`app`, `queue`, `scheduler`), the frontend (`web`), Postgres 18 and Valkey, as Docker Compose services. Images are built in GitHub Actions and pulled by the server.
+
+```
+Internet -> caddy (80/443)
+              |- API_HOST        -> app (php-fpm)
+              |- FE_HOSTS        -> web (Next.js)
+              '- anything else   -> web, certificate on demand (customer custom domains)
+```
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `compose.prod.yaml` | the stack |
+| `Caddyfile` | proxy and on-demand TLS |
+| `.env.prod.example` | template for `/opt/kule/.env` (API + compose) |
+| `web.env.example` | template for `/opt/kule/web.env` (frontend runtime) |
+| `server-setup.sh` | one-off server preparation |
+| `backup.sh`, `restore-test.sh`, `cron.d/kule-backup` | nightly backup and restore check |
+| `CUTOVER.md` | the migration from Laravel Cloud, step by step |
+
+## Rebuilding the server from nothing
+
+1. Create the VPS (Ubuntu LTS) and point DNS at it.
+2. As root: `DEPLOY_SSH_PUBKEY="ssh-ed25519 ..." bash server-setup.sh`. Check you can `ssh deploy@<ip>` in a second terminal.
+3. As `deploy`: `docker login ghcr.io`, then put `compose.prod.yaml`, `Caddyfile`, `.env` and `web.env` in `/opt/kule`, install the backup cron, configure rclone.
+4. `cd /opt/kule && docker compose -f compose.prod.yaml up -d`, then `docker compose -f compose.prod.yaml run --rm app php artisan migrate --force`.
+5. Restore the latest backup if this is a recovery: `restore-test.sh` shows how a dump is loaded; for the real database use `pg_restore --clean --if-exists` into `DB_DATABASE`.
+
+## GitHub settings (both repos)
+
+- Secrets: `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (private key), `VPS_KNOWN_HOSTS` (output of `ssh-keyscan <ip>`, checked against the server's real fingerprint).
+- Variables: `DEPLOY_TARGET=vps` switches pushes to `main` from the Laravel Cloud hook to the VPS. `kule-fe` also takes `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LEGAL_COMPANY`, `NEXT_PUBLIC_LEGAL_ADDRESS`, `NEXT_PUBLIC_CONTACT_EMAIL`.
+
+## Day to day
+
+```bash
+cd /opt/kule
+dc() { docker compose -f compose.prod.yaml "$@"; }
+dc ps                         # state
+dc logs -f queue              # follow a service
+dc run --rm app php artisan tinker
+dc exec postgres psql -U "$DB_USERNAME" "$DB_DATABASE"
+free -h; docker stats --no-stream   # memory, the thing to watch on 4 GB
+```
+
+A bad deploy: redeploy the previous commit's image, e.g. `KULE_API_IMAGE=ghcr.io/onurkacmaz/kule-api:<old-sha> dc up -d app queue scheduler`. Database migrations are not rolled back automatically.
+
+## Notes
+
+- Postgres and Valkey publish no ports. Reach them with `docker compose exec`.
+- Valkey runs with `noeviction`: if it fills up, writes fail loudly instead of dropping queued jobs.
+- Backups: `backup.sh` runs nightly (03:15 UTC), keeps 14 days off-server and 3 days locally. Run `restore-test.sh <dump>` now and then.
