@@ -1,6 +1,7 @@
 # Production stack for the Hetzner VPS. Lives in /opt/kule next to .env and web.env.
 #   docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
-# Only caddy publishes ports; postgres and valkey stay on the internal network.
+# Only caddy publishes ports; postgres stays on the internal network.
+# Cache, queue and sessions use the database (as on Laravel Cloud), so there is no Redis/Valkey.
 
 name: kule
 
@@ -10,7 +11,6 @@ x-api: &api
   restart: unless-stopped
   depends_on:
     postgres: { condition: service_healthy }
-    valkey: { condition: service_healthy }
   networks: [internal]
 
 services:
@@ -92,27 +92,6 @@ services:
         limits: { memory: 1G }
     networks: [internal]
 
-  valkey:
-    image: valkey/valkey:8-alpine
-    restart: unless-stopped
-    # volatile-lru: cache, sessions and throttle counters carry a TTL and may be evicted when memory
-    # runs out; queue lists have none and are never evicted. (noeviction would make every write fail.)
-    command: ["valkey-server", "--requirepass", "${REDIS_PASSWORD:?}", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru", "--appendonly", "yes"]
-    volumes:
-      - valkeydata:/data
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
-    healthcheck:
-      test: ["CMD-SHELL", "valkey-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    deploy:
-      resources:
-        # Headroom over maxmemory for the fork of an AOF rewrite.
-        limits: { memory: 448M }
-    networks: [internal]
-
 networks:
   internal:
     ipam:
@@ -121,6 +100,5 @@ networks:
 
 volumes:
   pgdata:
-  valkeydata:
   caddy_data:
   caddy_config:

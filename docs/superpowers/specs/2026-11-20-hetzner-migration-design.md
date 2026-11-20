@@ -3,6 +3,10 @@
 Date: 2026-11-20
 Repos: `kule` (Laravel 12 API), `kule-fe` (Next.js 16)
 
+## Update (2026-11-20, after reading the production env)
+
+Production uses `CACHE_STORE`, `QUEUE_CONNECTION` and `SESSION_DRIVER` all set to `database`, so Valkey is not used. The VPS stack has no Valkey/Redis and keeps the same drivers (no change in behaviour, sessions and queued jobs carry over with the database). Hosts: API `api.kule.watch`, frontend `kule.watch`, customer CNAME target `domains.kule.watch`. Everything below that mentions Valkey is superseded by this note.
+
 ## Intent
 
 Laravel Cloud is too expensive for this project. Move both apps, the database and the cache to one Hetzner VPS (2 vCPU, 4 GB RAM, currently empty) and keep the running service behaving the same.

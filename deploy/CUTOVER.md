@@ -15,7 +15,7 @@ Laravel Cloud stays untouched (and running) until the last step, so there is alw
 ## 1. Dry run on an empty database
 
 - [ ] Server prepared (`server-setup.sh`), `docker login ghcr.io` done, files and env in `/opt/kule`.
-- [ ] `docker compose -f compose.prod.yaml up -d` and `run --rm app php artisan migrate --force`.
+- [ ] `docker compose -f compose.prod.yaml up -d --wait postgres`, then `run --rm app php artisan migrate --force`, then `up -d` (queue and scheduler crash-loop until the tables exist).
 - [ ] Reach the stack on a temporary hostname (or with `curl --resolve`): `/up` returns 200, the frontend renders.
 - [ ] Run `backup.sh`, then `restore-test.sh` on its dump.
 - [ ] **Custom domain certificate:** create a status page with a custom domain you own (CNAME to the target, TXT challenge), wait for it to turn `active`, open `https://<domain>`: certificate issued, page renders. Then ask for a domain nobody owns: no certificate (`docker compose logs caddy` shows the ask denied it).

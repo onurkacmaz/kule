@@ -1,6 +1,6 @@
 # Deploying Kule on a Hetzner VPS
 
-One VPS runs everything: Caddy, the API (`app`, `queue`, `scheduler`), the frontend (`web`), Postgres 18 and Valkey, as Docker Compose services. Images are built in GitHub Actions and pulled by the server.
+One VPS runs everything: Caddy, the API (`app`, `queue`, `scheduler`), the frontend (`web`), Postgres 18, as Docker Compose services. Images are built in GitHub Actions and pulled by the server.
 
 ```
 Internet -> caddy (80/443)
@@ -26,7 +26,7 @@ Internet -> caddy (80/443)
 1. Create the VPS (Ubuntu LTS) and point DNS at it.
 2. As root: `DEPLOY_SSH_PUBKEY="ssh-ed25519 ..." bash server-setup.sh`. Check you can `ssh deploy@<ip>` in a second terminal.
 3. As `deploy`: `docker login ghcr.io`, then put `compose.prod.yaml`, `Caddyfile`, `.env` and `web.env` in `/opt/kule`, install the backup cron, configure rclone.
-4. `cd /opt/kule && docker compose -f compose.prod.yaml up -d`, then `docker compose -f compose.prod.yaml run --rm app php artisan migrate --force`.
+4. `cd /opt/kule`, then in this order (queue and scheduler need the tables, which live in Postgres): `docker compose -f compose.prod.yaml up -d --wait postgres`, `docker compose -f compose.prod.yaml run --rm app php artisan migrate --force`, `docker compose -f compose.prod.yaml up -d`.
 5. Restore the latest backup if this is a recovery: `restore-test.sh` shows how a dump is loaded; for the real database use `pg_restore --clean --if-exists` into `DB_DATABASE`.
 
 ## GitHub settings (both repos)
@@ -50,6 +50,6 @@ Each deploy pins the image it deployed (`KULE_API_IMAGE` / `KULE_WEB_IMAGE` in `
 
 ## Notes
 
-- Postgres and Valkey publish no ports. Reach them with `docker compose exec`.
-- Valkey runs with `volatile-lru`: cache, sessions and throttle counters (which have a TTL) are evicted first when memory fills up; queue lists have no TTL and are kept.
+- Postgres publishes no ports. Reach it with `docker compose exec`.
+- Cache, queue and sessions use the database, as they did on Laravel Cloud. There is no Redis/Valkey; if it is ever added, switch `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER` deliberately (queued jobs and sessions do not carry over).
 - Backups: `backup.sh` runs nightly (03:15 UTC), keeps 14 days off-server and 3 days locally. Run `restore-test.sh <dump>` now and then.
