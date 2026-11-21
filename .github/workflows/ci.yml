@@ -128,7 +128,9 @@ jobs:
 
   # Image build: runs on every push to main once the checks passed, whichever host serves production.
   publish:
-    runs-on: ubuntu-latest
+    # The VPS is arm64 (Hetzner CAX): build on an arm64 runner instead of under QEMU on amd64,
+    # which is slower and can crash with SIGILL (it did on the frontend's build).
+    runs-on: ubuntu-24.04-arm
     needs:
       - tests
       - code-quality
@@ -140,11 +142,6 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
-
-      # The VPS is arm64 (Hetzner CAX); the runner is amd64, so build under QEMU.
-      - uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
 
       - uses: docker/setup-buildx-action@v3
 
