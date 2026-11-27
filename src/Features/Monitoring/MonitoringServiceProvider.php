@@ -22,6 +22,7 @@ use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
 use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationChannelServiceProvider;
 use Features\Monitoring\DeleteOnCallOverride\Providers\DeleteOnCallOverrideServiceProvider;
 use Features\Monitoring\DeleteOnCallSchedule\Providers\DeleteOnCallScheduleServiceProvider;
+use Features\Monitoring\DraftIncidentPostmortem\Providers\DraftIncidentPostmortemServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
 use Features\Monitoring\GetEscalationPolicies\Providers\GetEscalationPoliciesServiceProvider;
 use Features\Monitoring\GetEscalationPolicy\Providers\GetEscalationPolicyServiceProvider;
@@ -101,6 +102,7 @@ class MonitoringServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/Config/monitoring.php', 'monitoring');
+        $this->mergeConfigFrom(__DIR__.'/Config/ai.php', 'monitoring.ai');
 
         $this->loadMigrationsFrom([
             __DIR__.'/Infrastructure/Eloquent/Migrations',
@@ -173,6 +175,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(UpdateEscalationPolicyServiceProvider::class);
         $this->app->register(DeleteEscalationPolicyServiceProvider::class);
         $this->app->register(PublishPostmortemServiceProvider::class);
+        $this->app->register(DraftIncidentPostmortemServiceProvider::class);
     }
 
     public function boot(): void
