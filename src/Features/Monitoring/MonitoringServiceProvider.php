@@ -39,6 +39,7 @@ use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvid
 use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelServiceProvider;
 use Features\Monitoring\GetNotificationChannels\Providers\GetNotificationChannelsServiceProvider;
 use Features\Monitoring\GetOnCallSchedule\Providers\GetOnCallScheduleServiceProvider;
+use Features\Monitoring\GetOnCallScheduleIcal\Providers\GetOnCallScheduleIcalServiceProvider;
 use Features\Monitoring\GetOnCallSchedules\Providers\GetOnCallSchedulesServiceProvider;
 use Features\Monitoring\GetSlaReport\Providers\GetSlaReportServiceProvider;
 use Features\Monitoring\ImportMonitors\Providers\ImportMonitorsServiceProvider;
@@ -51,6 +52,7 @@ use Features\Monitoring\PublishPostmortem\Providers\PublishPostmortemServiceProv
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
 use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
+use Features\Monitoring\RotateOnCallIcalToken\Providers\RotateOnCallIcalTokenServiceProvider;
 use Features\Monitoring\Shared\Commands\CheckExpirations;
 use Features\Monitoring\Shared\Commands\DetectSlowdowns;
 use Features\Monitoring\Shared\Commands\DiagnosePing;
@@ -154,8 +156,10 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(DeleteMaintenanceWindowServiceProvider::class);
         $this->app->register(GetOnCallSchedulesServiceProvider::class);
         $this->app->register(GetOnCallScheduleServiceProvider::class);
+        $this->app->register(GetOnCallScheduleIcalServiceProvider::class);
         $this->app->register(CreateOnCallScheduleServiceProvider::class);
         $this->app->register(UpdateOnCallScheduleServiceProvider::class);
+        $this->app->register(RotateOnCallIcalTokenServiceProvider::class);
         $this->app->register(DeleteOnCallScheduleServiceProvider::class);
         $this->app->register(CreateOnCallOverrideServiceProvider::class);
         $this->app->register(DeleteOnCallOverrideServiceProvider::class);

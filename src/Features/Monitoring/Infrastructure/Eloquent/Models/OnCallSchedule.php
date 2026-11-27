@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
 
 /**
@@ -21,6 +22,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property string $rotation daily or weekly
  * @property Carbon $starts_at
  * @property list<string> $participants user ids, in turn order
+ * @property string|null $ical_token
  * @property string|null $created_by
  */
 class OnCallSchedule extends Model
@@ -37,6 +39,15 @@ class OnCallSchedule extends Model
             'starts_at' => 'datetime',
             'participants' => 'array',
         ];
+    }
+
+    public function icalToken(): string
+    {
+        if ($this->ical_token === null) {
+            $this->forceFill(['ical_token' => Str::random(64)])->save();
+        }
+
+        return $this->ical_token;
     }
 
     /**
