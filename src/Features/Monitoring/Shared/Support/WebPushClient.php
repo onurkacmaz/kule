@@ -44,10 +44,26 @@ class WebPushClient
         }
     }
 
+    /**
+     * The sender, signing with the configured key pair.
+     *
+     * The library validates the VAPID keys itself and wants them as they were
+     * given (URL-safe base64): `vapid()` returns them already decoded, so it
+     * only decides whether push is on and the original values go on to the
+     * library.
+     */
     public static function make(): WebPush
     {
+        if (self::vapid() === null) {
+            return new WebPush;
+        }
+
         return new WebPush([
-            'VAPID' => self::vapid(),
+            'VAPID' => [
+                'subject' => (string) config('monitoring.webpush.subject'),
+                'publicKey' => (string) config('monitoring.webpush.public_key'),
+                'privateKey' => (string) config('monitoring.webpush.private_key'),
+            ],
         ]);
     }
 }
