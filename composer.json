@@ -29,6 +29,7 @@
         "laravel/nightwatch": "^1.14",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
+        "minishlink/web-push": "^11.0",
         "resend/resend-php": "^1.17"
     },
     "require-dev": {

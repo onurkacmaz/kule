@@ -15,6 +15,7 @@ use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
 use Features\Monitoring\CreateNotificationChannel\Providers\CreateNotificationChannelServiceProvider;
 use Features\Monitoring\CreateOnCallOverride\Providers\CreateOnCallOverrideServiceProvider;
 use Features\Monitoring\CreateOnCallSchedule\Providers\CreateOnCallScheduleServiceProvider;
+use Features\Monitoring\CreatePushSubscription\Providers\CreatePushSubscriptionServiceProvider;
 use Features\Monitoring\DeleteEscalationPolicy\Providers\DeleteEscalationPolicyServiceProvider;
 use Features\Monitoring\DeleteIncidentUpdate\Providers\DeleteIncidentUpdateServiceProvider;
 use Features\Monitoring\DeleteMaintenanceWindow\Providers\DeleteMaintenanceWindowServiceProvider;
@@ -22,6 +23,7 @@ use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
 use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationChannelServiceProvider;
 use Features\Monitoring\DeleteOnCallOverride\Providers\DeleteOnCallOverrideServiceProvider;
 use Features\Monitoring\DeleteOnCallSchedule\Providers\DeleteOnCallScheduleServiceProvider;
+use Features\Monitoring\DeletePushSubscription\Providers\DeletePushSubscriptionServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
 use Features\Monitoring\GetEscalationPolicies\Providers\GetEscalationPoliciesServiceProvider;
 use Features\Monitoring\GetEscalationPolicy\Providers\GetEscalationPolicyServiceProvider;
@@ -38,6 +40,7 @@ use Features\Monitoring\GetMonitors\Providers\GetMonitorsServiceProvider;
 use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvider;
 use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelServiceProvider;
 use Features\Monitoring\GetNotificationChannels\Providers\GetNotificationChannelsServiceProvider;
+use Features\Monitoring\GetPushConfig\Providers\GetPushConfigServiceProvider;
 use Features\Monitoring\GetOnCallSchedule\Providers\GetOnCallScheduleServiceProvider;
 use Features\Monitoring\GetOnCallScheduleIcal\Providers\GetOnCallScheduleIcalServiceProvider;
 use Features\Monitoring\GetOnCallSchedules\Providers\GetOnCallSchedulesServiceProvider;
@@ -58,6 +61,7 @@ use Features\Monitoring\Shared\Commands\DetectSlowdowns;
 use Features\Monitoring\Shared\Commands\DiagnosePing;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
 use Features\Monitoring\Shared\Commands\EscalateIncidents;
+use Features\Monitoring\Shared\Commands\GenerateWebPushKeys;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
 use Features\Monitoring\Shared\Commands\ReviewSuppressedAlerts;
 use Features\Monitoring\Shared\Commands\SendWeeklyReports;
@@ -157,10 +161,13 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(GetOnCallSchedulesServiceProvider::class);
         $this->app->register(GetOnCallScheduleServiceProvider::class);
         $this->app->register(GetOnCallScheduleIcalServiceProvider::class);
+        $this->app->register(GetPushConfigServiceProvider::class);
         $this->app->register(CreateOnCallScheduleServiceProvider::class);
+        $this->app->register(CreatePushSubscriptionServiceProvider::class);
         $this->app->register(UpdateOnCallScheduleServiceProvider::class);
         $this->app->register(RotateOnCallIcalTokenServiceProvider::class);
         $this->app->register(DeleteOnCallScheduleServiceProvider::class);
+        $this->app->register(DeletePushSubscriptionServiceProvider::class);
         $this->app->register(CreateOnCallOverrideServiceProvider::class);
         $this->app->register(DeleteOnCallOverrideServiceProvider::class);
         $this->app->register(AcknowledgeIncidentByLinkServiceProvider::class);
@@ -205,6 +212,7 @@ class MonitoringServiceProvider extends ServiceProvider
                 ReviewSuppressedAlerts::class,
                 DetectSlowdowns::class,
                 DiagnosePing::class,
+                GenerateWebPushKeys::class,
             ]);
         }
 
