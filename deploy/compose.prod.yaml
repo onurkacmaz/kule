@@ -59,6 +59,8 @@ services:
   # they never delay an HTTP check. BROWSER_RUNNER_URL/TOKEN come from .env.
   queue-browser:
     <<: *api
+    # Opt in with `--profile browser` (see README): nothing starts until the runner is set up.
+    profiles: ["browser"]
     command: ["php", "artisan", "queue:work", "--queue=checks-browser", "--tries=1", "--max-time=3600", "--sleep=3"]
     stop_grace_period: 60s
     deploy:
@@ -78,10 +80,11 @@ services:
   # the host firewall (DOCKER-USER, see server-setup.sh) blocks its egress to
   # private and metadata ranges by source address.
   browser-runner:
+    profiles: ["browser"]
     image: ${KULE_BROWSER_RUNNER_IMAGE:-ghcr.io/onurkacmaz/kule-browser-runner:latest}
     restart: unless-stopped
     environment:
-      BROWSER_RUNNER_TOKEN: ${BROWSER_RUNNER_TOKEN:?set BROWSER_RUNNER_TOKEN in .env}
+      BROWSER_RUNNER_TOKEN: ${BROWSER_RUNNER_TOKEN:-}
     networks:
       internal:
         ipv4_address: 172.28.0.20

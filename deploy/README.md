@@ -12,25 +12,40 @@ internal Docker network: app, queue, queue-browser, scheduler, web, postgres,
                           browser-runner (no published port; only Laravel talks to it)
 ```
 
-Browser (Playwright) checks: the `browser-runner` container (built from
-`browser-runner/` in this repository, pushed as
-`ghcr.io/onurkacmaz/kule-browser-runner`) runs headless Chromium for `type=browser`
+Browser (Playwright) checks are **off until you switch them on**: the `browser-runner`
+and `queue-browser` services sit in the compose profile `browser`, so a normal
+deploy neither starts them nor needs their settings. The runner (built from
+`browser-runner/` in this repository) runs headless Chromium for `type=browser`
 monitors. It answers `POST /run` to the Laravel containers only, authenticated
-by the shared `BROWSER_RUNNER_TOKEN`, and its checks run on the
-`checks-browser` queue (the `queue-browser` worker) so a slow page load never
-delays an HTTP check. Two independent SSRF layers keep customer pages from
-reaching anything but the public internet: the runner's own network guard
-(every request, redirects and subresources included) and the host firewall
-rules `server-setup.sh` installs in `DOCKER-USER`, which deny the runner's
-egress to RFC 1918, link-local and metadata ranges by its fixed address
-(172.28.0.20). After deploying or upgrading the runner:
+by the shared `BROWSER_RUNNER_TOKEN`; its checks run on the `checks-browser`
+queue (the `queue-browser` worker), so a slow page load never delays an HTTP
+check. The monitor type stays hidden in the app while `BROWSER_RUNNER_URL` is
+empty.
 
-```bash
-BROWSER_RUNNER_TOKEN="$DB-free secret from .env" ./deploy/smoke-browser-runner.sh
-```
+Two independent SSRF layers keep customer pages from reaching anything but the
+public internet: the runner's own network guard (every request, redirects and
+subresources included) and the host firewall rules in `DOCKER-USER`, which deny
+the runner's egress to RFC 1918, link-local and metadata ranges and to the
+compose network, by its fixed address (172.28.0.20). The second layer matters:
+the runner resolves a host name to check it and the browser resolves it again
+to load it, so only the firewall closes the DNS rebinding gap.
 
-loads a public page and asserts the cloud metadata address is refused. A
-browser monitor that fails while the runner is down is recorded as `unknown`
+To switch it on:
+
+1. Install the egress guard on the server first (a fresh server gets it from
+   `server-setup.sh`): `sudo bash deploy/install-browser-runner-firewall.sh`
+2. Build and push the runner image from `browser-runner/` (CI does not build it
+   yet) and set `KULE_BROWSER_RUNNER_IMAGE` in `.env` if it is not
+   `ghcr.io/onurkacmaz/kule-browser-runner:latest`.
+3. Add to `.env`: `BROWSER_RUNNER_TOKEN` (a long random secret) and
+   `BROWSER_RUNNER_URL=http://browser-runner:8085`.
+4. Start the services: `docker compose -f compose.prod.yaml --profile browser up -d browser-runner queue-browser`,
+   and recreate `app` so it reads the new settings.
+5. Check it from the server (the runner publishes no port, but the host reaches its
+   fixed address): `BROWSER_RUNNER_URL=http://172.28.0.20:8085 BROWSER_RUNNER_TOKEN=<the token> ./deploy/smoke-browser-runner.sh`
+   loads a public page and asserts the cloud metadata address is refused.
+
+A browser monitor that fails while the runner is down is recorded as `unknown`
 (never as the customer's site being down; the operators' logs get the error
 after two consecutive unreachable checks).
 
