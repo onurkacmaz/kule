@@ -39,6 +39,7 @@ use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvid
 use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelServiceProvider;
 use Features\Monitoring\GetNotificationChannels\Providers\GetNotificationChannelsServiceProvider;
 use Features\Monitoring\GetOnCallSchedule\Providers\GetOnCallScheduleServiceProvider;
+use Features\Monitoring\GetOnCallScheduleIcal\Providers\GetOnCallScheduleIcalServiceProvider;
 use Features\Monitoring\GetOnCallSchedules\Providers\GetOnCallSchedulesServiceProvider;
 use Features\Monitoring\GetSlaReport\Providers\GetSlaReportServiceProvider;
 use Features\Monitoring\ImportMonitors\Providers\ImportMonitorsServiceProvider;
@@ -155,6 +156,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(DeleteMaintenanceWindowServiceProvider::class);
         $this->app->register(GetOnCallSchedulesServiceProvider::class);
         $this->app->register(GetOnCallScheduleServiceProvider::class);
+        $this->app->register(GetOnCallScheduleIcalServiceProvider::class);
         $this->app->register(CreateOnCallScheduleServiceProvider::class);
         $this->app->register(UpdateOnCallScheduleServiceProvider::class);
         $this->app->register(RotateOnCallIcalTokenServiceProvider::class);
