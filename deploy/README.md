@@ -7,7 +7,32 @@ Internet -> caddy (80/443)
               |- API_HOST        -> app (php-fpm), webhooks, heartbeat pings and /up only
               |- FE_HOSTS        -> web (Next.js)
               '- anything else   -> web, certificate on demand (customer custom domains)
+
+internal Docker network: app, queue, queue-browser, scheduler, web, postgres,
+                          browser-runner (no published port; only Laravel talks to it)
 ```
+
+Browser (Playwright) checks: the `browser-runner` container (built from
+`browser-runner/` in this repository, pushed as
+`ghcr.io/onurkacmaz/kule-browser-runner`) runs headless Chromium for `type=browser`
+monitors. It answers `POST /run` to the Laravel containers only, authenticated
+by the shared `BROWSER_RUNNER_TOKEN`, and its checks run on the
+`checks-browser` queue (the `queue-browser` worker) so a slow page load never
+delays an HTTP check. Two independent SSRF layers keep customer pages from
+reaching anything but the public internet: the runner's own network guard
+(every request, redirects and subresources included) and the host firewall
+rules `server-setup.sh` installs in `DOCKER-USER`, which deny the runner's
+egress to RFC 1918, link-local and metadata ranges by its fixed address
+(172.28.0.20). After deploying or upgrading the runner:
+
+```bash
+BROWSER_RUNNER_TOKEN="$DB-free secret from .env" ./deploy/smoke-browser-runner.sh
+```
+
+loads a public page and asserts the cloud metadata address is refused. A
+browser monitor that fails while the runner is down is recorded as `unknown`
+(never as the customer's site being down; the operators' logs get the error
+after two consecutive unreachable checks).
 
 ## Files
 
@@ -17,8 +42,9 @@ Internet -> caddy (80/443)
 | `Caddyfile` | proxy and on-demand TLS |
 | `.env.prod.example` | template for `/opt/kule/.env` (API + compose) |
 | `web.env.example` | template for `/opt/kule/web.env` (frontend runtime) |
-| `server-setup.sh` | one-off server preparation |
+| `server-setup.sh` | one-off server preparation (incl. the browser runner egress guard) |
 | `backup.sh`, `restore-test.sh`, `cron.d/kule-backup` | nightly backup and restore check |
+| `smoke-browser-runner.sh` | browser runner smoke test: a public page loads, the metadata address does not |
 | `CUTOVER.md` | the migration from Laravel Cloud, step by step |
 
 ## Rebuilding the server from nothing

@@ -52,6 +52,16 @@ services:
       resources:
         limits: { memory: 384M }
 
+  # Browser checks are slow (a real Chromium): their own queue and worker, so
+  # they never delay an HTTP check. BROWSER_RUNNER_URL/TOKEN come from .env.
+  queue-browser:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "--queue=checks-browser", "--tries=1", "--max-time=3600", "--sleep=3"]
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits: { memory: 384M }
+
   scheduler:
     <<: *api
     command: ["php", "artisan", "schedule:work"]
@@ -59,6 +69,22 @@ services:
     deploy:
       resources:
         limits: { memory: 256M }
+
+  # Headless Chromium for browser monitors. No published port: only the Laravel
+  # network reaches it, with the shared bearer token. Fixed address, because
+  # the host firewall (DOCKER-USER, see server-setup.sh) blocks its egress to
+  # private and metadata ranges by source address.
+  browser-runner:
+    image: ${KULE_BROWSER_RUNNER_IMAGE:-ghcr.io/onurkacmaz/kule-browser-runner:latest}
+    restart: unless-stopped
+    environment:
+      BROWSER_RUNNER_TOKEN: ${BROWSER_RUNNER_TOKEN:?set BROWSER_RUNNER_TOKEN in .env}
+    networks:
+      internal:
+        ipv4_address: 172.28.0.20
+    deploy:
+      resources:
+        limits: { memory: 1G }
 
   web:
     image: ${KULE_WEB_IMAGE:-ghcr.io/onurkacmaz/kule-web:latest}

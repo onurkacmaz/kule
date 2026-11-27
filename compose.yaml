@@ -25,6 +25,19 @@ services:
             - pgsql
             - redis
             - rabbitmq
+    browser-runner:
+        build:
+            context: ./browser-runner
+            dockerfile: Dockerfile
+        image: sail-8.4/browser-runner
+        environment:
+            BROWSER_RUNNER_TOKEN: '${BROWSER_RUNNER_TOKEN:-dev-token}'
+            # Opt-in escape hatch for local development against fixture servers.
+            BROWSER_ALLOW_PRIVATE: '${BROWSER_ALLOW_PRIVATE:-0}'
+        ports:
+            - '${BROWSER_RUNNER_PORT:-8085}:8085'
+        networks:
+            - sail
     pgsql:
         image: 'postgres:17-alpine'
         ports:
