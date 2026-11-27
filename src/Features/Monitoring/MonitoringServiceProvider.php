@@ -72,6 +72,7 @@ use Features\Monitoring\Shared\Listeners\ReconcileMonitorsWithPlan;
 use Features\Monitoring\Shared\Listeners\RetireMonitorsOfDeletedOrganization;
 use Features\Monitoring\Shared\Listeners\RouteMonitorAlerts;
 use Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications;
+use Features\Monitoring\Shared\Support\WebPushClient;
 use Features\Monitoring\TestNotificationChannel\Providers\TestNotificationChannelServiceProvider;
 use Features\Monitoring\UpdateEscalationPolicy\Providers\UpdateEscalationPolicyServiceProvider;
 use Features\Monitoring\UpdateMaintenanceWindow\Providers\UpdateMaintenanceWindowServiceProvider;
@@ -90,6 +91,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Minishlink\WebPush\WebPush;
 
 /**
  * Uptime monitoring: monitors, checks, heartbeats and incidents.
@@ -119,7 +121,12 @@ class MonitoringServiceProvider extends ServiceProvider
             'maintenanceWindow' => self::UUID_PATTERN,
             'onCallSchedule' => self::UUID_PATTERN,
             'escalationPolicy' => self::UUID_PATTERN,
+            'pushSubscription' => self::UUID_PATTERN,
         ]);
+
+        // The Web Push sender of the push channel driver, bound so the tests
+        // can swap it out.
+        $this->app->bind(WebPush::class, fn () => WebPushClient::make());
 
         $this->app->tag([MonitoringDataExporter::class], UserDataExporter::CONTRIBUTORS);
         $this->app->tag([MonitoringSeeder::class], DatabaseSeeder::MODULE_SEEDERS);

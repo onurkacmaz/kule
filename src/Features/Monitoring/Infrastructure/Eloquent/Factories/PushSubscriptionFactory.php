@@ -16,7 +16,8 @@ class PushSubscriptionFactory extends Factory
 
     public function definition(): array
     {
-        $endpoint = 'https://fcm.googleapis.com/fcm/send/0:'.str_repeat('a', 20);
+        // A fresh endpoint per device: the hash of it is unique per organization.
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/0:'.str_repeat('a', 12).bin2hex(random_bytes(12));
 
         return [
             'user_id' => User::factory(),
