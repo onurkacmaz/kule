@@ -2,7 +2,6 @@
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\MonitorType;
-use Features\Monitoring\Shared\Jobs\CheckMonitorJob;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
