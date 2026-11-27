@@ -3,7 +3,6 @@
 namespace Features\Monitoring\Shared\Support\Ai;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
-use Illuminate\Support\Facades\Log;
 
 final class IncidentSummarizer
 {
@@ -26,9 +25,6 @@ final class IncidentSummarizer
             if (! empty($check['error'])) {
                 $errors[] = (string) $check['error'];
             }
-        }
-        foreach ($context['timeline'] ?? [] as $point) {
-            // timeline points carry no error text
         }
 
         $system = str_replace('{locale}', $locale, (string) file_get_contents(__DIR__.'/prompts/incident-summary.v1.txt'));

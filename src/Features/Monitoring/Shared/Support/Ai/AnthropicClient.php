@@ -3,9 +3,7 @@
 namespace Features\Monitoring\Shared\Support\Ai;
 
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -39,7 +37,7 @@ final class AnthropicClient
             ])
                 ->timeout(45)
                 ->connectTimeout(10)
-                ->retry(1, 250, function ($exception): bool {
+                ->retry(2, 250, function ($exception): bool {
                     if ($exception instanceof ConnectionException) {
                         return true;
                     }

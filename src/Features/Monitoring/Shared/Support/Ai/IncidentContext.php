@@ -228,8 +228,24 @@ final class IncidentContext
             'status' => $check->status instanceof \BackedEnum ? $check->status->value : (string) $check->status,
             'status_code' => $check->status_code,
             'response_time_ms' => $check->response_time_ms,
-            'error' => $check->error !== null ? self::truncate((string) $check->error, 200) : null,
+            'error' => $check->error !== null ? self::truncate(self::scrub((string) $check->error), 200) : null,
         ];
+    }
+
+    /**
+     * Error strings often echo the address that failed: drop credentials, paths and query strings from them.
+     */
+    private static function scrub(string $error): string
+    {
+        return (string) preg_replace_callback(
+            '#https?://[^\s"\'<>]+#i',
+            function (array $match): string {
+                $parts = parse_url($match[0]);
+
+                return ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '[host]');
+            },
+            $error,
+        );
     }
 
     private static function truncate(string $value, int $limit): string

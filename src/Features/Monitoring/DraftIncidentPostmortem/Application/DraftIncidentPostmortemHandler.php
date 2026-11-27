@@ -3,6 +3,7 @@
 namespace Features\Monitoring\DraftIncidentPostmortem\Application;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
+use Features\Monitoring\Shared\Support\Ai\AiUnavailable;
 use Features\Monitoring\Shared\Support\Ai\IncidentDraft;
 use Features\Monitoring\Shared\Support\Ai\IncidentSummarizer;
 use Features\Monitoring\Shared\Support\Ai\QuotaExceededException;
@@ -23,30 +24,33 @@ class DraftIncidentPostmortemHandler
             throw new \InvalidArgumentException('AI incident summary is not included in your plan.');
         }
 
-        $limit = (int) config('monitoring.ai.daily_limit', 20);
-        $key = 'monitoring:ai-incident-drafts:'.$organization->id.':'.now()->toDateString();
-        $ttl = now()->endOfDay();
-
-        if (! Cache::has($key)) {
-            Cache::put($key, 0, $ttl);
-        }
-
-        $count = (int) Cache::increment($key);
-
-        if ($count > $limit) {
-            Cache::decrement($key);
-
-            throw new QuotaExceededException('You have reached the daily limit for AI drafts.');
-        }
-
+        // A missing or foreign incident must not use up the daily quota.
         /** @var Incident $incident */
         $incident = Incident::query()
             ->forOrganization($organization->id)
             ->with(['monitor', 'updates.author', 'acknowledger'])
             ->findOrFail($command->incidentId);
 
+        $limit = (int) config('monitoring.ai.daily_limit', 20);
+        $key = 'monitoring:ai-incident-drafts:'.$organization->id.':'.now()->toDateString();
+
+        Cache::add($key, 0, now()->endOfDay());
+
+        if ((int) Cache::increment($key) > $limit) {
+            Cache::decrement($key);
+
+            throw new QuotaExceededException('You have reached the daily limit for AI drafts.');
+        }
+
         $locale = (new OrganizationPreferences($organization))->locale();
 
-        return $this->summarizer->draft($incident, $locale);
+        try {
+            return $this->summarizer->draft($incident, $locale);
+        } catch (AiUnavailable $exception) {
+            // The provider failed, so the draft does not count against the day.
+            Cache::decrement($key);
+
+            throw $exception;
+        }
     }
 }

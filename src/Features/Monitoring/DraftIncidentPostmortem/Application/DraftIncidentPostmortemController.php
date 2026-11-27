@@ -6,7 +6,9 @@ use Dedoc\Scramble\Attributes\Group;
 use Features\Monitoring\Shared\Support\Ai\AiUnavailable;
 use Features\Monitoring\Shared\Support\Ai\QuotaExceededException;
 use Features\Monitoring\Shared\Support\MonitoringLimits;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 use Infrastructure\Http\ApiError;
 use Infrastructure\Tenant\TenantContext;
 use InvalidArgumentException;
@@ -42,12 +44,12 @@ class DraftIncidentPostmortemController
         } catch (QuotaExceededException $e) {
             return ApiError::make($e->getMessage(), 429);
         } catch (AiUnavailable $e) {
-            \Illuminate\Support\Facades\Log::error('AI draft failed', ['error' => $e->getMessage()]);
+            Log::error('AI draft failed', ['error' => $e->getMessage()]);
 
             return ApiError::make(__('Unable to generate a draft right now.'), 502);
         } catch (InvalidArgumentException $e) {
             return ApiError::make($e->getMessage(), 403);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        } catch (ModelNotFoundException $e) {
             return ApiError::make(__('Incident not found.'), 404);
         }
 
