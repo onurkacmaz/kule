@@ -4,6 +4,7 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Support\CheckResult;
 use Features\Monitoring\Shared\Support\MonitorProbe;
 use Features\Monitoring\Shared\Support\NetworkProbe;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 // No database on purpose: these tests fork a fake server, and a forked child that exits closes the
@@ -171,6 +172,10 @@ it('routes smtp and udp monitors through the network probe', function (): void {
 
     $probe = app(MonitorProbe::class);
 
-    expect($probe->probe(Monitor::factory()->make(['type' => 'smtp', 'host' => 'smtp.test', 'port' => 25]))->responseTimeMs)->toBe(15)
-        ->and($probe->probe(Monitor::factory()->make(['type' => 'udp', 'host' => 'udp.test', 'port' => 53]))->responseTimeMs)->toBe(16);
+    // A fixed organization id: left to itself the factory inserts an organization even for make(), and
+    // without RefreshDatabase that row would stay behind and break other tests that count organizations.
+    $organizationId = (string) Str::uuid();
+
+    expect($probe->probe(Monitor::factory()->make(['organization_id' => $organizationId, 'type' => 'smtp', 'host' => 'smtp.test', 'port' => 25]))->responseTimeMs)->toBe(15)
+        ->and($probe->probe(Monitor::factory()->make(['organization_id' => $organizationId, 'type' => 'udp', 'host' => 'udp.test', 'port' => 53]))->responseTimeMs)->toBe(16);
 });
