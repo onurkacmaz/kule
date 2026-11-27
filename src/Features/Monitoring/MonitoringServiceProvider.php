@@ -51,6 +51,7 @@ use Features\Monitoring\PublishPostmortem\Providers\PublishPostmortemServiceProv
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
 use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
+use Features\Monitoring\RotateOnCallIcalToken\Providers\RotateOnCallIcalTokenServiceProvider;
 use Features\Monitoring\Shared\Commands\CheckExpirations;
 use Features\Monitoring\Shared\Commands\DetectSlowdowns;
 use Features\Monitoring\Shared\Commands\DiagnosePing;
@@ -156,6 +157,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(GetOnCallScheduleServiceProvider::class);
         $this->app->register(CreateOnCallScheduleServiceProvider::class);
         $this->app->register(UpdateOnCallScheduleServiceProvider::class);
+        $this->app->register(RotateOnCallIcalTokenServiceProvider::class);
         $this->app->register(DeleteOnCallScheduleServiceProvider::class);
         $this->app->register(CreateOnCallOverrideServiceProvider::class);
         $this->app->register(DeleteOnCallOverrideServiceProvider::class);
