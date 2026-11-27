@@ -1,0 +1,12 @@
+{
+  "alert_id": 1234,
+  "alert_title": "[Recovered] CPU too high",
+  "alert_body": "avg(last_5m):avg:system.cpu.user{host:web-01} > 90",
+  "alert_transition": "Recovered",
+  "status": "Recovered",
+  "event_type": "query_alert_monitor",
+  "priority": "P1",
+  "host": "web-01",
+  "link": "https://app.datadoghq.com/monitors/1234",
+  "date": 1406662673000
+}

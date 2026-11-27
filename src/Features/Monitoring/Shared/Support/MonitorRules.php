@@ -25,6 +25,7 @@ final class MonitorRules
     {
         $required = $creating ? 'required' : 'sometimes';
         $isHeartbeat = $type === MonitorType::HEARTBEAT;
+        $isInbound = $type === MonitorType::INBOUND;
         $isHttp = $type === null || $type === MonitorType::HTTP;
         $isApiFlow = $type === MonitorType::API_FLOW;
 
@@ -97,7 +98,12 @@ final class MonitorRules
             $rules['heartbeat_max_duration_seconds'] = ['sometimes', 'nullable', 'integer', 'between:1,86400'];
         }
 
-        if ($isHttp && ! $isHeartbeat) {
+        if ($isInbound) {
+            $rules['inbound_provider'] = [$required, Rule::in(['sentry', 'grafana', 'datadog', 'generic'])];
+            $rules['inbound_secret'] = ['sometimes', 'nullable', 'string', 'max:255'];
+        }
+
+        if ($isHttp && ! $isHeartbeat && ! $isInbound) {
             $rules['url'] = [$required, 'string', 'url:http,https', 'max:2048', new SafeUrl];
             $rules['method'] = ['sometimes', Rule::in(self::METHODS)];
             // Null turns the expiration checks off.

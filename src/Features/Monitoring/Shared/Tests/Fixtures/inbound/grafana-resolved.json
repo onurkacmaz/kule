@@ -1,0 +1,28 @@
+{
+  "receiver": "Kule",
+  "status": "resolved",
+  "orgId": 1,
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "High memory usage",
+        "zone": "us-1"
+      },
+      "annotations": {
+        "description": "Memory usage is back to normal"
+      },
+      "startsAt": "2021-10-12T09:51:03.157076+02:00",
+      "endsAt": "2021-10-12T10:01:03.157076+02:00",
+      "generatorURL": "https://grafana.example.com/alerting/1afz29v7z/edit",
+      "fingerprint": "c6eadffa33fcdf37"
+    }
+  ],
+  "groupLabels": {},
+  "commonLabels": {},
+  "commonAnnotations": {},
+  "externalURL": "https://grafana.example.com/",
+  "version": "1",
+  "groupKey": "{}:{}",
+  "truncatedAlerts": 0
+}

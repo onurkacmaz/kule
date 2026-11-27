@@ -46,6 +46,7 @@ class MonitorResource extends JsonResource
     public function toArray(Request $request): array
     {
         $isHeartbeat = $this->isHeartbeat();
+        $isInbound = $this->isInbound();
 
         return [
             'id' => $this->id,
@@ -107,6 +108,13 @@ class MonitorResource extends JsonResource
                     'exit_code' => $this->runIsInProgress() ? null : $this->last_run_exit_code,
                 ],
             ]),
+            'inbound' => $this->when($isInbound, fn () => [
+                'url' => $this->inboundUrl(),
+                'provider' => $this->inbound_provider,
+                // The secret is write-only: only whether one is set is shown.
+                'secret_set' => $this->inbound_secret !== null,
+                'allowed_ips' => $this->allowed_ips ?? [],
+            ]),
             'certificate' => $this->when($this->isHttps(), fn () => [
                 'alert_days' => $this->certificate_alert_days,
                 'expires_at' => $this->certificate_expires_at,
@@ -123,11 +131,11 @@ class MonitorResource extends JsonResource
                 'checked_at' => $this->domain_checked_at,
                 'error' => $this->domain_error === null ? null : __($this->domain_error),
             ]),
-            'regions' => $this->when(! $isHeartbeat, fn () => $this->regions),
+            'regions' => $this->when(! $isHeartbeat && ! $isInbound, fn () => $this->regions),
             'escalation_policy_id' => $this->escalation_policy_id,
             'parent_monitor_id' => $this->parent_monitor_id,
             'flapping_since' => $this->flapping_since,
-            'slowdown_alerts' => $this->when(! $isHeartbeat, fn () => (bool) $this->slowdown_alerts),
+            'slowdown_alerts' => $this->when(! $isHeartbeat && ! $isInbound, fn () => (bool) $this->slowdown_alerts),
             'tags' => $this->tags ?? [],
             'slo_target' => $this->slo_target === null ? null : (float) $this->slo_target,
             'notification_channel_ids' => $this->whenLoaded('notificationChannels', fn () => $this->notificationChannels->pluck('id')->values()),

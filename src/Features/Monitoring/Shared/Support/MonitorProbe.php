@@ -6,6 +6,7 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Support\ApiFlow\ApiFlowRunner;
 use Illuminate\Http\Client\Response;
+use LogicException;
 
 /**
  * Performs one check of a monitor.
@@ -30,6 +31,8 @@ class MonitorProbe
             MonitorType::PING => $this->network->ping((string) $monitor->host, $monitor->timeout_seconds),
             MonitorType::DNS => $this->network->dns((string) $monitor->host, $monitor->dns_record_type ?? 'A', $monitor->dns_expected_value),
             MonitorType::HTTP => $this->request($monitor),
+            // Alerts push results to the receiver; there is nothing to probe.
+            MonitorType::INBOUND => throw new LogicException('Inbound monitors are not actively probed.'),
             MonitorType::API_FLOW => $this->apiFlowRunner->run($monitor),
         };
     }

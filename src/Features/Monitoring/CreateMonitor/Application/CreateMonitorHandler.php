@@ -21,6 +21,7 @@ class CreateMonitorHandler
     {
         $limits = new MonitoringLimits($command->organization);
         $isHeartbeat = $command->type === MonitorType::HEARTBEAT;
+        $isInbound = $command->type === MonitorType::INBOUND;
 
         if ($isHeartbeat && ! $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS)) {
             throw new InvalidArgumentException('Heartbeat monitors are not included in your plan.', 402);
@@ -44,12 +45,20 @@ class CreateMonitorHandler
                 ?? max((int) config('monitoring.defaults.min_interval_seconds', 300), $limits->minIntervalSeconds()),
         ]);
 
-        if ($isHeartbeat) {
+        if ($isHeartbeat || $isInbound) {
             $monitor->url = null;
-            $monitor->heartbeat_token = Str::random(48);
-            // A missed ping is already a failure; do not wait for a second one.
+            // A missed ping or a firing alert is already a failure; do not wait
+            // for a second one.
             $monitor->failure_threshold = $command->attributes['failure_threshold'] ?? 1;
-            $monitor->next_check_at = $monitor->nextCheckFrom(now());
+
+            if ($isHeartbeat) {
+                $monitor->heartbeat_token = Str::random(48);
+                $monitor->next_check_at = $monitor->nextCheckFrom(now());
+            } else {
+                $monitor->inbound_token = Str::random(64);
+                // Alerts push their own results; nothing polls this monitor.
+                $monitor->next_check_at = null;
+            }
         } else {
             if (! in_array($command->type, [MonitorType::HTTP, MonitorType::HEARTBEAT], true)) {
                 $monitor->url = null;

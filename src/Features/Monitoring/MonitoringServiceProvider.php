@@ -52,6 +52,7 @@ use Features\Monitoring\PauseMonitor\Providers\PauseMonitorServiceProvider;
 use Features\Monitoring\PostIncidentUpdate\Providers\PostIncidentUpdateServiceProvider;
 use Features\Monitoring\PublishPostmortem\Providers\PublishPostmortemServiceProvider;
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
+use Features\Monitoring\ReceiveInboundAlert\Providers\ReceiveInboundAlertServiceProvider;
 use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
 use Features\Monitoring\RotateOnCallIcalToken\Providers\RotateOnCallIcalTokenServiceProvider;
@@ -136,6 +137,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(GetMonitorChecksServiceProvider::class);
         $this->app->register(GetMonitorUptimeServiceProvider::class);
         $this->app->register(ReceiveHeartbeatServiceProvider::class);
+        $this->app->register(ReceiveInboundAlertServiceProvider::class);
         $this->app->register(GetIncidentsServiceProvider::class);
         $this->app->register(GetIncidentServiceProvider::class);
         $this->app->register(AcknowledgeIncidentServiceProvider::class);
@@ -245,6 +247,13 @@ class MonitoringServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(30)->by('heartbeat:token:'.$request->route('token')),
                 Limit::perMinute(300)->by('heartbeat:ip:'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('inbound', function (Request $request) {
+            return [
+                Limit::perMinute(30)->by('inbound:token:'.$request->route('token')),
+                Limit::perMinute(300)->by('inbound:ip:'.$request->ip()),
             ];
         });
 
