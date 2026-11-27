@@ -4,10 +4,11 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Support\CheckResult;
 use Features\Monitoring\Shared\Support\MonitorProbe;
 use Features\Monitoring\Shared\Support\NetworkProbe;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-uses(TestCase::class, RefreshDatabase::class);
+// No database on purpose: these tests fork a fake server, and a forked child that exits closes the
+// database connection it inherited, which breaks the parent's transaction on PostgreSQL (as in CI).
+uses(TestCase::class);
 
 function loopbackNetworkProbe(): NetworkProbe
 {
