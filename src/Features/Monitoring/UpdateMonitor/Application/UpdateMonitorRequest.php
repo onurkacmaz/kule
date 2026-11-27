@@ -37,6 +37,47 @@ class UpdateMonitorRequest extends FormRequest
     }
 
     /**
+     * A secret fill's value is write-only: the form never receives it, so a
+     * blank value on update means "keep what is saved" rather than a new value.
+     */
+    protected function prepareForValidation(): void
+    {
+        $organizationId = TenantContext::getOrganizationId();
+        $monitorId = $this->route('monitor');
+        $monitor = $organizationId && is_string($monitorId)
+            ? Monitor::query()->forOrganization($organizationId)->find($monitorId)
+            : null;
+
+        if (! $monitor?->isBrowser() || ! is_array($steps = $this->input('browser_steps'))) {
+            return;
+        }
+
+        foreach ($steps as $index => $step) {
+            if (! is_array($step)
+                || ($step['type'] ?? null) !== 'fill'
+                || ($step['secret'] ?? false) !== true
+                // Empty strings are converted to null before validation.
+                || ! in_array($step['value'] ?? null, ['', null], true)) {
+                continue;
+            }
+
+            $saved = collect((array) $monitor->browser_steps)->first(
+                fn (mixed $old): bool => is_array($old)
+                    && ($old['type'] ?? null) === 'fill'
+                    && ($old['secret'] ?? false) === true
+                    && ($old['selector'] ?? null) === ($step['selector'] ?? null)
+                    && filled($old['value'] ?? null),
+            );
+
+            if ($saved !== null) {
+                $steps[$index]['value'] = $saved['value'];
+            }
+        }
+
+        $this->merge(['browser_steps' => $steps]);
+    }
+
+    /**
      * @return array<string, string>
      */
     public function messages(): array
