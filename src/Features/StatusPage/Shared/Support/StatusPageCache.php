@@ -25,10 +25,22 @@ final class StatusPageCache
         );
     }
 
+    public static function rememberFeed(StatusPage $page, Closure $build): string
+    {
+        return CacheService::remember(
+            self::key($page->id).':feed',
+            $build,
+            (int) config('monitoring.status_page_cache_seconds', 30),
+        );
+    }
+
     public static function forget(string $statusPageId): void
     {
         // After the commit, so that a request in between cannot cache the old data again.
-        DB::afterCommit(fn () => CacheService::forget(self::key($statusPageId)));
+        DB::afterCommit(function () use ($statusPageId): void {
+            CacheService::forget(self::key($statusPageId));
+            CacheService::forget(self::key($statusPageId).':feed');
+        });
     }
 
     public static function forgetForMonitor(string $monitorId): void

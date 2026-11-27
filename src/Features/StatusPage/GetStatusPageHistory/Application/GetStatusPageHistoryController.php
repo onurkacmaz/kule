@@ -4,10 +4,10 @@ namespace Features\StatusPage\GetStatusPageHistory\Application;
 
 use App\Models\Organization;
 use Dedoc\Scramble\Attributes\Group;
-use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Features\StatusPage\Shared\Support\PublicStatusPageAccess;
 use Features\StatusPage\Shared\Support\PublicStatusPageBuilder;
+use Features\StatusPage\Shared\Support\StatusPageHistory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -30,13 +30,8 @@ class GetStatusPageHistoryController
         PublicStatusPageAccess::ensureAllowed($page, $request->header(PublicStatusPageAccess::TOKEN_HEADER));
 
         $preferences = new OrganizationPreferences(Organization::query()->findOrFail($page->organization_id));
-        $names = $page->monitors()->withoutOrganization()->withTrashed()->pluck('monitors.name', 'monitors.id');
-        $incidents = Incident::query()
-            ->withoutOrganization()
-            ->whereIn('monitor_id', $names->keys())
-            ->with(['updates' => fn ($query) => $query->withoutOrganization()])
-            ->latest('started_at')
-            ->paginate(self::PER_PAGE);
+        $names = StatusPageHistory::monitorNames($page);
+        $incidents = StatusPageHistory::incidents($page, $names)->paginate(self::PER_PAGE);
 
         return response()->json([
             'status' => 'success',
