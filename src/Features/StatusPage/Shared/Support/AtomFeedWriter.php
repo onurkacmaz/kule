@@ -36,6 +36,9 @@ final class AtomFeedWriter
         self::link($xml, $selfUrl, 'self', 'application/atom+xml');
         self::link($xml, $siteUrl, 'alternate');
         $xml->writeElement('updated', self::date($updated));
+        $xml->startElement('author');
+        $xml->writeElement('name', $title);
+        $xml->endElement();
 
         foreach ($entries as $entry) {
             $xml->startElement('entry');

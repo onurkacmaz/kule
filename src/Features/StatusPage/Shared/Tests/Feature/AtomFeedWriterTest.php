@@ -48,7 +48,8 @@ it('renders an empty feed with no entries and a stable updated date', function (
     expect($first)->toBe($second)
         ->and($feed->entry)->toHaveCount(0)
         ->and((string) $feed->updated)->toBe('1970-01-01T00:00:00Z')
-        ->and((string) $feed->id)->toBe('https://status.example.com');
+        ->and((string) $feed->id)->toBe('https://status.example.com')
+        ->and((string) $feed->author->name)->toBe('Acme Status');
 });
 
 it('keeps entry ids stable when titles and update dates change', function (): void {

@@ -16,6 +16,7 @@ use Features\StatusPage\GetPublicStatusPage\Providers\GetPublicStatusPageService
 use Features\StatusPage\GetPublicStatusPageByDomain\Providers\GetPublicStatusPageByDomainServiceProvider;
 use Features\StatusPage\GetStatusPage\Providers\GetStatusPageServiceProvider;
 use Features\StatusPage\GetStatusPageBadge\Providers\GetStatusPageBadgeServiceProvider;
+use Features\StatusPage\GetStatusPageFeed\Providers\GetStatusPageFeedServiceProvider;
 use Features\StatusPage\GetStatusPageHistory\Providers\GetStatusPageHistoryServiceProvider;
 use Features\StatusPage\GetStatusPages\Providers\GetStatusPagesServiceProvider;
 use Features\StatusPage\GetStatusPageSubscribers\Providers\GetStatusPageSubscribersServiceProvider;
@@ -72,6 +73,7 @@ class StatusPageServiceProvider extends ServiceProvider
         $this->app->register(DeleteStatusPageServiceProvider::class);
         $this->app->register(GetPublicStatusPageServiceProvider::class);
         $this->app->register(GetStatusPageHistoryServiceProvider::class);
+        $this->app->register(GetStatusPageFeedServiceProvider::class);
         $this->app->register(GetPublicStatusPageByDomainServiceProvider::class);
         $this->app->register(SetCustomDomainServiceProvider::class);
         $this->app->register(RemoveCustomDomainServiceProvider::class);
