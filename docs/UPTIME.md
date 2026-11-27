@@ -6,7 +6,7 @@ It adds two modules and leaves the boilerplate's own code untouched:
 
 | Module | What it does |
 |--------|--------------|
-| `src/Features/Monitoring` | HTTP and heartbeat monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
+| `src/Features/Monitoring` | HTTP, heartbeat, TCP, DNS, ping, SMTP, UDP and gRPC monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
 | `src/Features/StatusPage` | Public status pages built from the organization's monitors |
 
 Both follow the boilerplate's vertical slice layout
@@ -162,6 +162,19 @@ curl -X POST http://localhost/api/v1/monitors \
   the `ping` executable. The type is only offered when one of them works
   (`ping_available` in `/api/v1/monitoring/usage`); `php artisan
   monitors:diagnose-ping` shows which, on the server it runs on.
+- **SMTP** monitors (`type=smtp`) connect to public `host` and `port` (default
+  25), read the greeting and complete an EHLO handshake. `smtp_security` accepts
+  `none`, `starttls` (the default, usually port 25 or 587) and `tls` (usually
+  port 465). **UDP** monitors (`type=udp`) send `udp_payload` as hex bytes to
+  public `host` and `port`; with `udp_expect`, the reply must contain those hex
+  bytes, and without it an ICMP error fails the check but no reply is required.
+  **gRPC** monitors (`type=grpc`) call the standard health service on public
+  `host` and `port`; `grpc_service` overrides the service name and `grpc_tls`
+  (default `true`) selects TLS.
+- Monitor responses include nested `smtp`, `udp` and `grpc` objects with the
+  settings of those types. `GET /api/v1/monitoring/usage` reports
+  `available_types`, so the form only offers the types the plan and the server
+  allow.
 - **Heartbeat** monitors (`type=heartbeat`, Pro) wait for a request on their
   `heartbeat.url` every `interval_seconds`, plus `heartbeat_grace_seconds`.
   `allowed_ips` restricts the senders (addresses or CIDR ranges). A job can

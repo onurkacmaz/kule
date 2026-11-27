@@ -18,7 +18,8 @@ it('creates smtp monitor', function (): void {
         'type' => 'smtp',
         'host' => '203.0.113.25',
     ])->assertCreated()
-        ->assertJsonPath('data.type', 'smtp');
+        ->assertJsonPath('data.type', 'smtp')
+        ->assertJsonPath('data.smtp', ['host' => '203.0.113.25', 'port' => 25, 'security' => 'starttls']);
 
     $monitor = Monitor::query()->withoutOrganization()->findOrFail($response->json('data.id'));
 
@@ -39,6 +40,18 @@ it('udp payload must be hex', function (string $payload): void {
         ->assertJsonValidationErrors(['udp_payload']);
 })->with(['not-hex', 'abc']);
 
+it('creates udp monitor with hex options', function (): void {
+    ($this->api)()->postJson('/api/v1/monitors', [
+        'name' => 'DNS over UDP',
+        'type' => 'udp',
+        'host' => '203.0.113.53',
+        'port' => 53,
+        'udp_payload' => '0a0b',
+        'udp_expect' => null,
+    ])->assertCreated()
+        ->assertJsonPath('data.udp', ['host' => '203.0.113.53', 'port' => 53, 'payload' => '0a0b', 'expect' => null]);
+});
+
 it('private host is rejected for each type', function (string $type): void {
     ($this->api)()->postJson('/api/v1/monitors', [
         'name' => 'Internal service',
@@ -58,7 +71,8 @@ it('grpc service is optional', function (): void {
         'host' => '203.0.113.51',
         'port' => 50051,
     ])->assertCreated()
-        ->assertJsonPath('data.type', 'grpc');
+        ->assertJsonPath('data.type', 'grpc')
+        ->assertJsonPath('data.grpc', ['host' => '203.0.113.51', 'port' => 50051, 'service' => null, 'tls' => true]);
 
     $monitor = Monitor::query()->withoutOrganization()->findOrFail($response->json('data.id'));
 

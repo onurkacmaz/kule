@@ -21,7 +21,8 @@ class CreateMonitorController
      * HTTP monitors request `url` every `interval_seconds`. Heartbeat monitors
      * (`type=heartbeat`, Pro plans) expect a request on their heartbeat URL
      * instead. The minimum interval and the number of monitors depend on the
-     * organization's plan.
+     * organization's plan. UDP checks without `udp_expect` are up when the
+     * datagram can be sent and no ICMP error arrives; a reply is not required.
      */
     public function __invoke(CreateMonitorRequest $request, CreateMonitorHandler $handler): JsonResponse
     {
