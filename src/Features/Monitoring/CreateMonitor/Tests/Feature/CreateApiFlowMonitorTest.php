@@ -48,9 +48,12 @@ beforeEach(function (): void {
 });
 
 it('creates an encrypted api flow monitor on a Pro plan', function (): void {
-    $response = ($this->api)()->postJson('/api/v1/monitors', apiFlowPayload())
+    $response = ($this->api)()->postJson('/api/v1/monitors', apiFlowPayload(['degraded_threshold_ms' => 1500]))
         ->assertCreated()
-        ->assertJsonPath('data.type', 'api_flow');
+        ->assertJsonPath('data.type', 'api_flow')
+        ->assertJsonPath('data.degraded_threshold_ms', 1500)
+        ->assertJsonPath('data.steps.0.name', 'Login')
+        ->assertJsonPath('data.steps.0.extract.0', ['name' => 'token', 'from' => 'json', 'path' => '$.token']);
 
     $monitor = Monitor::query()->withoutOrganization()->findOrFail($response->json('data.id'));
     $stored = DB::table('monitors')->where('id', $monitor->id)->value('steps');
@@ -94,6 +97,21 @@ it('rejects variables in the URL scheme or host', function (string $url): void {
 })->with([
     'https://{{host}}/profile',
 ]);
+
+it('requires a property for json and header assertions', function (): void {
+    ($this->api)()->postJson('/api/v1/monitors', apiFlowPayload([
+        'steps' => [
+            [
+                'name' => 'Check response',
+                'method' => 'GET',
+                'url' => 'https://api.example.com/health',
+                'assertions' => [
+                    ['source' => 'json', 'comparison' => 'equals', 'target' => 'ok'],
+                ],
+            ],
+        ],
+    ]))->assertUnprocessable()->assertJsonValidationErrors('steps.0.assertions.0.property');
+});
 
 it('allows variables in the URL path and query', function (): void {
     ($this->api)()->postJson('/api/v1/monitors', apiFlowPayload([

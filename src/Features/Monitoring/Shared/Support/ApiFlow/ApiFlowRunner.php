@@ -28,6 +28,7 @@ final class ApiFlowRunner
         $budgetMs = (int) $monitor->timeout_seconds * 1000;
         $startedAt = hrtime(true);
         $lastStatusCode = null;
+        $stepResults = [];
 
         foreach ($steps as $index => $step) {
             $number = $index + 1;
@@ -36,28 +37,41 @@ final class ApiFlowRunner
             $remainingMs = $budgetMs - $this->elapsed($startedAt);
 
             if ($remainingMs < 1000) {
-                return CheckResult::down("Flow timed out at step {$number} \"{$name}\".", null, $this->elapsed($startedAt));
+                $stepResults[] = $this->stepResult($name, null, 0, false);
+
+                return CheckResult::down("Flow timed out at step {$number} \"{$name}\".", null, $this->elapsed($startedAt))
+                    ->withSteps($stepResults);
             }
+
+            $stepStartedAt = hrtime(true);
 
             try {
                 $spec = $this->spec($step, $variables);
             } catch (MissingVariable|InvalidVariableValue $exception) {
-                return CheckResult::down("{$label}: {$exception->getMessage()}.", null, $this->elapsed($startedAt));
+                $stepResults[] = $this->stepResult($name, null, $this->elapsed($stepStartedAt), false);
+
+                return CheckResult::down("{$label}: {$exception->getMessage()}.", null, $this->elapsed($startedAt))
+                    ->withSteps($stepResults);
             }
 
-            $stepStartedAt = hrtime(true);
             $response = $this->client->send($spec, intdiv($remainingMs, 1000));
             $responseTimeMs = $this->elapsed($stepStartedAt);
 
             if ($response instanceof CheckResult) {
-                return CheckResult::down("{$label}: {$response->error}", null, $this->elapsed($startedAt));
+                $stepResults[] = $this->stepResult($name, null, $responseTimeMs, false);
+
+                return CheckResult::down("{$label}: {$variables->redact((string) $response->error)}", null, $this->elapsed($startedAt))
+                    ->withSteps($stepResults);
             }
 
             $lastStatusCode = $response->status();
             $failure = $this->firstFailure($step, $response, $responseTimeMs);
 
             if ($failure !== null) {
-                return $this->responseFailure($label, $failure, $lastStatusCode, $this->elapsed($startedAt), $response, $variables);
+                $stepResults[] = $this->stepResult($name, $lastStatusCode, $responseTimeMs, false);
+
+                return $this->responseFailure($label, $failure, $lastStatusCode, $this->elapsed($startedAt), $response, $variables)
+                    ->withSteps($stepResults);
             }
 
             try {
@@ -65,11 +79,16 @@ final class ApiFlowRunner
                     $variables->extract($response, $rule);
                 }
             } catch (MissingVariable $exception) {
-                return $this->responseFailure($label, $exception->getMessage().'.', $lastStatusCode, $this->elapsed($startedAt), $response, $variables);
+                $stepResults[] = $this->stepResult($name, $lastStatusCode, $responseTimeMs, false);
+
+                return $this->responseFailure($label, $exception->getMessage().'.', $lastStatusCode, $this->elapsed($startedAt), $response, $variables)
+                    ->withSteps($stepResults);
             }
+
+            $stepResults[] = $this->stepResult($name, $lastStatusCode, $responseTimeMs, true);
         }
 
-        return CheckResult::up($lastStatusCode, $this->elapsed($startedAt));
+        return CheckResult::up($lastStatusCode, $this->elapsed($startedAt))->withSteps($stepResults);
     }
 
     /** @param array<string, mixed> $step */
@@ -137,9 +156,21 @@ final class ApiFlowRunner
         VariableBag $variables,
     ): CheckResult {
         $headers = array_map(fn (array $values): string => implode(', ', $values), $response->headers());
+        $failure = $variables->redact($failure);
 
         return CheckResult::down("{$label}: {$failure}", $statusCode, $responseTimeMs)
             ->withResponse($variables->redactHeaders($headers), $variables->redact($response->body()));
+    }
+
+    /** @return array{name: string, status_code: int|null, response_time_ms: int, ok: bool} */
+    private function stepResult(string $name, ?int $statusCode, int $responseTimeMs, bool $ok): array
+    {
+        return [
+            'name' => $name,
+            'status_code' => $statusCode,
+            'response_time_ms' => $responseTimeMs,
+            'ok' => $ok,
+        ];
     }
 
     private function label(int $number, string $name): string

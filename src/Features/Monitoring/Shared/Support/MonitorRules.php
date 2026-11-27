@@ -135,7 +135,8 @@ final class MonitorRules
                 $rules['steps.*.'.$attribute] = $attributeRules;
             }
 
-            $rules['steps.*.assertions.*.target'][] = self::stepAssertionRegex();
+            $rules['steps.*.assertions.*.property'] = ['nullable', 'string', 'max:255', 'required_if:steps.*.assertions.*.source,json,header', self::stepAssertionProperty()];
+            $rules['steps.*.assertions.*.target'] = ['nullable', 'string', 'max:1000', 'required_unless:steps.*.assertions.*.comparison,exists', self::stepAssertionTarget(), self::stepAssertionRegex()];
         }
 
         return $rules;
@@ -216,6 +217,34 @@ final class MonitorRules
             if (request()->input("steps.{$step}.extract.{$rule}.from") === 'body_regex'
                 && @preg_match(ResponseAssertions::pattern((string) $value), '') === false) {
                 $fail(__('The regular expression is not valid.'));
+            }
+        };
+    }
+
+    private static function stepAssertionProperty(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $segments = explode('.', $attribute);
+            $step = (int) ($segments[2] ?? 0);
+            $assertion = (int) ($segments[4] ?? 0);
+            $source = request()->input("steps.{$step}.assertions.{$assertion}.source");
+
+            if (in_array($source, ['json', 'header'], true) && trim((string) $value) === '') {
+                $fail(__('The :attribute field is required.'))->translate();
+            }
+        };
+    }
+
+    private static function stepAssertionTarget(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $segments = explode('.', $attribute);
+            $step = (int) ($segments[2] ?? 0);
+            $assertion = (int) ($segments[4] ?? 0);
+            $comparison = request()->input("steps.{$step}.assertions.{$assertion}.comparison");
+
+            if ($comparison !== 'exists' && ($value === null || trim((string) $value) === '')) {
+                $fail(__('The :attribute field is required.'))->translate();
             }
         };
     }

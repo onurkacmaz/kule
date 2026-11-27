@@ -49,6 +49,11 @@ it('passes an extracted token from login into the next request', function (): vo
     expect($result->isUp())->toBeTrue()
         ->and($result->statusCode)->toBe(200)
         ->and($result->responseTimeMs)->toBeInt()
+        ->and($result->steps)->toBe([
+            ['name' => 'Login', 'status_code' => 200, 'response_time_ms' => $result->steps[0]['response_time_ms'], 'ok' => true],
+            ['name' => 'Get profile', 'status_code' => 200, 'response_time_ms' => $result->steps[1]['response_time_ms'], 'ok' => true],
+        ])
+        ->and($result->fromRegion('eu')->steps)->toBe($result->steps)
         ->and($result->error)->toBeNull();
 
     Http::assertSent(fn (Request $request) => $request->method() === 'POST'
@@ -224,6 +229,58 @@ it('extracts values from headers and regular expression captures', function (): 
         ->and($result->isUp())->toBeTrue();
 
     Http::assertSent(fn (Request $request) => $request->url() === 'https://api.example.com/profile?header=req-41&body=req-42');
+});
+
+it('stops the flow when a later step redirects to a private address', function (): void {
+    Http::fake([
+        'api.example.com/one' => Http::response('{}', 200),
+        'api.example.com/two' => Http::response('{}', 200),
+        'api.example.com/three' => Http::response('', 302, ['Location' => 'http://10.0.0.1/private']),
+        'api.example.com/four' => Http::response('{}', 200),
+    ]);
+
+    $result = app(ApiFlowRunner::class)->run(flowMonitor([
+        ['name' => 'One', 'method' => 'GET', 'url' => 'https://api.example.com/one'],
+        ['name' => 'Two', 'method' => 'GET', 'url' => 'https://api.example.com/two'],
+        ['name' => 'Three', 'method' => 'GET', 'url' => 'https://api.example.com/three', 'follow_redirects' => true],
+        ['name' => 'Four', 'method' => 'GET', 'url' => 'https://api.example.com/four'],
+    ]));
+
+    expect($result->error)->toBe('Step 3 "Three": The URL is not a public http(s) address.')
+        ->and($result->steps)->toHaveCount(3)
+        ->and($result->steps[2]['ok'])->toBeFalse();
+
+    Http::assertSentCount(3);
+});
+
+it('redacts extracted values from assertion error messages', function (): void {
+    Http::fake([
+        'api.example.com/login' => Http::response('{"token":"secret-token"}', 200),
+        'api.example.com/profile' => Http::response('{"status":"secret-token"}', 200),
+    ]);
+
+    $result = app(ApiFlowRunner::class)->run(flowMonitor([
+        [
+            'name' => 'Login',
+            'method' => 'POST',
+            'url' => 'https://api.example.com/login',
+            'extract' => ['name' => 'token', 'from' => 'json', 'path' => '$.token'],
+        ],
+        [
+            'name' => 'Get profile',
+            'method' => 'GET',
+            'url' => 'https://api.example.com/profile',
+            'assertions' => [
+                ['source' => 'json', 'property' => '$.status', 'comparison' => 'equals', 'target' => 'ok'],
+            ],
+        ],
+    ]));
+
+    expect($result->error)->not->toContain('secret-token')
+        ->and($result->error)->toContain('***')
+        ->and($result->responseBody)->not->toContain('secret-token')
+        ->and($result->steps)->toHaveCount(2)
+        ->and($result->steps[1]['ok'])->toBeFalse();
 });
 
 it('interpolates variables and reports a missing placeholder', function (): void {
