@@ -16,6 +16,7 @@ use Features\Monitoring\Shared\Events\MonitorWentDown;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Stores the result of a check and moves the monitor between states:
@@ -44,6 +45,12 @@ class MonitorStatusRecorder
     private const string RUNNER_OUTAGE_ALERT_KEY = 'monitoring:browser-runner-unreachable';
 
     private const int RUNNER_OUTAGE_ALERT_MINUTES = 10;
+
+    /**
+     * Screenshots past this size are dropped: the runner caps them too, and
+     * nothing over the cap ever reaches the disk either way.
+     */
+    public const int MAX_SCREENSHOT_BYTES = 200 * 1024;
 
     public function record(Monitor $monitor, CheckResult $result): MonitorCheck
     {
@@ -92,7 +99,33 @@ class MonitorStatusRecorder
             event($event);
         }
 
+        $this->storeScreenshot($check, $result);
+
         return $check;
+    }
+
+    /**
+     * What the browser saw when the check failed, kept on the private local
+     * disk. Only failed checks keep one; a broken disk never fails the check
+     * itself.
+     */
+    private function storeScreenshot(MonitorCheck $check, CheckResult $result): void
+    {
+        if ($result->screenshot === null || $result->status !== CheckStatus::DOWN) {
+            return;
+        }
+
+        if (strlen($result->screenshot) > self::MAX_SCREENSHOT_BYTES) {
+            return;
+        }
+
+        $path = "screenshots/{$check->organization_id}/{$check->id}.png";
+
+        rescue(function () use ($path, $result, $check): void {
+            if (Storage::disk('local')->put($path, $result->screenshot)) {
+                $check->forceFill(['screenshot_path' => $path])->save();
+            }
+        });
     }
 
     /**

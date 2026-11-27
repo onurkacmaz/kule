@@ -23,6 +23,7 @@ use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationCh
 use Features\Monitoring\DeleteOnCallOverride\Providers\DeleteOnCallOverrideServiceProvider;
 use Features\Monitoring\DeleteOnCallSchedule\Providers\DeleteOnCallScheduleServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
+use Features\Monitoring\GetCheckScreenshot\Providers\GetCheckScreenshotServiceProvider;
 use Features\Monitoring\GetEscalationPolicies\Providers\GetEscalationPoliciesServiceProvider;
 use Features\Monitoring\GetEscalationPolicy\Providers\GetEscalationPolicyServiceProvider;
 use Features\Monitoring\GetIncident\Providers\GetIncidentServiceProvider;
@@ -110,6 +111,7 @@ class MonitoringServiceProvider extends ServiceProvider
         // identifiers are a 404, not a database error.
         Route::patterns([
             'monitor' => self::UUID_PATTERN,
+            'check' => self::UUID_PATTERN,
             'incident' => self::UUID_PATTERN,
             'incidentUpdate' => self::UUID_PATTERN,
             'notificationChannel' => self::UUID_PATTERN,
@@ -132,6 +134,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(PauseMonitorServiceProvider::class);
         $this->app->register(ResumeMonitorServiceProvider::class);
         $this->app->register(GetMonitorChecksServiceProvider::class);
+        $this->app->register(GetCheckScreenshotServiceProvider::class);
         $this->app->register(GetMonitorUptimeServiceProvider::class);
         $this->app->register(ReceiveHeartbeatServiceProvider::class);
         $this->app->register(GetIncidentsServiceProvider::class);
