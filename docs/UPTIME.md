@@ -120,6 +120,9 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/notification-channels` | `alerting.manage`, `limit:notification_channels` |
 | `PUT`, `DELETE` | `/api/v1/notification-channels/{id}` | `alerting.manage` |
 | `POST` | `/api/v1/notification-channels/{id}/test` (6 per minute) | `alerting.manage` |
+| `GET` | `/api/v1/push/config` (whether the server can send push, and its public VAPID key) | – |
+| `POST` | `/api/v1/push-subscriptions` (`endpoint`, `keys.p256dh`, `keys.auth`; idempotent per endpoint) | – |
+| `DELETE` | `/api/v1/push-subscriptions/{id}` | – |
 | `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
 | `POST` | `/api/v1/status-pages` | `status-pages.manage`, `limit:status_pages` |
 | `PUT`, `DELETE` | `/api/v1/status-pages/{id}` | `status-pages.manage` |
@@ -248,6 +251,7 @@ to notification channels:
 | `opsgenie` | `api_key` and `region` (`us`, `eu`) | Pro |
 | `sms` | the organization's own Twilio `account_sid`, `auth_token`, `from` and `to` (up to 5 numbers) | Pro |
 | `voice` | the same Twilio settings; `from` must be a Twilio phone number | Pro |
+| `push` | `user_ids` (optional, up to 20 members; empty follows the people who manage incidents) | all |
 
 - A monitor sends its alerts to the channels in its `notification_channel_ids`;
   when it picks none, to the organization's default channels (`is_default`).
@@ -265,6 +269,15 @@ to notification channels:
 - Voice channels call each number and read the alert's summary twice, in the
   organization's language. Only `monitor.down`, `incident.escalated` and test
   alerts ring a phone; warnings and recoveries are skipped.
+- Web push sends native notifications through the frontend PWA: the browser
+  installs the app (the manifest and `/sw.js` service worker), then the
+  notification settings turn alerts on per device, which stores the browser's
+  subscription (`POST /api/v1/push-subscriptions`). Endpoints and keys are
+  credentials: stored encrypted, never shown back. A gone subscription (404
+  or 410 from the push service) is dropped on the spot, and one working
+  device is enough for a delivery to count. iOS only delivers push to an app
+  installed on the home screen; the settings say so there. The notification
+  carries the incident and the same Acknowledge action as the e-mails.
 - `quiet_hours` (`{"start": "22:00", "end": "08:00", "timezone": …}`, the
   organization's time zone when left out) holds back everything but critical
   alerts (`monitor.down`, `incident.escalated`) and tests during those hours.
@@ -397,6 +410,8 @@ queue worker as usual.
 | `MONITORING_PING_BINARY` | `ping` | The ping executable, used when ICMP sockets are not available; empty turns it off |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
+| `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY` | – | The VAPID pair web push messages are signed with; `php artisan webpush:keys` generates one. Without them push is hidden in the app and refused by the API |
+| `WEBPUSH_SUBJECT` | `mailto:alerts@kule.watch` | The contact the push service reports about the sender |
 | `STATUS_PAGE_DOMAIN_PROVISIONER` | `none` | `laravel_cloud` adds custom domains to the frontend's Laravel Cloud environment; `none` leaves routing and certificates to the infrastructure (e.g. a reverse proxy with on-demand TLS) |
 | `STATUS_PAGE_DOMAIN_CNAME_TARGET` | host of `FRONTEND_URL` | Where customers point their domain |
 | `STATUS_PAGE_DOMAIN_CHALLENGE_PREFIX` | `_kule-challenge` | Name of the ownership TXT record, before the domain |
