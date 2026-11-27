@@ -34,9 +34,10 @@ To switch it on:
 
 1. Install the egress guard on the server first (a fresh server gets it from
    `server-setup.sh`): `sudo bash deploy/install-browser-runner-firewall.sh`
-2. Build and push the runner image from `browser-runner/` (CI does not build it
-   yet) and set `KULE_BROWSER_RUNNER_IMAGE` in `.env` if it is not
-   `ghcr.io/onurkacmaz/kule-browser-runner:latest`.
+2. The runner image is built by the `Browser runner` workflow (on every change to
+   `browser-runner/` on `main`, or run it by hand) and pushed to
+   `ghcr.io/onurkacmaz/kule-browser-runner`. Set `KULE_BROWSER_RUNNER_IMAGE` in
+   `.env` only to pin another tag; the default is `:latest`.
 3. Add to `.env`: `BROWSER_RUNNER_TOKEN` (a long random secret) and
    `BROWSER_RUNNER_URL=http://browser-runner:8085`.
 4. Start the services: `docker compose -f compose.prod.yaml --profile browser up -d browser-runner queue-browser`,
