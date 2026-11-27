@@ -6,7 +6,7 @@ It adds two modules and leaves the boilerplate's own code untouched:
 
 | Module | What it does |
 |--------|--------------|
-| `src/Features/Monitoring` | HTTP, heartbeat, TCP, DNS, ping, SMTP, UDP and gRPC monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
+| `src/Features/Monitoring` | HTTP, heartbeat, incoming alert, TCP, DNS, ping, SMTP, UDP and gRPC monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
 | `src/Features/StatusPage` | Public status pages built from the organization's monitors |
 
 Both follow the boilerplate's vertical slice layout
@@ -130,6 +130,7 @@ shown (owners and admins hold every permission).
 | `GET` | `/api/v1/public/status-pages/{slug}/history?page=1` (every incident, 20 per page) | public |
 | `GET` | `/api/v1/public/status-pages/domains/{domain}` (active custom domains) | public |
 | `GET`, `POST`, `HEAD` | `/api/v1/heartbeats/{token}` | public |
+| `ANY` | `/api/v1/inbound/{token}` (30 per minute per token, 300 per IP) | public |
 
 ### Monitors
 
@@ -182,6 +183,25 @@ curl -X POST http://localhost/api/v1/monitors \
   `?exit_code=` (anything but 0 is a failure): runs are timed
   (`heartbeat.last_run`), and with `heartbeat_max_duration_seconds` a run
   still going after that long marks the monitor down.
+- **Incoming alert** monitors (`type=inbound`) turn alerts posted by other
+  tools into incidents. They are on every plan and count toward the `monitors`
+  limit. `inbound_provider` is `sentry`, `grafana`, `datadog` or `generic`, and
+  the response carries `inbound.url`, the public token URL, with the token as
+  the credential. An optional `inbound_secret` is stored encrypted and only
+  its presence is returned as `inbound.secret_set`. `allowed_ips` restricts the
+  senders. Nothing polls these monitors: a firing alert sets the monitor down
+  and opens one incident whose cause is the alert title, and a resolved alert
+  clears the open incident. Repeated firing deliveries from provider retries
+  do not open another incident or send another alert, and a resolution with no
+  open incident is a no-op that answers 200. A paused monitor answers 202
+  without recording anything. Bodies over 256 KB are rejected with 413 before
+  they are parsed, and an unknown payload shape answers 422. The adapter
+  verifies the provider's signature when a secret is set: Sentry signs the raw
+  body with `Sentry-Hook-Signature`, Grafana can sign it with
+  `X-Grafana-Alerting-Signature`, and Grafana and Datadog can send the secret
+  as `X-Kule-Secret` or as the password in HTTP basic auth. A bad signature
+  answers 401. Grafana notifications may group several alerts: the monitor is
+  down if any alert is firing and only goes up when all are resolved.
 - **HTTPS** monitors also watch their TLS certificate: `certificate_alert_days`
   (default 14, `null` turns it off) alerts when it expires within that many
   days, then again at 7, 3 and 1 day(s) and when it expires. With
