@@ -3,6 +3,7 @@
 use Features\Monitoring\Shared\Support\CheckResult;
 use Features\Monitoring\Shared\Support\HttpStepClient;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -62,7 +63,7 @@ it('turns a POST into a GET after a 303 redirect', function (): void {
         'follow_redirects' => true,
     ], 10);
 
-    expect($result)->toBeInstanceOf(Illuminate\Http\Client\Response::class)
+    expect($result)->toBeInstanceOf(Response::class)
         ->and($result->status())->toBe(200)
         ->and($result->body())->toBe('done');
 

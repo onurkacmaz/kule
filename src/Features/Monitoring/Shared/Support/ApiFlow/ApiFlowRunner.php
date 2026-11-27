@@ -117,7 +117,7 @@ final class ApiFlowRunner
     }
 
     /**
-     * @param array<string, mixed> $step
+     * @param  array<string, mixed>  $step
      * @return list<array{name: string, from: string, path: string}>
      */
     private function extractionRules(array $step): array
