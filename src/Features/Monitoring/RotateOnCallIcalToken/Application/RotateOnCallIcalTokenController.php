@@ -3,6 +3,7 @@
 namespace Features\Monitoring\RotateOnCallIcalToken\Application;
 
 use Dedoc\Scramble\Attributes\Group;
+use Features\Monitoring\Shared\Support\IcalendarFeedUrl;
 use Illuminate\Http\JsonResponse;
 use Infrastructure\Tenant\TenantContext;
 
@@ -18,7 +19,7 @@ class RotateOnCallIcalTokenController
 
         return response()->json([
             'data' => [
-                'url' => route('api.v1.public.on-call-schedules.ical', $token),
+                'url' => IcalendarFeedUrl::for($token),
             ],
         ]);
     }

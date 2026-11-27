@@ -27,13 +27,26 @@ beforeEach(function (): void {
     Route::getRoutes()->refreshNameLookups();
 });
 
-test('member with permission gets url containing token', function (): void {
+test('without a frontend url the link points at the api route', function (): void {
+    config(['app.frontend_url' => null]);
+
     ($this->api)()->postJson($this->endpoint)
         ->assertOk()
         ->assertJsonPath('data.url', route('api.v1.public.on-call-schedules.ical', $this->schedule->fresh()->ical_token));
 
     expect($this->schedule->fresh()->ical_token)->toHaveLength(64)
         ->and($this->schedule->fresh()->ical_token)->not->toBeNull();
+});
+
+test('the link people copy is on the public frontend, not the address the api was reached on', function (): void {
+    // Behind the frontend proxy the API is reached on an internal host, which no calendar app can open.
+    config(['app.frontend_url' => 'https://app.example.com/']);
+
+    $response = ($this->api)()->withServerVariables(['HTTP_HOST' => 'api.internal:8081'])->postJson($this->endpoint)->assertOk();
+    $token = $this->schedule->fresh()->ical_token;
+
+    $response->assertJsonPath('data.url', "https://app.example.com/api/backend/public/on-call-schedules/{$token}/calendar.ics");
+    expect($response->json('data.url'))->not->toContain('api.internal');
 });
 
 test('rotating changes the token', function (): void {
