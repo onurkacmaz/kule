@@ -26,6 +26,8 @@ class MonitorProbe
         return match ($monitor->type) {
             MonitorType::HEARTBEAT => $this->missedHeartbeat($monitor),
             MonitorType::TCP => $this->network->tcp((string) $monitor->host, (int) $monitor->port, $monitor->timeout_seconds),
+            MonitorType::SMTP => $this->network->smtp((string) $monitor->host, (int) $monitor->port, $monitor->smtp_security ?? 'starttls', $monitor->timeout_seconds),
+            MonitorType::UDP => $this->network->udp((string) $monitor->host, (int) $monitor->port, $monitor->udp_payload, $monitor->udp_expect, $monitor->timeout_seconds),
             MonitorType::PING => $this->network->ping((string) $monitor->host, $monitor->timeout_seconds),
             MonitorType::DNS => $this->network->dns((string) $monitor->host, $monitor->dns_record_type ?? 'A', $monitor->dns_expected_value),
             MonitorType::HTTP => $this->request($monitor),

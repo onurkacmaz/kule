@@ -239,6 +239,198 @@ class NetworkProbe
         return CheckResult::up(null, $elapsed);
     }
 
+    public function smtp(string $host, int $port, string $security, int $timeout): CheckResult
+    {
+        $ip = $this->publicAddress($host);
+
+        if ($ip === null) {
+            return CheckResult::down('The host is not a public address or does not resolve.');
+        }
+
+        $startedAt = hrtime(true);
+        $elapsed = fn (): int => (int) round((hrtime(true) - $startedAt) / 1_000_000);
+        $target = str_contains($ip, ':') ? "[{$ip}]" : $ip;
+        $transport = $security === 'tls' ? 'ssl' : 'tcp';
+        $context = stream_context_create(['ssl' => [
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+            'peer_name' => $host,
+            'SNI_enabled' => true,
+        ]]);
+        $socket = @stream_socket_client("{$transport}://{$target}:{$port}", $errno, $error, $timeout, STREAM_CLIENT_CONNECT, $context);
+
+        if ($socket === false) {
+            return CheckResult::down(trim("Connection to SMTP port {$port} failed: {$error}"), null, $elapsed());
+        }
+
+        try {
+            stream_set_timeout($socket, $timeout);
+            [$code, $response] = $this->smtpResponse($socket);
+
+            if ($code !== 220) {
+                return CheckResult::down($code === null ? 'The SMTP banner could not be read.' : "SMTP banner rejected: {$response}", null, $elapsed());
+            }
+
+            if (! $this->smtpWrite($socket, "EHLO kule.watch\r\n")) {
+                return CheckResult::down('The SMTP EHLO command could not be sent.', null, $elapsed());
+            }
+
+            [$code, $response] = $this->smtpResponse($socket);
+
+            if ($code !== 250) {
+                return CheckResult::down($code === null ? 'The SMTP EHLO response could not be read.' : "SMTP EHLO rejected: {$response}", null, $elapsed());
+            }
+
+            if ($security === 'starttls' && preg_match('/^250[ -]STARTTLS(?:[ \t]|$)/mi', $response)) {
+                if (! $this->smtpWrite($socket, "STARTTLS\r\n")) {
+                    return CheckResult::down('The SMTP STARTTLS command could not be sent.', null, $elapsed());
+                }
+
+                [$code, $response] = $this->smtpResponse($socket);
+
+                if ($code !== 220) {
+                    return CheckResult::down($code === null ? 'The SMTP STARTTLS response could not be read.' : "SMTP STARTTLS rejected: {$response}", null, $elapsed());
+                }
+
+                if (@stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT) !== true) {
+                    return CheckResult::down('The SMTP TLS handshake failed.', null, $elapsed());
+                }
+
+                // SMTP requires a new EHLO after the TLS handshake.
+                if (! $this->smtpWrite($socket, "EHLO kule.watch\r\n")) {
+                    return CheckResult::down('The SMTP EHLO command after STARTTLS could not be sent.', null, $elapsed());
+                }
+
+                [$code, $response] = $this->smtpResponse($socket);
+
+                if ($code !== 250) {
+                    return CheckResult::down($code === null ? 'The SMTP EHLO response after STARTTLS could not be read.' : "SMTP EHLO after STARTTLS rejected: {$response}", null, $elapsed());
+                }
+            }
+
+            if (! $this->smtpWrite($socket, "QUIT\r\n")) {
+                return CheckResult::down('The SMTP QUIT command could not be sent.', null, $elapsed());
+            }
+
+            return CheckResult::up(null, $elapsed());
+        } finally {
+            fclose($socket);
+        }
+    }
+
+    public function udp(string $host, int $port, ?string $payloadHex, ?string $expectHex, int $timeout): CheckResult
+    {
+        $ip = $this->publicAddress($host);
+
+        if ($ip === null) {
+            return CheckResult::down('The host is not a public address or does not resolve.');
+        }
+
+        $payload = $payloadHex === null || $payloadHex === '' ? "\0" : @hex2bin($payloadHex);
+        $expected = $expectHex === null || $expectHex === '' ? null : @hex2bin($expectHex);
+
+        if ($payload === false || ($expectHex !== null && $expectHex !== '' && $expected === false)) {
+            return CheckResult::down('The UDP payload or expected response is not valid hexadecimal.');
+        }
+
+        $startedAt = hrtime(true);
+        $elapsed = fn (): int => (int) round((hrtime(true) - $startedAt) / 1_000_000);
+        $target = str_contains($ip, ':') ? "[{$ip}]" : $ip;
+        $socket = @stream_socket_client("udp://{$target}:{$port}", $errno, $error, $timeout);
+
+        if ($socket === false) {
+            return CheckResult::down(trim("Connection to UDP port {$port} failed: {$error}"), null, $elapsed());
+        }
+
+        try {
+            stream_set_timeout($socket, $timeout);
+
+            if (@fwrite($socket, $payload) !== strlen($payload)) {
+                return CheckResult::down('The UDP datagram could not be sent.', null, $elapsed());
+            }
+
+            error_clear_last();
+            $reply = @fread($socket, 4096);
+            $metadata = stream_get_meta_data($socket);
+
+            if ($reply === false) {
+                if ($metadata['timed_out']) {
+                    return $expected === null
+                        ? CheckResult::up(null, $elapsed())
+                        : CheckResult::down('No UDP response received.', null, $elapsed());
+                }
+
+                $error = error_get_last()['message'] ?? 'unknown socket error';
+
+                return CheckResult::down("UDP receive failed: {$error}", null, $elapsed());
+            }
+
+            if ($expected !== null && ! hash_equals($expected, $reply)) {
+                return CheckResult::down(sprintf('Unexpected UDP response: expected %s, got %s.', bin2hex($expected), bin2hex($reply)), null, $elapsed());
+            }
+
+            return CheckResult::up(null, $elapsed());
+        } finally {
+            fclose($socket);
+        }
+    }
+
+    /**
+     * Read one SMTP reply, including all lines of a multiline reply.
+     *
+     * @param  resource  $socket
+     * @return array{0: int|null, 1: string}
+     */
+    private function smtpResponse($socket): array
+    {
+        $lines = [];
+        $code = null;
+
+        for ($lineNumber = 0; $lineNumber < 100; $lineNumber++) {
+            $line = fgets($socket, 4096);
+
+            if ($line === false) {
+                return [null, implode("\n", $lines)];
+            }
+
+            $line = rtrim($line, "\r\n");
+            $lines[] = $line;
+
+            if (! preg_match('/^(\d{3})([ -])/', $line, $matches)) {
+                return [null, implode("\n", $lines)];
+            }
+
+            $code ??= (int) $matches[1];
+
+            if ($matches[2] === ' ') {
+                return [$code, implode("\n", $lines)];
+            }
+        }
+
+        return [null, implode("\n", $lines)];
+    }
+
+    /**
+     * @param  resource  $socket
+     */
+    private function smtpWrite($socket, string $command): bool
+    {
+        $written = 0;
+        $length = strlen($command);
+
+        while ($written < $length) {
+            $bytes = @fwrite($socket, substr($command, $written));
+
+            if ($bytes === false || $bytes === 0) {
+                return false;
+            }
+
+            $written += $bytes;
+        }
+
+        return true;
+    }
+
     /**
      * @return list<string> the values of the host's records of the type
      */
@@ -276,7 +468,7 @@ class NetworkProbe
         return CheckResult::up(null, $elapsed);
     }
 
-    private function publicAddress(string $host): ?string
+    public function publicAddress(string $host): ?string
     {
         $ips = filter_var($host, FILTER_VALIDATE_IP)
             ? [$host]
