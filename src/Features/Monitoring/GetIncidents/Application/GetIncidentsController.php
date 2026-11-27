@@ -14,7 +14,8 @@ class GetIncidentsController
     /**
      * List the organization's incidents, newest first.
      *
-     * Supports `status` (open, resolved), `monitor_id`, `page` and `per_page`.
+     * Supports `status` (open, resolved), `monitor_id`, `include_deleted`, `page` and `per_page`.
+     * Incidents of deleted monitors are left out unless `include_deleted` is true.
      */
     public function __invoke(GetIncidentsRequest $request, GetIncidentsHandler $handler): JsonResource
     {
@@ -25,6 +26,7 @@ class GetIncidentsController
                 monitorId: $request->validated('monitor_id'),
                 page: Pagination::page($request),
                 perPage: Pagination::perPage($request),
+                includeDeleted: $request->boolean('include_deleted'),
             )
         );
 
