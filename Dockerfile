@@ -2,8 +2,9 @@
 
 FROM php:8.4-fpm AS base
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/install-php-extensions
-RUN install-php-extensions pdo_pgsql redis intl bcmath pcntl zip opcache \
-    && apt-get update && apt-get install -y --no-install-recommends curl unzip \
+# sockets + iputils-ping: ping monitors send ICMP through an unprivileged socket, or the ping program as a fallback.
+RUN install-php-extensions pdo_pgsql redis intl bcmath pcntl zip opcache sockets \
+    && apt-get update && apt-get install -y --no-install-recommends curl unzip iputils-ping \
     && rm -rf /var/lib/apt/lists/*
 COPY deploy/php/php.ini /usr/local/etc/php/conf.d/zz-kule.ini
 COPY deploy/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-kule.conf

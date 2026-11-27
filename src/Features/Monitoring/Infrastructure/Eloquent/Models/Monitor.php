@@ -31,6 +31,9 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property int $failure_threshold
  * @property string|null $heartbeat_token
  * @property int $heartbeat_grace_seconds
+ * @property string|null $inbound_token
+ * @property string|null $inbound_provider
+ * @property string|null $inbound_secret
  * @property array|null $allowed_ips
  * @property MonitorStatus $status
  * @property int $consecutive_failures
@@ -44,6 +47,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property array{type: string, username?: string, password?: string, token?: string}|null $request_auth
  * @property bool $follow_redirects
  * @property list<array{source: string, property?: string|null, comparison: string, target?: string|null}>|null $assertions
+ * @property list<array<string, mixed>>|null $steps
  * @property string|null $host
  * @property int|null $port
  * @property string|null $dns_record_type
@@ -101,6 +105,9 @@ class Monitor extends Model
         'failure_threshold',
         'heartbeat_token',
         'heartbeat_grace_seconds',
+        'inbound_token',
+        'inbound_provider',
+        'inbound_secret',
         'allowed_ips',
         'status',
         'consecutive_failures',
@@ -117,6 +124,7 @@ class Monitor extends Model
         'request_auth',
         'follow_redirects',
         'assertions',
+        'steps',
         'host',
         'port',
         'dns_record_type',
@@ -166,6 +174,7 @@ class Monitor extends Model
             'interval_seconds' => 'integer',
             'failure_threshold' => 'integer',
             'heartbeat_grace_seconds' => 'integer',
+            'inbound_secret' => 'encrypted',
             'allowed_ips' => 'array',
             'consecutive_failures' => 'integer',
             'is_paused' => 'boolean',
@@ -177,6 +186,7 @@ class Monitor extends Model
             'request_auth' => 'encrypted:array',
             'follow_redirects' => 'boolean',
             'assertions' => 'array',
+            'steps' => 'encrypted:array',
             'port' => 'integer',
             'grpc_tls' => 'boolean',
             // Steps may carry secret fill values: encrypted at rest.
@@ -302,13 +312,19 @@ class Monitor extends Model
         return $this->type === MonitorType::BROWSER;
     }
 
+    public function isInbound(): bool
+    {
+        return $this->type === MonitorType::INBOUND;
+    }
+
     /**
-     * What the monitor watches, as shown in alerts; heartbeats have no target.
+     * What the monitor watches, as shown in alerts; heartbeats and inbound
+     * monitors have no target of their own.
      */
     public function target(): ?string
     {
         return match ($this->type) {
-            MonitorType::HEARTBEAT => null,
+            MonitorType::HEARTBEAT, MonitorType::INBOUND => null,
             MonitorType::TCP, MonitorType::SMTP, MonitorType::UDP, MonitorType::GRPC => "{$this->host}:{$this->port}",
             MonitorType::DNS => "{$this->dns_record_type} {$this->host}",
             MonitorType::PING => $this->host,
@@ -334,6 +350,11 @@ class Monitor extends Model
     public function isHttp(): bool
     {
         return $this->type === MonitorType::HTTP;
+    }
+
+    public function isApiFlow(): bool
+    {
+        return $this->type === MonitorType::API_FLOW;
     }
 
     public static function normalizeTag(string $tag): string
@@ -365,6 +386,18 @@ class Monitor extends Model
         }
 
         return rtrim((string) config('app.url'), '/').'/api/v1/heartbeats/'.$this->heartbeat_token;
+    }
+
+    /**
+     * The URL an external tool posts its alerts to; the token is the credential.
+     */
+    public function inboundUrl(): ?string
+    {
+        if (! $this->isInbound() || ! $this->inbound_token) {
+            return null;
+        }
+
+        return rtrim((string) config('app.url'), '/').'/api/v1/inbound/'.$this->inbound_token;
     }
 
     /**

@@ -20,6 +20,7 @@ final readonly class CheckResult
         public ?array $responseHeaders = null,
         public ?string $responseBody = null,
         public ?string $region = null,
+        public ?array $steps = null,
         public ?string $screenshot = null,
     ) {}
 
@@ -52,6 +53,7 @@ final readonly class CheckResult
             array_slice($headers, 0, 50, true),
             mb_strcut($body, 0, 4096),
             $this->region,
+            $this->steps,
             $this->screenshot,
         );
     }
@@ -60,8 +62,16 @@ final readonly class CheckResult
     {
         return new self(
             $this->status, $this->statusCode, $this->responseTimeMs, $this->error, $this->checkedAt,
-            $this->responseHeaders, $this->responseBody, $region,
-            $this->screenshot,
+            $this->responseHeaders, $this->responseBody, $region, $this->steps, $this->screenshot,
+        );
+    }
+
+    /** @param list<array{name: string, status_code: int|null, response_time_ms: int, ok: bool}> $steps */
+    public function withSteps(array $steps): self
+    {
+        return new self(
+            $this->status, $this->statusCode, $this->responseTimeMs, $this->error, $this->checkedAt,
+            $this->responseHeaders, $this->responseBody, $this->region, $steps, $this->screenshot,
         );
     }
 
@@ -72,8 +82,7 @@ final readonly class CheckResult
     {
         return new self(
             $this->status, $this->statusCode, $this->responseTimeMs, $this->error, $this->checkedAt,
-            $this->responseHeaders, $this->responseBody, $this->region,
-            $bytes,
+            $this->responseHeaders, $this->responseBody, $this->region, $this->steps, $bytes,
         );
     }
 

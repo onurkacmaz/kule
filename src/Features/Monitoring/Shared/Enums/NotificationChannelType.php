@@ -17,6 +17,7 @@ enum NotificationChannelType: string
     case OPSGENIE = 'opsgenie';
     case SMS = 'sms';
     case VOICE = 'voice';
+    case PUSH = 'push';
 
     /**
      * Incident management tools, SMS and voice calls are part of the paid plans.
@@ -40,7 +41,7 @@ enum NotificationChannelType: string
             self::PAGERDUTY => ['routing_key'],
             self::OPSGENIE => ['api_key'],
             self::SMS, self::VOICE => ['auth_token'],
-            self::EMAIL => [],
+            self::EMAIL, self::PUSH => [],
         };
     }
 }

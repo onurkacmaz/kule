@@ -7,6 +7,9 @@ enum MonitorType: string
     // The application requests the URL on every interval.
     case HTTP = 'http';
 
+    // The application runs an ordered list of HTTP requests.
+    case API_FLOW = 'api_flow';
+
     // An external job pings the monitor's heartbeat URL on every interval.
     case HEARTBEAT = 'heartbeat';
 
@@ -31,4 +34,7 @@ enum MonitorType: string
     // The application asks the browser runner to load the page in headless
     // Chromium and walk the monitor's declarative steps.
     case BROWSER = 'browser';
+
+    // An external tool posts alerts to the monitor's inbound URL.
+    case INBOUND = 'inbound';
 }

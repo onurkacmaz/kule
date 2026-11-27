@@ -6,7 +6,7 @@ It adds two modules and leaves the boilerplate's own code untouched:
 
 | Module | What it does |
 |--------|--------------|
-| `src/Features/Monitoring` | HTTP, heartbeat, TCP, DNS, ping, SMTP, UDP, gRPC and browser monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
+| `src/Features/Monitoring` | HTTP, API flow, heartbeat, incoming alert, TCP, DNS, ping, SMTP, UDP, gRPC and browser monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
 | `src/Features/StatusPage` | Public status pages built from the organization's monitors |
 
 Both follow the boilerplate's vertical slice layout
@@ -20,7 +20,7 @@ Both follow the boilerplate's vertical slice layout
 | Registration, login, 2FA | Accounts; every sign-up gets a personal organization on the free plan |
 | Organizations, invitations | Teams share monitors; on-call colleagues join through invitations |
 | Custom roles and permissions | `monitors.manage`, `incidents.manage`, `status-pages.manage` and `alerting.manage` permissions, attachable to custom roles (e.g. "On-call") and required with `tenant.permission` |
-| Plans (`limits`, `features`) | Monitor, status page and notification channel quotas, minimum check interval, check retention, Pro-only heartbeat monitors, branding and incident-tool channels |
+| Plans (`limits`, `features`) | Monitor, status page and notification channel quotas, minimum check interval, check retention, Pro-only heartbeat and multi-step API monitors, branding and incident-tool channels |
 | `subscription.required`, `rate.limit` | Creating monitors and status pages needs a subscription; every authenticated endpoint is rate limited per plan |
 | Usage tracking | Outgoing check requests are metered as `checks`; monitors, status pages and notification channels are counted in `GET /api/v1/usage` |
 | Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate, listed by `GET /api/v1/webhooks/events` |
@@ -46,6 +46,7 @@ core seeders, creates the permissions:
 | Shortest interval | 300 s | 30 s |
 | Check history | 7 days | 90 days |
 | Heartbeat monitors | – | ✓ |
+| Multi-step API checks | – | ✓ |
 | Browser monitors | – | 3 |
 | Status page branding | – | ✓ |
 | Custom status page domains | – | ✓ |
@@ -64,7 +65,7 @@ unlimited. Monitors and status pages also appear in the boilerplate's
 When an organization's plan changes (`OrganizationSubscriptionChanged`), its
 monitors and status pages are brought in line with the new plan. Nothing is
 deleted:
-- Monitors above the limit are paused, newest first, and so are heartbeat monitors on plans without them. Each is audited as `monitor.paused_by_plan`.
+- Monitors above the limit are paused, newest first, and so are heartbeat and API flow monitors on plans without them. Each is audited as `monitor.paused_by_plan`.
 - Intervals below the plan's minimum are raised to it.
 - Public status pages above the limit are unpublished, newest first.
 - Custom domains are suspended on plans without them and removed from the hosting provider; an upgrade brings them back, checking the ownership record again.
@@ -121,6 +122,9 @@ shown (owners and admins hold every permission).
 | `POST` | `/api/v1/notification-channels` | `alerting.manage`, `limit:notification_channels` |
 | `PUT`, `DELETE` | `/api/v1/notification-channels/{id}` | `alerting.manage` |
 | `POST` | `/api/v1/notification-channels/{id}/test` (6 per minute) | `alerting.manage` |
+| `GET` | `/api/v1/push/config` (whether the server can send push, and its public VAPID key) | – |
+| `POST` | `/api/v1/push-subscriptions` (`endpoint`, `keys.p256dh`, `keys.auth`; idempotent per endpoint) | – |
+| `DELETE` | `/api/v1/push-subscriptions/{id}` | – |
 | `GET` | `/api/v1/status-pages`, `/api/v1/status-pages/{id}` | – |
 | `POST` | `/api/v1/status-pages` | `status-pages.manage`, `limit:status_pages` |
 | `PUT`, `DELETE` | `/api/v1/status-pages/{id}` | `status-pages.manage` |
@@ -131,6 +135,7 @@ shown (owners and admins hold every permission).
 | `GET` | `/api/v1/public/status-pages/{slug}/history?page=1` (every incident, 20 per page) | public |
 | `GET` | `/api/v1/public/status-pages/domains/{domain}` (active custom domains) | public |
 | `GET`, `POST`, `HEAD` | `/api/v1/heartbeats/{token}` | public |
+| `ANY` | `/api/v1/inbound/{token}` (30 per minute per token, 300 per IP) | public |
 
 ### Monitors
 
@@ -153,6 +158,17 @@ curl -X POST http://localhost/api/v1/monitors \
   up to 5 times with `follow_redirects`, each hop checked by the SSRF guard.
   Failed checks keep the response headers and the first 4 KB of the body
   (`response` in the checks).
+- **API flow** monitors (`type=api_flow`, Pro) run 1 to 10 ordered HTTP `steps`.
+  Each step has `name`, `method`, `url`, optional `headers`, `body`, `extract`,
+  `assertions`, `expected_status` and `follow_redirects`. `{{name}}` values can
+  be used in a later step's path, query, headers or body; the scheme and host
+  stay fixed. An extraction rule has `name`, `from` (`json`, `header` or
+  `body_regex`) and `path`. The flow shares one `timeout_seconds` budget, checks
+  every URL and redirect with the SSRF guard, stores steps encrypted, and
+  redacts extracted values from failed response headers and bodies. A failure
+  names its step, and check details include `steps` with each step's status
+  code, response time and result. `degraded_threshold_ms` applies to the total
+  flow time.
 - **TCP** monitors (`type=tcp`) open a connection to `host` and `port`, which
   must be public. **DNS** monitors (`type=dns`) resolve the `dns_record_type`
   record (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) of `host` and, with
@@ -200,6 +216,25 @@ curl -X POST http://localhost/api/v1/monitors \
   `?exit_code=` (anything but 0 is a failure): runs are timed
   (`heartbeat.last_run`), and with `heartbeat_max_duration_seconds` a run
   still going after that long marks the monitor down.
+- **Incoming alert** monitors (`type=inbound`) turn alerts posted by other
+  tools into incidents. They are on every plan and count toward the `monitors`
+  limit. `inbound_provider` is `sentry`, `grafana`, `datadog` or `generic`, and
+  the response carries `inbound.url`, the public token URL, with the token as
+  the credential. An optional `inbound_secret` is stored encrypted and only
+  its presence is returned as `inbound.secret_set`. `allowed_ips` restricts the
+  senders. Nothing polls these monitors: a firing alert sets the monitor down
+  and opens one incident whose cause is the alert title, and a resolved alert
+  clears the open incident. Repeated firing deliveries from provider retries
+  do not open another incident or send another alert, and a resolution with no
+  open incident is a no-op that answers 200. A paused monitor answers 202
+  without recording anything. Bodies over 256 KB are rejected with 413 before
+  they are parsed, and an unknown payload shape answers 422. The adapter
+  verifies the provider's signature when a secret is set: Sentry signs the raw
+  body with `Sentry-Hook-Signature`, Grafana can sign it with
+  `X-Grafana-Alerting-Signature`, and Grafana and Datadog can send the secret
+  as `X-Kule-Secret` or as the password in HTTP basic auth. A bad signature
+  answers 401. Grafana notifications may group several alerts: the monitor is
+  down if any alert is firing and only goes up when all are resolved.
 - **HTTPS** monitors also watch their TLS certificate: `certificate_alert_days`
   (default 14, `null` turns it off) alerts when it expires within that many
   days, then again at 7, 3 and 1 day(s) and when it expires. With
@@ -266,6 +301,7 @@ to notification channels:
 | `opsgenie` | `api_key` and `region` (`us`, `eu`) | Pro |
 | `sms` | the organization's own Twilio `account_sid`, `auth_token`, `from` and `to` (up to 5 numbers) | Pro |
 | `voice` | the same Twilio settings; `from` must be a Twilio phone number | Pro |
+| `push` | `user_ids` (optional, up to 20 members; empty follows the people who manage incidents) | all |
 
 - A monitor sends its alerts to the channels in its `notification_channel_ids`;
   when it picks none, to the organization's default channels (`is_default`).
@@ -283,6 +319,15 @@ to notification channels:
 - Voice channels call each number and read the alert's summary twice, in the
   organization's language. Only `monitor.down`, `incident.escalated` and test
   alerts ring a phone; warnings and recoveries are skipped.
+- Web push sends native notifications through the frontend PWA: the browser
+  installs the app (the manifest and `/sw.js` service worker), then the
+  notification settings turn alerts on per device, which stores the browser's
+  subscription (`POST /api/v1/push-subscriptions`). Endpoints and keys are
+  credentials: stored encrypted, never shown back. A gone subscription (404
+  or 410 from the push service) is dropped on the spot, and one working
+  device is enough for a delivery to count. iOS only delivers push to an app
+  installed on the home screen; the settings say so there. The notification
+  carries the incident and the same Acknowledge action as the e-mails.
 - `quiet_hours` (`{"start": "22:00", "end": "08:00", "timezone": …}`, the
   organization's time zone when left out) holds back everything but critical
   alerts (`monitor.down`, `incident.escalated`) and tests during those hours.
@@ -418,6 +463,8 @@ queue worker as usual. Browser monitors need a second worker for the
 | `BROWSER_RUNNER_TOKEN` | – | Bearer token shared with the runner; compared in constant time, never sent to customers |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
+| `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY` | – | The VAPID pair web push messages are signed with; `php artisan webpush:keys` generates one. Without them push is hidden in the app and refused by the API |
+| `WEBPUSH_SUBJECT` | `mailto:alerts@kule.watch` | The contact the push service reports about the sender |
 | `STATUS_PAGE_DOMAIN_PROVISIONER` | `none` | `laravel_cloud` adds custom domains to the frontend's Laravel Cloud environment; `none` leaves routing and certificates to the infrastructure (e.g. a reverse proxy with on-demand TLS) |
 | `STATUS_PAGE_DOMAIN_CNAME_TARGET` | host of `FRONTEND_URL` | Where customers point their domain |
 | `STATUS_PAGE_DOMAIN_CHALLENGE_PREFIX` | `_kule-challenge` | Name of the ownership TXT record, before the domain |
@@ -446,6 +493,14 @@ style and the security audit passed; a red check deploys nothing.
    `STATUS_PAGE_DOMAIN_CNAME_TARGET` to a hostname of the frontend
    environment. Laravel Cloud limits the custom domains per environment by
    plan (Business: 200) and bills the ones above the included amount.
+
+## AI incident summaries
+
+Pro organizations can draft an incident summary and postmortem from the incident's
+own data through `POST /api/v1/incidents/{id}/postmortem/draft`. The draft is
+returned only and is never published until it is saved through the postmortem
+endpoint. The feature needs `ANTHROPIC_API_KEY` (and optionally `AI_MODEL`,
+default `claude-sonnet-5-5`); it is disabled entirely when the key is empty.
 
 ## Keeping up with the boilerplate
 

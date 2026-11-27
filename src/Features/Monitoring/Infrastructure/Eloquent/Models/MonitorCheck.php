@@ -18,6 +18,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property CheckStatus $status
  * @property int|null $status_code
  * @property int|null $response_time_ms
+ * @property list<array{name: string, status_code: int|null, response_time_ms: int, ok: bool}>|null $steps
  * @property string|null $error
  * @property string|null $screenshot_path
  * @property Carbon $checked_at
@@ -42,6 +43,7 @@ class MonitorCheck extends Model
         'error',
         'response_headers',
         'response_body',
+        'steps',
         'screenshot_path',
         'region',
         'checked_at',
@@ -54,6 +56,7 @@ class MonitorCheck extends Model
             'status_code' => 'integer',
             'response_time_ms' => 'integer',
             'response_headers' => 'array',
+            'steps' => 'array',
             'checked_at' => 'datetime',
         ];
     }

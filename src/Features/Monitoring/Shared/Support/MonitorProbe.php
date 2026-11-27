@@ -4,13 +4,9 @@ namespace Features\Monitoring\Shared\Support;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\MonitorType;
-use GuzzleHttp\Psr7\Uri;
-use GuzzleHttp\Psr7\UriResolver;
-use Illuminate\Http\Client\ConnectionException;
+use Features\Monitoring\Shared\Support\ApiFlow\ApiFlowRunner;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
-use Infrastructure\Security\Support\UrlGuard;
-use Throwable;
+use LogicException;
 
 /**
  * Performs one check of a monitor.
@@ -20,7 +16,9 @@ class MonitorProbe
     public function __construct(
         private readonly NetworkProbe $network,
         private readonly GrpcProbe $grpc,
-        private readonly BrowserRunnerClient $runner = new BrowserRunnerClient,
+        private readonly BrowserRunnerClient $runner,
+        private readonly HttpStepClient $httpStepClient,
+        private readonly ApiFlowRunner $apiFlowRunner,
     ) {}
 
     public function probe(Monitor $monitor): CheckResult
@@ -35,6 +33,9 @@ class MonitorProbe
             MonitorType::DNS => $this->network->dns((string) $monitor->host, $monitor->dns_record_type ?? 'A', $monitor->dns_expected_value),
             MonitorType::HTTP => $this->request($monitor),
             MonitorType::BROWSER => $this->browser($monitor),
+            // Alerts push results to the receiver; there is nothing to probe.
+            MonitorType::INBOUND => throw new LogicException('Inbound monitors are not actively probed.'),
+            MonitorType::API_FLOW => $this->apiFlowRunner->run($monitor),
         };
     }
 
@@ -61,11 +62,6 @@ class MonitorProbe
             $monitor->interval_seconds,
         ));
     }
-
-    /**
-     * Redirects followed at most when the monitor follows them.
-     */
-    public const int MAX_REDIRECTS = 5;
 
     /**
      * Walks the monitor's declarative steps in the runner's browser. The
@@ -123,72 +119,22 @@ class MonitorProbe
 
     private function request(Monitor $monitor): CheckResult
     {
-        $url = (string) $monitor->url;
-        $method = $monitor->method;
         $startedAt = hrtime(true);
 
-        for ($hop = 0; ; $hop++) {
-            // The URL was validated when the monitor was saved, but DNS may have
-            // changed since, and redirects may lead anywhere: refuse to reach
-            // private networks (SSRF) before every request.
-            if ($url === '' || ! UrlGuard::isAllowed($url)) {
-                return CheckResult::down('The URL is not a public http(s) address.');
-            }
+        $result = $this->httpStepClient->send([
+            'method' => (string) $monitor->method,
+            'url' => (string) $monitor->url,
+            'headers' => $monitor->request_headers,
+            'body' => $monitor->request_body,
+            'auth' => $monitor->request_auth,
+            'follow_redirects' => (bool) $monitor->follow_redirects,
+        ], (int) $monitor->timeout_seconds);
 
-            try {
-                $response = $this->send($monitor, $method, $url);
-            } catch (ConnectionException $exception) {
-                return CheckResult::down('Connection failed: '.$exception->getMessage(), null, $this->elapsed($startedAt));
-            } catch (Throwable $exception) {
-                return CheckResult::down('Request failed: '.$exception->getMessage(), null, $this->elapsed($startedAt));
-            }
-
-            $location = $response->header('Location');
-
-            if (! $monitor->follow_redirects || ! $response->redirect() || $location === '' || $hop >= self::MAX_REDIRECTS) {
-                break;
-            }
-
-            $url = (string) UriResolver::resolve(new Uri($url), new Uri($location));
-
-            // Like browsers: 303, and 301/302 after a POST, continue with GET.
-            if ($response->status() === 303 || (in_array($response->status(), [301, 302], true) && $method === 'POST')) {
-                $method = 'GET';
-            }
+        if ($result instanceof CheckResult) {
+            return $result;
         }
 
-        $responseTime = $this->elapsed($startedAt);
-
-        return $this->evaluate($monitor, $response, $responseTime);
-    }
-
-    private function send(Monitor $monitor, string $method, string $url): Response
-    {
-        $request = Http::withUserAgent((string) config('monitoring.user_agent'))
-            ->timeout($monitor->timeout_seconds)
-            ->connectTimeout(min($monitor->timeout_seconds, 10))
-            // Redirects are followed here, each one checked by the SSRF guard.
-            ->withOptions(['allow_redirects' => false])
-            ->withHeaders($monitor->request_headers ?? []);
-
-        $auth = $monitor->request_auth;
-
-        if (($auth['type'] ?? null) === 'basic') {
-            $request->withBasicAuth((string) ($auth['username'] ?? ''), (string) ($auth['password'] ?? ''));
-        } elseif (($auth['type'] ?? null) === 'bearer') {
-            $request->withToken((string) ($auth['token'] ?? ''));
-        }
-
-        $body = $monitor->request_body;
-
-        if ($body !== null && $body !== '' && ! in_array($method, ['GET', 'HEAD'], true)) {
-            $type = collect($monitor->request_headers ?? [])->first(fn ($value, $name) => strtolower($name) === 'content-type')
-                ?? (json_validate($body) ? 'application/json' : 'text/plain');
-
-            $request->withBody($body, $type);
-        }
-
-        return $request->send($method, $url);
+        return $this->evaluate($monitor, $result, $this->elapsed($startedAt));
     }
 
     private function evaluate(Monitor $monitor, Response $response, int $responseTime): CheckResult

@@ -53,6 +53,14 @@ class PlanReconciler
             $active = $active->reject(fn (Monitor $monitor) => $monitor->isBrowser())->values();
         }
 
+        if (! $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS)) {
+            foreach ($active->filter(fn (Monitor $monitor) => $monitor->isApiFlow()) as $monitor) {
+                $paused[] = $this->pause($monitor, 'Multi-step API checks are not included in the plan.');
+            }
+
+            $active = $active->reject(fn (Monitor $monitor) => $monitor->isApiFlow())->values();
+        }
+
         $maximum = $limits->limit('monitors');
 
         if ($maximum >= 0) {
@@ -92,6 +100,10 @@ class PlanReconciler
 
         if ($monitor->isBrowser() && ! $limits->hasFeature(MonitoringLimits::FEATURE_BROWSER_CHECKS)) {
             return 'Browser monitors are not included in your plan.';
+        }
+
+        if ($monitor->isApiFlow() && ! $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS)) {
+            return 'Multi-step API checks are not included in your plan.';
         }
 
         $maximum = $limits->limit('monitors');

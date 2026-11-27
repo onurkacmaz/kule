@@ -39,6 +39,12 @@ final class NotificationChannelRules
             $rules['type'] = ['required', Rule::enum(NotificationChannelType::class)];
         }
 
+        if ($type === NotificationChannelType::PUSH) {
+            // A push channel works with no configuration at all: it then
+            // follows the people who manage incidents.
+            $rules['config'] = ['sometimes', 'array'];
+        }
+
         if ($type !== null) {
             foreach (self::configRules($type) as $key => $keyRules) {
                 $rules["config.{$key}"] = $creating ? $keyRules : ['sometimes', ...array_filter($keyRules, fn ($rule) => $rule !== 'required')];
@@ -92,6 +98,11 @@ final class NotificationChannelRules
                 'from' => ['required', 'string', 'regex:/^\+[1-9]\d{6,14}$/'],
                 'to' => ['required', 'array', 'min:1', 'max:5'],
                 'to.*' => ['required', 'string', 'distinct', 'regex:/^\+[1-9]\d{6,14}$/'],
+            ],
+            // Whose devices the alerts reach. Empty follows the people who manage incidents.
+            NotificationChannelType::PUSH => [
+                'user_ids' => ['sometimes', 'array', 'max:20'],
+                'user_ids.*' => ['required', 'uuid'],
             ],
         };
     }

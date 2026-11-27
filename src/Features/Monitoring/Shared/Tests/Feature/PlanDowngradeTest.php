@@ -44,6 +44,20 @@ it('pauses what a downgrade no longer covers, without deleting anything', functi
         ->toBe(collect([$this->heartbeat->id, $this->http->last()->id])->sort()->values()->all());
 });
 
+it('pauses api flow monitors when the plan no longer includes them', function (): void {
+    $flow = Monitor::factory()->forOrganization($this->organization)->create([
+        'type' => 'api_flow',
+        'steps' => [
+            ['name' => 'Health', 'method' => 'GET', 'url' => 'https://api.example.com/health'],
+        ],
+    ]);
+
+    ($this->changePlan)('free');
+
+    expect($flow->fresh()->is_paused)->toBeTrue()
+        ->and(AuditLog::query()->where('event', 'monitor.paused_by_plan')->where('auditable_id', $flow->id)->exists())->toBeTrue();
+});
+
 it('is idempotent', function (): void {
     ($this->changePlan)('free');
     ($this->changePlan)('free');

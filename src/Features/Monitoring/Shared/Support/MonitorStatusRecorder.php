@@ -70,6 +70,7 @@ class MonitorStatusRecorder
                 'error' => $result->error,
                 'response_headers' => $result->responseHeaders,
                 'response_body' => $result->responseBody,
+                'steps' => $result->steps,
                 'region' => $result->region,
                 'checked_at' => $result->checkedAt,
             ]);

@@ -15,6 +15,7 @@ use Features\Monitoring\CreateMonitor\Providers\CreateMonitorServiceProvider;
 use Features\Monitoring\CreateNotificationChannel\Providers\CreateNotificationChannelServiceProvider;
 use Features\Monitoring\CreateOnCallOverride\Providers\CreateOnCallOverrideServiceProvider;
 use Features\Monitoring\CreateOnCallSchedule\Providers\CreateOnCallScheduleServiceProvider;
+use Features\Monitoring\CreatePushSubscription\Providers\CreatePushSubscriptionServiceProvider;
 use Features\Monitoring\DeleteEscalationPolicy\Providers\DeleteEscalationPolicyServiceProvider;
 use Features\Monitoring\DeleteIncidentUpdate\Providers\DeleteIncidentUpdateServiceProvider;
 use Features\Monitoring\DeleteMaintenanceWindow\Providers\DeleteMaintenanceWindowServiceProvider;
@@ -22,6 +23,8 @@ use Features\Monitoring\DeleteMonitor\Providers\DeleteMonitorServiceProvider;
 use Features\Monitoring\DeleteNotificationChannel\Providers\DeleteNotificationChannelServiceProvider;
 use Features\Monitoring\DeleteOnCallOverride\Providers\DeleteOnCallOverrideServiceProvider;
 use Features\Monitoring\DeleteOnCallSchedule\Providers\DeleteOnCallScheduleServiceProvider;
+use Features\Monitoring\DeletePushSubscription\Providers\DeletePushSubscriptionServiceProvider;
+use Features\Monitoring\DraftIncidentPostmortem\Providers\DraftIncidentPostmortemServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
 use Features\Monitoring\GetCheckScreenshot\Providers\GetCheckScreenshotServiceProvider;
 use Features\Monitoring\GetEscalationPolicies\Providers\GetEscalationPoliciesServiceProvider;
@@ -39,9 +42,11 @@ use Features\Monitoring\GetMonitors\Providers\GetMonitorsServiceProvider;
 use Features\Monitoring\GetMonitorUptime\Providers\GetMonitorUptimeServiceProvider;
 use Features\Monitoring\GetNotificationChannel\Providers\GetNotificationChannelServiceProvider;
 use Features\Monitoring\GetNotificationChannels\Providers\GetNotificationChannelsServiceProvider;
+use Features\Monitoring\GetOnCallIcalLink\Providers\GetOnCallIcalLinkServiceProvider;
 use Features\Monitoring\GetOnCallSchedule\Providers\GetOnCallScheduleServiceProvider;
 use Features\Monitoring\GetOnCallScheduleIcal\Providers\GetOnCallScheduleIcalServiceProvider;
 use Features\Monitoring\GetOnCallSchedules\Providers\GetOnCallSchedulesServiceProvider;
+use Features\Monitoring\GetPushConfig\Providers\GetPushConfigServiceProvider;
 use Features\Monitoring\GetSlaReport\Providers\GetSlaReportServiceProvider;
 use Features\Monitoring\ImportMonitors\Providers\ImportMonitorsServiceProvider;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
@@ -51,6 +56,7 @@ use Features\Monitoring\PauseMonitor\Providers\PauseMonitorServiceProvider;
 use Features\Monitoring\PostIncidentUpdate\Providers\PostIncidentUpdateServiceProvider;
 use Features\Monitoring\PublishPostmortem\Providers\PublishPostmortemServiceProvider;
 use Features\Monitoring\ReceiveHeartbeat\Providers\ReceiveHeartbeatServiceProvider;
+use Features\Monitoring\ReceiveInboundAlert\Providers\ReceiveInboundAlertServiceProvider;
 use Features\Monitoring\RenameIncident\Providers\RenameIncidentServiceProvider;
 use Features\Monitoring\ResumeMonitor\Providers\ResumeMonitorServiceProvider;
 use Features\Monitoring\RotateOnCallIcalToken\Providers\RotateOnCallIcalTokenServiceProvider;
@@ -59,6 +65,7 @@ use Features\Monitoring\Shared\Commands\DetectSlowdowns;
 use Features\Monitoring\Shared\Commands\DiagnosePing;
 use Features\Monitoring\Shared\Commands\DispatchDueChecks;
 use Features\Monitoring\Shared\Commands\EscalateIncidents;
+use Features\Monitoring\Shared\Commands\GenerateWebPushKeys;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
 use Features\Monitoring\Shared\Commands\ReviewSuppressedAlerts;
 use Features\Monitoring\Shared\Commands\SendWeeklyReports;
@@ -70,6 +77,7 @@ use Features\Monitoring\Shared\Listeners\ReconcileMonitorsWithPlan;
 use Features\Monitoring\Shared\Listeners\RetireMonitorsOfDeletedOrganization;
 use Features\Monitoring\Shared\Listeners\RouteMonitorAlerts;
 use Features\Monitoring\Shared\Listeners\SendMonitorStatusNotifications;
+use Features\Monitoring\Shared\Support\WebPushClient;
 use Features\Monitoring\TestNotificationChannel\Providers\TestNotificationChannelServiceProvider;
 use Features\Monitoring\UpdateEscalationPolicy\Providers\UpdateEscalationPolicyServiceProvider;
 use Features\Monitoring\UpdateMaintenanceWindow\Providers\UpdateMaintenanceWindowServiceProvider;
@@ -88,6 +96,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Minishlink\WebPush\WebPush;
 
 /**
  * Uptime monitoring: monitors, checks, heartbeats and incidents.
@@ -102,6 +111,7 @@ class MonitoringServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/Config/monitoring.php', 'monitoring');
+        $this->mergeConfigFrom(__DIR__.'/Config/ai.php', 'monitoring.ai');
 
         $this->loadMigrationsFrom([
             __DIR__.'/Infrastructure/Eloquent/Migrations',
@@ -118,7 +128,12 @@ class MonitoringServiceProvider extends ServiceProvider
             'maintenanceWindow' => self::UUID_PATTERN,
             'onCallSchedule' => self::UUID_PATTERN,
             'escalationPolicy' => self::UUID_PATTERN,
+            'pushSubscription' => self::UUID_PATTERN,
         ]);
+
+        // The Web Push sender of the push channel driver, bound so the tests
+        // can swap it out.
+        $this->app->bind(WebPush::class, fn () => WebPushClient::make());
 
         $this->app->tag([MonitoringDataExporter::class], UserDataExporter::CONTRIBUTORS);
         $this->app->tag([MonitoringSeeder::class], DatabaseSeeder::MODULE_SEEDERS);
@@ -137,6 +152,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(GetCheckScreenshotServiceProvider::class);
         $this->app->register(GetMonitorUptimeServiceProvider::class);
         $this->app->register(ReceiveHeartbeatServiceProvider::class);
+        $this->app->register(ReceiveInboundAlertServiceProvider::class);
         $this->app->register(GetIncidentsServiceProvider::class);
         $this->app->register(GetIncidentServiceProvider::class);
         $this->app->register(AcknowledgeIncidentServiceProvider::class);
@@ -161,10 +177,14 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(GetOnCallSchedulesServiceProvider::class);
         $this->app->register(GetOnCallScheduleServiceProvider::class);
         $this->app->register(GetOnCallScheduleIcalServiceProvider::class);
+        $this->app->register(GetPushConfigServiceProvider::class);
         $this->app->register(CreateOnCallScheduleServiceProvider::class);
+        $this->app->register(CreatePushSubscriptionServiceProvider::class);
         $this->app->register(UpdateOnCallScheduleServiceProvider::class);
         $this->app->register(RotateOnCallIcalTokenServiceProvider::class);
+        $this->app->register(GetOnCallIcalLinkServiceProvider::class);
         $this->app->register(DeleteOnCallScheduleServiceProvider::class);
+        $this->app->register(DeletePushSubscriptionServiceProvider::class);
         $this->app->register(CreateOnCallOverrideServiceProvider::class);
         $this->app->register(DeleteOnCallOverrideServiceProvider::class);
         $this->app->register(AcknowledgeIncidentByLinkServiceProvider::class);
@@ -175,6 +195,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(UpdateEscalationPolicyServiceProvider::class);
         $this->app->register(DeleteEscalationPolicyServiceProvider::class);
         $this->app->register(PublishPostmortemServiceProvider::class);
+        $this->app->register(DraftIncidentPostmortemServiceProvider::class);
     }
 
     public function boot(): void
@@ -210,6 +231,7 @@ class MonitoringServiceProvider extends ServiceProvider
                 ReviewSuppressedAlerts::class,
                 DetectSlowdowns::class,
                 DiagnosePing::class,
+                GenerateWebPushKeys::class,
             ]);
         }
 
@@ -245,6 +267,13 @@ class MonitoringServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(30)->by('heartbeat:token:'.$request->route('token')),
                 Limit::perMinute(300)->by('heartbeat:ip:'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('inbound', function (Request $request) {
+            return [
+                Limit::perMinute(30)->by('inbound:token:'.$request->route('token')),
+                Limit::perMinute(300)->by('inbound:ip:'.$request->ip()),
             ];
         });
 
