@@ -44,6 +44,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property array{type: string, username?: string, password?: string, token?: string}|null $request_auth
  * @property bool $follow_redirects
  * @property list<array{source: string, property?: string|null, comparison: string, target?: string|null}>|null $assertions
+ * @property list<array<string, mixed>>|null $steps
  * @property string|null $host
  * @property int|null $port
  * @property string|null $dns_record_type
@@ -116,6 +117,7 @@ class Monitor extends Model
         'request_auth',
         'follow_redirects',
         'assertions',
+        'steps',
         'host',
         'port',
         'dns_record_type',
@@ -175,6 +177,7 @@ class Monitor extends Model
             'request_auth' => 'encrypted:array',
             'follow_redirects' => 'boolean',
             'assertions' => 'array',
+            'steps' => 'encrypted:array',
             'port' => 'integer',
             'grpc_tls' => 'boolean',
             'regions' => 'array',
@@ -310,6 +313,11 @@ class Monitor extends Model
     public function isHttp(): bool
     {
         return $this->type === MonitorType::HTTP;
+    }
+
+    public function isApiFlow(): bool
+    {
+        return $this->type === MonitorType::API_FLOW;
     }
 
     public static function normalizeTag(string $tag): string

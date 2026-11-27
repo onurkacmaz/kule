@@ -26,6 +26,7 @@ final class MonitorRules
         $required = $creating ? 'required' : 'sometimes';
         $isHeartbeat = $type === MonitorType::HEARTBEAT;
         $isHttp = $type === null || $type === MonitorType::HTTP;
+        $isApiFlow = $type === MonitorType::API_FLOW;
 
         $rules = [
             'name' => [$required, 'string', 'max:255'],
@@ -115,6 +116,28 @@ final class MonitorRules
             $rules['domain_alert_days'] = ['sometimes', 'nullable', 'integer', 'between:1,120'];
         }
 
+        if ($isApiFlow) {
+            $rules['steps'] = [$required, 'array', 'min:1', 'max:10'];
+            $rules['steps.*.name'] = ['required', 'string', 'max:100'];
+            $rules['steps.*.method'] = ['sometimes', Rule::in(self::METHODS)];
+            $rules['steps.*.url'] = ['required', 'string', 'max:2048', self::flowUrl()];
+            $rules['steps.*.headers'] = ['sometimes', 'nullable', 'array', 'max:20', self::headers()];
+            $rules['steps.*.body'] = ['sometimes', 'nullable', 'string', 'max:65535'];
+            $rules['steps.*.follow_redirects'] = ['sometimes', 'boolean'];
+            $rules['steps.*.expected_status'] = ['sometimes', 'nullable', 'integer', 'between:100,599'];
+            $rules['steps.*.extract'] = ['sometimes', 'nullable', 'array', 'max:10'];
+            $rules['steps.*.extract.*.name'] = ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_.-]+$/'];
+            $rules['steps.*.extract.*.from'] = ['required', Rule::in(['json', 'header', 'body_regex'])];
+            $rules['steps.*.extract.*.path'] = ['required', 'string', 'max:255', self::extractionRegex()];
+            $rules['degraded_threshold_ms'] = ['sometimes', 'nullable', 'integer', 'between:50,60000'];
+
+            foreach (ResponseAssertions::rules() as $attribute => $attributeRules) {
+                $rules['steps.*.'.$attribute] = $attributeRules;
+            }
+
+            $rules['steps.*.assertions.*.target'][] = self::stepAssertionRegex();
+        }
+
         return $rules;
     }
 
@@ -138,6 +161,75 @@ final class MonitorRules
 
                     return;
                 }
+            }
+        };
+    }
+
+    /**
+     * Variables are allowed in the path, query, headers and body only. The
+     * scheme and host stay fixed so a response cannot redirect the next step
+     * to a user-selected authority.
+     */
+    private static function flowUrl(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $url = (string) $value;
+            $rawParts = parse_url($url);
+            $authority = is_array($rawParts)
+                ? ($rawParts['scheme'] ?? '').'://'.($rawParts['host'] ?? '')
+                : '';
+
+            if ($authority === '' || ! in_array(strtolower((string) ($rawParts['scheme'] ?? '')), ['http', 'https'], true)) {
+                $fail(__('The :attribute must be a valid URL.'))->translate();
+
+                return;
+            }
+
+            if (preg_match('/\{\{|\}\}/', $authority)) {
+                $fail(__('Variables may only be used in the URL path, query, headers and body.'));
+
+                return;
+            }
+
+            $normalized = preg_replace('/\{\{[^{}]+\}\}/', 'variable', $url) ?? $url;
+            $parts = parse_url($normalized);
+
+            if ($parts === false || empty($parts['host']) || ! filter_var($normalized, FILTER_VALIDATE_URL)) {
+                $fail(__('The :attribute must be a valid URL.'))->translate();
+
+                return;
+            }
+
+            if (! UrlGuard::isAllowed($normalized)) {
+                $fail('The :attribute must be a public http(s) URL.')->translate();
+            }
+        };
+    }
+
+    private static function extractionRegex(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $segments = explode('.', $attribute);
+            $step = (int) ($segments[2] ?? 0);
+            $rule = (int) ($segments[4] ?? 0);
+
+            if (request()->input("steps.{$step}.extract.{$rule}.from") === 'body_regex'
+                && @preg_match(ResponseAssertions::pattern((string) $value), '') === false) {
+                $fail(__('The regular expression is not valid.'));
+            }
+        };
+    }
+
+    private static function stepAssertionRegex(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $segments = explode('.', $attribute);
+            $step = (int) ($segments[2] ?? 0);
+            $assertion = (int) ($segments[4] ?? 0);
+
+            if (request()->input("steps.{$step}.assertions.{$assertion}.comparison") === 'matches'
+                && @preg_match(ResponseAssertions::pattern((string) $value), '') === false) {
+                $fail(__('The regular expression is not valid.'));
             }
         };
     }

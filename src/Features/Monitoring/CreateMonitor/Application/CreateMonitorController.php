@@ -36,7 +36,7 @@ class CreateMonitorController
                 )
             );
         } catch (InvalidArgumentException $e) {
-            return ApiError::make($e->getMessage(), 402, ['upgrade_required' => true]);
+            return ApiError::make($e->getMessage(), $e->getCode() ?: 402, ['upgrade_required' => true]);
         }
 
         return (new MonitorResource($monitor))->additional([

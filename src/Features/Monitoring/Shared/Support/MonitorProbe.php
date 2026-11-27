@@ -4,6 +4,7 @@ namespace Features\Monitoring\Shared\Support;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Enums\MonitorType;
+use Features\Monitoring\Shared\Support\ApiFlow\ApiFlowRunner;
 use Illuminate\Http\Client\Response;
 
 /**
@@ -15,6 +16,7 @@ class MonitorProbe
         private readonly NetworkProbe $network,
         private readonly GrpcProbe $grpc,
         private readonly HttpStepClient $httpStepClient,
+        private readonly ApiFlowRunner $apiFlowRunner,
     ) {}
 
     public function probe(Monitor $monitor): CheckResult
@@ -28,6 +30,7 @@ class MonitorProbe
             MonitorType::PING => $this->network->ping((string) $monitor->host, $monitor->timeout_seconds),
             MonitorType::DNS => $this->network->dns((string) $monitor->host, $monitor->dns_record_type ?? 'A', $monitor->dns_expected_value),
             MonitorType::HTTP => $this->request($monitor),
+            MonitorType::API_FLOW => $this->apiFlowRunner->run($monitor),
         };
     }
 
