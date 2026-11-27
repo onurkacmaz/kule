@@ -1,0 +1,28 @@
+{
+  "action": "resolved",
+  "actor": {
+    "id": "sentry",
+    "name": "Sentry",
+    "type": "application"
+  },
+  "data": {
+    "description_text": "1000 events in the last 10 minutes\nFilter: level:error",
+    "description_title": "Resolved: Too many errors",
+    "metric_alert": {
+      "alert_rule": {
+        "aggregate": "count()",
+        "id": "7",
+        "name": "Too many errors",
+        "query": "level:error",
+        "time_window": 10
+      },
+      "date_closed": "2020-09-13T12:36:40.000000Z",
+      "id": "4",
+      "status": 2
+    },
+    "web_url": "https://sentry.io/organizations/baz/alerts/4/"
+  },
+  "installation": {
+    "uuid": "a8e5d37a-696c-4c54-adb5-b3f28d64c7de"
+  }
+}
