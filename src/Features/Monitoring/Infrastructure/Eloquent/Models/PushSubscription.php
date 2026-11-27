@@ -4,10 +4,10 @@ namespace Features\Monitoring\Infrastructure\Eloquent\Models;
 
 use App\Models\User;
 use Features\Monitoring\Infrastructure\Eloquent\Factories\PushSubscriptionFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
 
 /**

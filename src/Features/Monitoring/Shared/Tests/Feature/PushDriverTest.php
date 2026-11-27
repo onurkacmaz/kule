@@ -173,7 +173,7 @@ final class FakeWebPush extends WebPush
         $this->queued[] = [$subscription, $payload];
     }
 
-    public function flush(?int $batchSize = null): \Generator
+    public function flush(?int $batchSize = null): Generator
     {
         for (; $this->flushed < count($this->queued); $this->flushed++) {
             $endpoint = $this->queued[$this->flushed][0]->getEndpoint();

@@ -1,0 +1,5 @@
+{
+  "status": "firing",
+  "title": "Deploy failed",
+  "detail": "The <b>production</b> deploy failed at step 3."
+}

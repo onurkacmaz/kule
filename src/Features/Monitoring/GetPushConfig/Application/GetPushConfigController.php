@@ -2,8 +2,8 @@
 
 namespace Features\Monitoring\GetPushConfig\Application;
 
-use Features\Monitoring\Shared\Support\WebPushClient;
 use Dedoc\Scramble\Attributes\Group;
+use Features\Monitoring\Shared\Support\WebPushClient;
 use Illuminate\Http\JsonResponse;
 
 #[Group('Push')]

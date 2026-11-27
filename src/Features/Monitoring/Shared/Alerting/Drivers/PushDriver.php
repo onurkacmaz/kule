@@ -62,11 +62,13 @@ class PushDriver implements ChannelDriver
             // permission, so the device is dropped, not counted as a failure.
             if ($report->isSubscriptionExpired()) {
                 PushSubscription::query()->withoutOrganization()->where('endpoint_hash', $hash)->delete();
+
                 continue;
             }
 
             if ($report->isSuccess()) {
                 $delivered[] = $hash;
+
                 continue;
             }
 

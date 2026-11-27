@@ -3,10 +3,6 @@
 namespace Features\Monitoring\CreatePushSubscription\Application;
 
 use Dedoc\Scramble\Attributes\Group;
-use Features\Monitoring\CreatePushSubscription\Application\CreatePushSubscription;
-use Features\Monitoring\CreatePushSubscription\Application\CreatePushSubscriptionHandler;
-use Features\Monitoring\CreatePushSubscription\Application\CreatePushSubscriptionRequest;
-use Features\Monitoring\Infrastructure\Eloquent\Models\PushSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Infrastructure\Tenant\TenantContext;

@@ -4,6 +4,7 @@ namespace Features\Monitoring\Shared\Commands;
 
 use App\Models\Organization;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Jobs\CheckMonitorJob;
 use Features\Monitoring\Shared\Support\CheckRegions;
 use Features\Subscription\Shared\Support\UsageTracker;
@@ -22,6 +23,8 @@ class DispatchDueChecks extends Command
         $monitors = Monitor::query()
             ->withoutOrganization()
             ->where('is_paused', false)
+            // Inbound monitors only change state when an alert arrives.
+            ->where('type', '!=', MonitorType::INBOUND->value)
             ->where(fn ($query) => $query->whereNull('next_check_at')->orWhere('next_check_at', '<=', $now))
             ->whereHas('organization', fn ($query) => $query->where('is_active', true))
             // Monitors under maintenance are not checked; they catch up when it ends.

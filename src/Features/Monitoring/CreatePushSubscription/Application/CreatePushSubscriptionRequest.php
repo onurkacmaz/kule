@@ -3,8 +3,8 @@
 namespace Features\Monitoring\CreatePushSubscription\Application;
 
 use Illuminate\Contracts\Validation\ValidationRule;
-use Infrastructure\Security\Rules\SafeUrl;
 use Illuminate\Foundation\Http\FormRequest;
+use Infrastructure\Security\Rules\SafeUrl;
 
 class CreatePushSubscriptionRequest extends FormRequest
 {

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Features\Monitoring\Infrastructure\Eloquent\Models\PushSubscription;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Illuminate\Foundation\Testing\RefreshDatabase;

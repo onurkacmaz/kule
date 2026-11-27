@@ -17,6 +17,8 @@ final class MonitoringLimits
 {
     public const string FEATURE_HEARTBEAT_MONITORS = 'heartbeat-monitors';
 
+    public const string FEATURE_MULTI_STEP_CHECKS = 'multi-step-checks';
+
     public const string FEATURE_STATUS_PAGE_BRANDING = 'status-page-branding';
 
     public const string FEATURE_STATUS_PAGE_CUSTOM_DOMAIN = 'status-page-custom-domain';
@@ -26,6 +28,8 @@ final class MonitoringLimits
     public const string FEATURE_STATUS_PAGE_SUBSCRIBERS = 'status-page-subscribers';
 
     public const string FEATURE_STATUS_PAGE_PRIVATE = 'status-page-private';
+
+    public const string FEATURE_AI_INCIDENT_SUMMARY = 'ai-incident-summary';
 
     private readonly ResourceLimits $limits;
 
