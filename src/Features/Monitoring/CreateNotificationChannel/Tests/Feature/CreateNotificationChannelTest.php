@@ -54,6 +54,8 @@ it('validates the configuration of each type', function (string $type, array $co
     'telegram' => ['telegram', ['bot_token' => 'nope', 'chat_id' => 'chat'], ['config.bot_token', 'config.chat_id']],
     'e-mail' => ['email', ['addresses' => ['not-an-email']], ['config.addresses.0']],
     'e-mail without addresses' => ['email', ['addresses' => []], ['config.addresses']],
+    'push user that is not a uuid' => ['push', ['user_ids' => ['not-a-uuid']], ['config.user_ids.0']],
+    'push user from outside the organization' => ['push', ['user_ids' => ['00000000-0000-0000-0000-000000000000']], ['config.user_ids']],
 ]);
 
 it('validates the channel', function (): void {
@@ -108,6 +110,26 @@ it('keeps incident tools and sms for paid plans', function (): void {
     ($this->api)()->postJson('/api/v1/notification-channels', ['name' => 'Call', 'type' => 'voice', 'config' => [...$voice, 'from' => 'Kule']])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['config.from']);
+});
+
+it('creates a push channel for the chosen people', function (): void {
+    $member = MonitoringFixtures::member($this->organization);
+
+    ($this->api)()->postJson('/api/v1/notification-channels', [
+        'name' => 'Phone alerts',
+        'type' => 'push',
+        'config' => ['user_ids' => [$member->id]],
+    ])->assertCreated()
+        ->assertJsonPath('data.type', 'push')
+        ->assertJsonPath('data.config.user_ids', [$member->id]);
+
+    // Without a choice, the channel follows whoever manages incidents.
+    ($this->api)()->postJson('/api/v1/notification-channels', [
+        'name' => 'Everyone on call',
+        'type' => 'push',
+        'config' => [],
+    ])->assertCreated()
+        ->assertJsonPath('data.config', []);
 });
 
 it('stops at the plan channel limit', function (): void {

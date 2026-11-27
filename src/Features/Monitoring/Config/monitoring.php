@@ -56,6 +56,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Web Push
+    |--------------------------------------------------------------------------
+    |
+    | Browser alerts through the PWA service worker. The VAPID keys sign the
+    | push messages; `php artisan webpush:keys` generates the pair and the env
+    | vars below hold it. Without them the push channel stays hidden and refused.
+    |
+    */
+
+    'webpush' => [
+        'public_key' => env('WEBPUSH_VAPID_PUBLIC_KEY'),
+        'private_key' => env('WEBPUSH_VAPID_PRIVATE_KEY'),
+        'subject' => env('WEBPUSH_SUBJECT', 'mailto:alerts@kule.watch'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Plan Limits
     |--------------------------------------------------------------------------
     |

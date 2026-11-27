@@ -23,6 +23,8 @@ final class NotificationChannelEditor
     {
         $this->ensurePlanAllows($organization, $type);
         $data = $this->withQuietHoursTimezone($organization, $data);
+        $data['config'] = $this->normalizeConfig($type, (array) ($data['config'] ?? []));
+        $this->ensurePushTargetsAreMembers($organization, $type, $data['config']);
 
         $channel = new NotificationChannel([
             ...Arr::only($data, ['name', 'config', 'events', 'is_default', 'is_enabled', 'quiet_hours']),
@@ -47,12 +49,13 @@ final class NotificationChannelEditor
         $channel->fill(Arr::only($data, ['name', 'events', 'is_default', 'is_enabled', 'quiet_hours']));
 
         if (array_key_exists('config', $data)) {
-            $config = [...(array) $channel->config, ...(array) $data['config']];
+            $config = $this->normalizeConfig($channel->type, [...(array) $channel->config, ...(array) $data['config']]);
 
             Validator::make(
                 ['config' => $config],
                 collect(NotificationChannelRules::configRules($channel->type))->mapWithKeys(fn ($rules, $key) => ["config.{$key}" => $rules])->all(),
             )->validate();
+            $this->ensurePushTargetsAreMembers($organization, $channel->type, $config);
 
             $channel->config = Arr::only($config, array_keys(array_filter(
                 NotificationChannelRules::configRules($channel->type),
@@ -83,6 +86,35 @@ final class NotificationChannelEditor
         if ($type->isAdvanced() && ! (new MonitoringLimits($organization))->hasFeature(MonitoringLimits::FEATURE_ADVANCED_ALERT_CHANNELS)) {
             throw new InvalidArgumentException('This channel type is not included in your plan.', 402);
         }
+    }
+
+    /**
+     * A push channel follows the devices of chosen people, so the list is
+     * kept free of repeats.
+     *
+     * @return array<string, mixed>
+     */
+    private function normalizeConfig(NotificationChannelType $type, array $config): array
+    {
+        if ($type === NotificationChannelType::PUSH && isset($config['user_ids']) && is_array($config['user_ids'])) {
+            $config['user_ids'] = array_values(array_unique($config['user_ids']));
+        }
+
+        return $config;
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     *
+     * @throws ValidationException
+     */
+    private function ensurePushTargetsAreMembers(Organization $organization, NotificationChannelType $type, array $config): void
+    {
+        if ($type !== NotificationChannelType::PUSH || empty($config['user_ids'])) {
+            return;
+        }
+
+        TeamMembers::ensureMembers($organization, (array) $config['user_ids'], 'config.user_ids');
     }
 
     /**
