@@ -4,9 +4,6 @@ namespace Features\Monitoring\Shared\Support\ApiFlow;
 
 use Features\Monitoring\Shared\Support\ResponseAssertions;
 use Illuminate\Http\Client\Response;
-use RuntimeException;
-
-final class InvalidVariableValue extends RuntimeException {}
 
 /**
  * Values extracted during one API flow. They never leave the runner.
