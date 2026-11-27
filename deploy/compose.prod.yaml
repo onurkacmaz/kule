@@ -9,6 +9,9 @@ x-api: &api
   image: ${KULE_API_IMAGE:-ghcr.io/onurkacmaz/kule-api:latest}
   env_file: .env
   restart: unless-stopped
+  # Lets the PHP user (www-data) open an unprivileged ICMP socket, which ping monitors use.
+  sysctls:
+    net.ipv4.ping_group_range: "0 2147483647"
   depends_on:
     postgres: { condition: service_healthy }
   networks: [internal]
