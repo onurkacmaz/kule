@@ -5,6 +5,7 @@ namespace Features\Monitoring\Shared\Commands;
 use App\Models\Organization;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Jobs\CheckMonitorJob;
+use Features\Monitoring\Shared\Support\BrowserRunnerClient;
 use Features\Monitoring\Shared\Support\CheckRegions;
 use Features\Subscription\Shared\Support\UsageTracker;
 use Illuminate\Console\Command;
@@ -36,10 +37,16 @@ class DispatchDueChecks extends Command
             // Claim the monitor so the next run does not queue it again.
             $monitor->forceFill(['next_check_at' => $monitor->nextCheckFrom($now)])->save();
 
-            // Heartbeats are only overdue pings: no region to check them from.
-            $region = $monitor->isHeartbeat() ? null : CheckRegions::next($monitor);
+            // Browser checks run in the runner, not per region, and on their
+            // own queue so a slow page never delays an HTTP check.
+            $region = $monitor->isHeartbeat() || $monitor->isBrowser() ? null : CheckRegions::next($monitor);
+            $queue = match (true) {
+                $monitor->isBrowser() => BrowserRunnerClient::QUEUE,
+                $region !== null => CheckRegions::queue($region),
+                default => null,
+            };
 
-            CheckMonitorJob::dispatch($monitor->id, $region)->onQueue($region ? CheckRegions::queue($region) : null);
+            CheckMonitorJob::dispatch($monitor->id, $region)->onQueue($queue);
 
             if (! $monitor->isHeartbeat()) {
                 $requestsPerOrganization[$monitor->organization_id] = ($requestsPerOrganization[$monitor->organization_id] ?? 0) + 1;

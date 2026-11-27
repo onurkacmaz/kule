@@ -62,6 +62,7 @@ use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
 use Features\Monitoring\Shared\Commands\ReviewSuppressedAlerts;
 use Features\Monitoring\Shared\Commands\SendWeeklyReports;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
+use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Listeners\AuditMonitoringEvents;
 use Features\Monitoring\Shared\Listeners\DispatchMonitoringWebhooks;
 use Features\Monitoring\Shared\Listeners\ReconcileMonitorsWithPlan;
@@ -180,6 +181,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->registerPlanCatalogue();
 
         UsageTracker::registerCounter('monitors', fn (Organization $organization) => Monitor::query()->forOrganization($organization->id)->count());
+        UsageTracker::registerCounter('browser_monitors', fn (Organization $organization) => Monitor::query()->forOrganization($organization->id)->where('type', MonitorType::BROWSER->value)->count());
         UsageTracker::registerCounter('notification_channels', fn (Organization $organization) => NotificationChannel::query()->forOrganization($organization->id)->count());
 
         Event::subscribe(DispatchMonitoringWebhooks::class);

@@ -2,6 +2,7 @@
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Enums\CheckStatus;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Enums\MonitorStatus;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
@@ -10,6 +11,7 @@ use Features\Monitoring\Shared\Support\CheckResult;
 use Features\Monitoring\Shared\Support\MonitorStatusRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -92,4 +94,52 @@ it('recovers monitors whose incident is missing', function (): void {
     $this->recorder->record($monitor, CheckResult::up());
 
     Event::assertDispatched(MonitorRecovered::class, fn ($event) => $event->incident === null);
+});
+
+it('records an unknown check without touching the monitor', function (): void {
+    $monitor = Monitor::factory()->up()->create(['failure_threshold' => 1]);
+
+    $check = $this->recorder->record($monitor, CheckResult::unknown('The browser runner could not be reached.'));
+
+    expect($check->status)->toBe(CheckStatus::UNKNOWN)
+        ->and($check->error)->toBe('The browser runner could not be reached.')
+        ->and($monitor->fresh()->status)->toBe(MonitorStatus::UP)
+        ->and($monitor->fresh()->consecutive_failures)->toBe(0)
+        ->and(Incident::query()->withoutOrganization()->count())->toBe(0);
+
+    Event::assertNotDispatched(MonitorWentDown::class);
+});
+
+it('does not count unknown checks as failures', function (): void {
+    $monitor = Monitor::factory()->up()->create(['failure_threshold' => 1]);
+
+    $this->recorder->record($monitor, CheckResult::unknown('The browser runner could not be reached.'));
+    $this->recorder->record($monitor, CheckResult::up(200));
+
+    expect($monitor->fresh()->status)->toBe(MonitorStatus::UP)
+        ->and($monitor->fresh()->consecutive_failures)->toBe(0)
+        ->and($monitor->fresh()->consecutive_slow_checks)->toBe(0)
+        ->and(Incident::query()->withoutOrganization()->count())->toBe(0);
+});
+
+it('alerts the operators once when the runner is unreachable twice in a row', function (): void {
+    Log::spy();
+
+    $monitor = Monitor::factory()->up()->create();
+
+    $this->recorder->record($monitor, CheckResult::unknown('The browser runner could not be reached.'));
+
+    Log::shouldNotHaveReceived('error');
+
+    // A second consecutive unreachable check: the runner is broken, not the
+    // customer's site, and operators hear about it (customers never do).
+    $this->recorder->record($monitor, CheckResult::unknown('The browser runner could not be reached.'));
+
+    Log::shouldHaveReceived('error')->once();
+
+    // An intervening successful check resets the streak.
+    $this->recorder->record($monitor, CheckResult::up(200));
+    $this->recorder->record($monitor, CheckResult::unknown('The browser runner could not be reached.'));
+
+    Log::shouldHaveReceived('error')->once();
 });

@@ -3,6 +3,7 @@
 namespace Features\Monitoring\UpdateMonitor\Application;
 
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Support\MonitorRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,7 +32,7 @@ class UpdateMonitorRequest extends FormRequest
         return MonitorRules::rules(
             creating: false,
             type: $monitor?->type,
-            minIntervalSeconds: $this->minIntervalSeconds(),
+            minIntervalSeconds: $this->minIntervalSeconds($monitor?->type),
         );
     }
 
@@ -40,11 +41,26 @@ class UpdateMonitorRequest extends FormRequest
      */
     public function messages(): array
     {
-        return MonitorRules::messages($this->minIntervalSeconds());
+        return MonitorRules::messages($this->minIntervalSeconds($this->monitorType()));
     }
 
-    private function minIntervalSeconds(): int
+    private function minIntervalSeconds(?MonitorType $type = null): int
     {
-        return MonitorRules::minIntervalSeconds(TenantContext::getOrganization());
+        return MonitorRules::minIntervalSeconds(TenantContext::getOrganization(), $type ?? $this->monitorType());
+    }
+
+    /**
+     * The type of the monitor being updated, from the route binding.
+     */
+    private function monitorType(): ?MonitorType
+    {
+        $organizationId = TenantContext::getOrganizationId();
+        $monitorId = $this->route('monitor');
+
+        $monitor = $organizationId && is_string($monitorId)
+            ? Monitor::query()->forOrganization($organizationId)->find($monitorId)
+            : null;
+
+        return $monitor?->type;
     }
 }

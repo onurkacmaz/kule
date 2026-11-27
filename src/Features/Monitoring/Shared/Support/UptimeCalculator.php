@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Builder;
 class UptimeCalculator
 {
     /**
-     * Availability and response time of a monitor over a period.
+     * Availability and response time of a monitor over a period. Checks that
+     * could not say anything (an unreachable browser runner) count towards
+     * neither the uptime nor the failures.
      *
      * @return array{checks: int, failed: int, uptime_percentage: float|null, avg_response_time_ms: int|null}
      */
@@ -20,19 +22,20 @@ class UptimeCalculator
     {
         $row = $this->checks($monitor, $from, $to)
             ->selectRaw(
-                'count(*) as total, sum(case when status = ? then 1 else 0 end) as up_count, avg(response_time_ms) as avg_ms',
-                [CheckStatus::UP->value]
+                'count(*) as total, sum(case when status = ? then 1 else 0 end) as up_count, sum(case when status = ? then 1 else 0 end) as down_count, avg(response_time_ms) as avg_ms',
+                [CheckStatus::UP->value, CheckStatus::DOWN->value]
             )
             ->toBase()
             ->first();
 
         $total = (int) ($row->total ?? 0);
         $up = (int) ($row->up_count ?? 0);
+        $down = (int) ($row->down_count ?? 0);
 
         return [
             'checks' => $total,
-            'failed' => $total - $up,
-            'uptime_percentage' => $total > 0 ? round($up / $total * 100, 3) : null,
+            'failed' => $down,
+            'uptime_percentage' => $up + $down > 0 ? round($up / ($up + $down) * 100, 3) : null,
             'avg_response_time_ms' => $row?->avg_ms !== null ? (int) round((float) $row->avg_ms) : null,
         ];
     }
@@ -112,8 +115,8 @@ class UptimeCalculator
                 ->whereBetween('checked_at', [$windows[0]['from'], end($windows)['to']])
                 ->selectRaw(
                     'monitor_id, case '.implode(' ', $cases).' end as day_index, count(*) as total, '
-                    .'sum(case when status = ? then 1 else 0 end) as up_count, avg(response_time_ms) as avg_ms',
-                    [...$bindings, CheckStatus::UP->value]
+                    .'sum(case when status = ? then 1 else 0 end) as up_count, sum(case when status = ? then 1 else 0 end) as down_count, avg(response_time_ms) as avg_ms',
+                    [...$bindings, CheckStatus::UP->value, CheckStatus::DOWN->value]
                 )
                 ->groupByRaw('monitor_id, day_index')
                 ->toBase()
@@ -129,12 +132,13 @@ class UptimeCalculator
                 $row = $byDay[$index] ?? null;
                 $total = (int) ($row->total ?? 0);
                 $up = (int) ($row->up_count ?? 0);
+                $down = (int) ($row->down_count ?? 0);
 
                 return [
                     'date' => $windows[$index]['date'],
                     'checks' => $total,
-                    'failed' => $total - $up,
-                    'uptime_percentage' => $total > 0 ? round($up / $total * 100, 3) : null,
+                    'failed' => $down,
+                    'uptime_percentage' => $up + $down > 0 ? round($up / ($up + $down) * 100, 3) : null,
                     'avg_response_time_ms' => $row?->avg_ms !== null ? (int) round((float) $row->avg_ms) : null,
                 ];
             }, array_keys($windows));

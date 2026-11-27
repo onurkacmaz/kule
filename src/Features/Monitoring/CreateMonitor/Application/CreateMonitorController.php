@@ -5,6 +5,7 @@ namespace Features\Monitoring\CreateMonitor\Application;
 use Dedoc\Scramble\Attributes\Group;
 use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Resources\MonitorResource;
+use Features\Monitoring\Shared\Support\MonitoringLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
 use Infrastructure\Http\ApiError;
@@ -36,7 +37,19 @@ class CreateMonitorController
                 )
             );
         } catch (InvalidArgumentException $e) {
-            return ApiError::make($e->getMessage(), 402, ['upgrade_required' => true]);
+            // The handler's code is the status: 402 needs an upgrade, 429 is a
+            // plan limit (carrying what the limit was).
+            $status = (int) $e->getCode();
+            $status = $status >= 400 && $status < 600 ? $status : 402;
+
+            $extra = ['upgrade_required' => true];
+
+            if ($status === 429) {
+                $summary = (new MonitoringLimits(TenantContext::getOrganization()))->summary('browser_monitors');
+                $extra = [...$extra, 'resource' => 'browser_monitors', 'current' => $summary['current'], 'limit' => $summary['limit']];
+            }
+
+            return ApiError::make($e->getMessage(), $status, $extra);
         }
 
         return (new MonitorResource($monitor))->additional([

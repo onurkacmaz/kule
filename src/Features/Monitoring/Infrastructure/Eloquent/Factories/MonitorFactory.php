@@ -58,6 +58,18 @@ class MonitorFactory extends Factory
         ]);
     }
 
+    public function browser(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'type' => MonitorType::BROWSER,
+            'url' => null,
+            'browser_steps' => [
+                ['type' => 'goto', 'name' => 'Open', 'url' => 'https://shop.example.com'],
+                ['type' => 'expect_text', 'text' => 'Order confirmed'],
+            ],
+        ]);
+    }
+
     public function up(): static
     {
         return $this->state(fn (array $attributes) => [

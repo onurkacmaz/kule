@@ -26,6 +26,16 @@ class CreateMonitorHandler
             throw new InvalidArgumentException('Heartbeat monitors are not included in your plan.', 402);
         }
 
+        if ($command->type === MonitorType::BROWSER) {
+            if (! $limits->hasFeature(MonitoringLimits::FEATURE_BROWSER_CHECKS)) {
+                throw new InvalidArgumentException('Browser monitors are not included in your plan.', 402);
+            }
+
+            if ($limits->hasReached('browser_monitors')) {
+                throw new InvalidArgumentException(__('You have reached the limit for :resource.', ['resource' => __('browser monitors')]), 429);
+            }
+        }
+
         $channelIds = $command->attributes['notification_channel_ids'] ?? null;
         MonitorChannels::validate($command->organization->id, $channelIds);
         MonitorChannels::validatePolicy($command->organization->id, $command->attributes['escalation_policy_id'] ?? null);

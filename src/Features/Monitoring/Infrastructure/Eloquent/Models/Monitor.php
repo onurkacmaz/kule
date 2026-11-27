@@ -53,6 +53,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property string|null $udp_expect
  * @property string|null $grpc_service
  * @property bool $grpc_tls
+ * @property list<array<string, mixed>>|null $browser_steps
  * @property list<string>|null $regions
  * @property string|null $escalation_policy_id
  * @property list<string>|null $tags
@@ -125,6 +126,7 @@ class Monitor extends Model
         'udp_expect',
         'grpc_service',
         'grpc_tls',
+        'browser_steps',
         'regions',
         'escalation_policy_id',
         'tags',
@@ -177,6 +179,8 @@ class Monitor extends Model
             'assertions' => 'array',
             'port' => 'integer',
             'grpc_tls' => 'boolean',
+            // Steps may carry secret fill values: encrypted at rest.
+            'browser_steps' => 'encrypted:array',
             'regions' => 'array',
             'tags' => 'array',
             'degraded_threshold_ms' => 'integer',
@@ -293,6 +297,11 @@ class Monitor extends Model
         return $this->type === MonitorType::HEARTBEAT;
     }
 
+    public function isBrowser(): bool
+    {
+        return $this->type === MonitorType::BROWSER;
+    }
+
     /**
      * What the monitor watches, as shown in alerts; heartbeats have no target.
      */
@@ -303,8 +312,23 @@ class Monitor extends Model
             MonitorType::TCP, MonitorType::SMTP, MonitorType::UDP, MonitorType::GRPC => "{$this->host}:{$this->port}",
             MonitorType::DNS => "{$this->dns_record_type} {$this->host}",
             MonitorType::PING => $this->host,
+            MonitorType::BROWSER => $this->browserTarget(),
             default => $this->url,
         };
+    }
+
+    /**
+     * The page a browser monitor starts at, for alerts and lists.
+     */
+    public function browserTarget(): ?string
+    {
+        foreach ((array) ($this->browser_steps ?? []) as $step) {
+            if (($step['type'] ?? null) === 'goto' && isset($step['url'])) {
+                return parse_url((string) $step['url'], PHP_URL_HOST) ?: null;
+            }
+        }
+
+        return null;
     }
 
     public function isHttp(): bool
