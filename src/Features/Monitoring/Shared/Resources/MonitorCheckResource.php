@@ -24,6 +24,7 @@ class MonitorCheckResource extends JsonResource
             'status' => $this->status->value,
             'status_code' => $this->status_code,
             'response_time_ms' => $this->response_time_ms,
+            'steps' => $this->steps,
             'error' => $this->error,
             'response' => $this->response_headers === null && $this->response_body === null ? null : [
                 'headers' => (object) ($this->response_headers ?? []),

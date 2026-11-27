@@ -6,7 +6,7 @@ It adds two modules and leaves the boilerplate's own code untouched:
 
 | Module | What it does |
 |--------|--------------|
-| `src/Features/Monitoring` | HTTP, heartbeat, incoming alert, TCP, DNS, ping, SMTP, UDP and gRPC monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
+| `src/Features/Monitoring` | HTTP, API flow, heartbeat, incoming alert, TCP, DNS, ping, SMTP, UDP and gRPC monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
 | `src/Features/StatusPage` | Public status pages built from the organization's monitors |
 
 Both follow the boilerplate's vertical slice layout
@@ -20,7 +20,7 @@ Both follow the boilerplate's vertical slice layout
 | Registration, login, 2FA | Accounts; every sign-up gets a personal organization on the free plan |
 | Organizations, invitations | Teams share monitors; on-call colleagues join through invitations |
 | Custom roles and permissions | `monitors.manage`, `incidents.manage`, `status-pages.manage` and `alerting.manage` permissions, attachable to custom roles (e.g. "On-call") and required with `tenant.permission` |
-| Plans (`limits`, `features`) | Monitor, status page and notification channel quotas, minimum check interval, check retention, Pro-only heartbeat monitors, branding and incident-tool channels |
+| Plans (`limits`, `features`) | Monitor, status page and notification channel quotas, minimum check interval, check retention, Pro-only heartbeat and multi-step API monitors, branding and incident-tool channels |
 | `subscription.required`, `rate.limit` | Creating monitors and status pages needs a subscription; every authenticated endpoint is rate limited per plan |
 | Usage tracking | Outgoing check requests are metered as `checks`; monitors, status pages and notification channels are counted in `GET /api/v1/usage` |
 | Outgoing webhooks | `monitor.down`, `monitor.up` and `incident.acknowledged` events, signed and retried by the boilerplate, listed by `GET /api/v1/webhooks/events` |
@@ -46,6 +46,7 @@ core seeders, creates the permissions:
 | Shortest interval | 300 s | 30 s |
 | Check history | 7 days | 90 days |
 | Heartbeat monitors | – | ✓ |
+| Multi-step API checks | – | ✓ |
 | Status page branding | – | ✓ |
 | Custom status page domains | – | ✓ |
 | Password-protected status pages and e-mail subscribers | – | ✓ |
@@ -63,7 +64,7 @@ unlimited. Monitors and status pages also appear in the boilerplate's
 When an organization's plan changes (`OrganizationSubscriptionChanged`), its
 monitors and status pages are brought in line with the new plan. Nothing is
 deleted:
-- Monitors above the limit are paused, newest first, and so are heartbeat monitors on plans without them. Each is audited as `monitor.paused_by_plan`.
+- Monitors above the limit are paused, newest first, and so are heartbeat and API flow monitors on plans without them. Each is audited as `monitor.paused_by_plan`.
 - Intervals below the plan's minimum are raised to it.
 - Public status pages above the limit are unpublished, newest first.
 - Custom domains are suspended on plans without them and removed from the hosting provider; an upgrade brings them back, checking the ownership record again.
@@ -153,6 +154,17 @@ curl -X POST http://localhost/api/v1/monitors \
   up to 5 times with `follow_redirects`, each hop checked by the SSRF guard.
   Failed checks keep the response headers and the first 4 KB of the body
   (`response` in the checks).
+- **API flow** monitors (`type=api_flow`, Pro) run 1 to 10 ordered HTTP `steps`.
+  Each step has `name`, `method`, `url`, optional `headers`, `body`, `extract`,
+  `assertions`, `expected_status` and `follow_redirects`. `{{name}}` values can
+  be used in a later step's path, query, headers or body; the scheme and host
+  stay fixed. An extraction rule has `name`, `from` (`json`, `header` or
+  `body_regex`) and `path`. The flow shares one `timeout_seconds` budget, checks
+  every URL and redirect with the SSRF guard, stores steps encrypted, and
+  redacts extracted values from failed response headers and bodies. A failure
+  names its step, and check details include `steps` with each step's status
+  code, response time and result. `degraded_threshold_ms` applies to the total
+  flow time.
 - **TCP** monitors (`type=tcp`) open a connection to `host` and `port`, which
   must be public. **DNS** monitors (`type=dns`) resolve the `dns_record_type`
   record (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) of `host` and, with
@@ -445,6 +457,14 @@ style and the security audit passed; a red check deploys nothing.
    `STATUS_PAGE_DOMAIN_CNAME_TARGET` to a hostname of the frontend
    environment. Laravel Cloud limits the custom domains per environment by
    plan (Business: 200) and bills the ones above the included amount.
+
+## AI incident summaries
+
+Pro organizations can draft an incident summary and postmortem from the incident's
+own data through `POST /api/v1/incidents/{id}/postmortem/draft`. The draft is
+returned only and is never published until it is saved through the postmortem
+endpoint. The feature needs `ANTHROPIC_API_KEY` (and optionally `AI_MODEL`,
+default `claude-sonnet-5-5`); it is disabled entirely when the key is empty.
 
 ## Keeping up with the boilerplate
 

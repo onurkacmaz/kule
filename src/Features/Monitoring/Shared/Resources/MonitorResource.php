@@ -66,10 +66,11 @@ class MonitorResource extends JsonResource
             ]),
             'follow_redirects' => $this->when($this->isHttp(), fn () => $this->follow_redirects),
             'assertions' => $this->when($this->isHttp(), fn () => $this->assertions ?? []),
+            'steps' => $this->when($this->isApiFlow(), fn () => $this->steps ?? []),
             'timeout_seconds' => $this->timeout_seconds,
             'interval_seconds' => $this->interval_seconds,
             'failure_threshold' => $this->failure_threshold,
-            'degraded_threshold_ms' => $this->when($this->isHttp(), fn () => $this->degraded_threshold_ms),
+            'degraded_threshold_ms' => $this->when($this->isHttp() || $this->isApiFlow(), fn () => $this->degraded_threshold_ms),
             'tcp' => $this->when($this->type === MonitorType::TCP, fn () => ['host' => $this->host, 'port' => $this->port]),
             'smtp' => $this->when($this->type === MonitorType::SMTP, fn () => [
                 'host' => $this->host,

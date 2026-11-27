@@ -27,6 +27,10 @@ class CreateMonitorHandler
             throw new InvalidArgumentException('Heartbeat monitors are not included in your plan.', 402);
         }
 
+        if ($command->type === MonitorType::API_FLOW && ! $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS)) {
+            throw new InvalidArgumentException('Multi-step API checks are not included in your plan.', 403);
+        }
+
         $channelIds = $command->attributes['notification_channel_ids'] ?? null;
         MonitorChannels::validate($command->organization->id, $channelIds);
         MonitorChannels::validatePolicy($command->organization->id, $command->attributes['escalation_policy_id'] ?? null);

@@ -25,6 +25,7 @@ class GetMonitoringUsageHandler
         $availableTypes = collect(MonitorType::cases())
             ->filter(fn (MonitorType $type): bool => match ($type) {
                 MonitorType::HEARTBEAT => $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS),
+                MonitorType::API_FLOW => $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS),
                 MonitorType::PING => NetworkProbe::pingAvailable(),
                 default => true,
             })
@@ -42,12 +43,16 @@ class GetMonitoringUsageHandler
             'regions' => collect(CheckRegions::all())->map(fn (string $name, string $id) => ['id' => $id, 'name' => $name])->values()->all(),
             'features' => [
                 'heartbeat_monitors' => $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS),
+                'multi_step_checks' => $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS),
                 'status_page_branding' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_BRANDING),
                 'status_page_custom_domain' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_CUSTOM_DOMAIN),
                 'advanced_alert_channels' => $limits->hasFeature(MonitoringLimits::FEATURE_ADVANCED_ALERT_CHANNELS),
                 'status_page_subscribers' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_SUBSCRIBERS),
                 'status_page_private' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_PRIVATE),
+                'ai_incident_summary' => $limits->hasFeature(MonitoringLimits::FEATURE_AI_INCIDENT_SUMMARY),
             ],
+            'ai_available' => ! empty((string) config('monitoring.ai.api_key', ''))
+                && $limits->hasFeature(MonitoringLimits::FEATURE_AI_INCIDENT_SUMMARY),
         ];
     }
 }
