@@ -81,3 +81,56 @@ jobs:
             ghcr.io/onurkacmaz/kule-browser-runner:${{ github.sha }}
           cache-from: type=gha,scope=browser-runner
           cache-to: type=gha,mode=max,scope=browser-runner
+
+  # Where the runner has been switched on by hand (a token in .env on the server), a new image
+  # is pulled and the container recreated. Anywhere else this does nothing.
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only a push to main: a manual run from a branch builds an image and stops there.
+    if: github.repository == 'onurkacmaz/kule' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Pull the new runner image and recreate the runner
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" 'bash -s' 2>&1 <<'REMOTE' | tee deploy.log
+          set -euo pipefail
+          cd /opt/kule
+          # Never let a compose command read stdin: this script arrives on stdin.
+          dc() { docker compose -f compose.prod.yaml --profile browser "$@" </dev/null; }
+
+          if ! grep -q '^BROWSER_RUNNER_TOKEN=.' .env; then
+            echo "Browser runner is not switched on on this server; nothing to deploy."
+            echo "Runner deploy done"
+            exit 0
+          fi
+
+          dc pull browser-runner
+          dc up -d browser-runner
+
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if dc exec -T browser-runner node -e "fetch('http://127.0.0.1:8085/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              echo "Runner is up"
+              echo "Runner deploy done"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "The browser runner did not become healthy" >&2
+          exit 1
+          REMOTE
+          # A script that stops early must not count as a deploy: require the final marker.
+          grep -q '^Runner deploy done$' deploy.log

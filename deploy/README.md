@@ -46,6 +46,11 @@ To switch it on:
    fixed address): `BROWSER_RUNNER_URL=http://172.28.0.20:8085 BROWSER_RUNNER_TOKEN=<the token> ./deploy/smoke-browser-runner.sh`
    loads a public page and asserts the cloud metadata address is refused.
 
+Once it is switched on (a `BROWSER_RUNNER_TOKEN` in `.env`), updates are automatic:
+the API deploy recreates `queue-browser` with the new API image, and a new runner
+image (the `Browser runner` workflow, on `main`) is pulled and the runner recreated
+over SSH. Without the token neither does anything.
+
 A browser monitor that fails while the runner is down is recorded as `unknown`
 (never as the customer's site being down; the operators' logs get the error
 after two consecutive unreachable checks).
