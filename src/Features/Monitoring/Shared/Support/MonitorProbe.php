@@ -10,6 +10,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Infrastructure\Security\Support\UrlGuard;
+use LogicException;
 use Throwable;
 
 /**
@@ -33,6 +34,8 @@ class MonitorProbe
             MonitorType::PING => $this->network->ping((string) $monitor->host, $monitor->timeout_seconds),
             MonitorType::DNS => $this->network->dns((string) $monitor->host, $monitor->dns_record_type ?? 'A', $monitor->dns_expected_value),
             MonitorType::HTTP => $this->request($monitor),
+            // Alerts push results to the receiver; there is nothing to probe.
+            MonitorType::INBOUND => throw new LogicException('Inbound monitors are not actively probed.'),
         };
     }
 

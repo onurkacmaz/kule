@@ -27,4 +27,7 @@ enum MonitorType: string
 
     // The application calls the standard gRPC health service.
     case GRPC = 'grpc';
+
+    // An external tool posts alerts to the monitor's inbound URL.
+    case INBOUND = 'inbound';
 }

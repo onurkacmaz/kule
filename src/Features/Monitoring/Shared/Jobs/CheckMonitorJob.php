@@ -39,6 +39,11 @@ class CheckMonitorJob implements ShouldQueue
             return;
         }
 
+        // Inbound monitors only change state when an alert arrives.
+        if ($monitor->isInbound()) {
+            return;
+        }
+
         // A ping may have arrived between dispatching and running the job.
         if ($monitor->isHeartbeat() && ! $monitor->runIsOverdue() && $monitor->last_heartbeat_at
             && $monitor->last_heartbeat_at->gt(now()->subSeconds($monitor->interval_seconds + $monitor->heartbeat_grace_seconds))) {
