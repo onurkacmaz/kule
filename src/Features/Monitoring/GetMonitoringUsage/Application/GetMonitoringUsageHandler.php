@@ -2,6 +2,7 @@
 
 namespace Features\Monitoring\GetMonitoringUsage\Application;
 
+use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Support\CheckRegions;
 use Features\Monitoring\Shared\Support\MonitoringLimits;
 use Features\Monitoring\Shared\Support\NetworkProbe;
@@ -21,8 +22,19 @@ class GetMonitoringUsageHandler
             }
         }
 
+        $availableTypes = collect(MonitorType::cases())
+            ->filter(fn (MonitorType $type): bool => match ($type) {
+                MonitorType::HEARTBEAT => $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS),
+                MonitorType::PING => NetworkProbe::pingAvailable(),
+                default => true,
+            })
+            ->map(fn (MonitorType $type): string => $type->value)
+            ->values()
+            ->all();
+
         return [
             ...$resources,
+            'available_types' => $availableTypes,
             'checks_this_month' => (new UsageTracker($command->organization))->getCurrentPeriodTotal('checks'),
             'min_interval_seconds' => $limits->minIntervalSeconds(),
             'check_retention_days' => $limits->checkRetentionDays(),

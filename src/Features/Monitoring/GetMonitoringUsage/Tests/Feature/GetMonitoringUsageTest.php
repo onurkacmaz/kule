@@ -9,6 +9,7 @@ use Tests\TestCase;
 uses(TestCase::class, RefreshDatabase::class);
 
 it('reports usage against the plan limits', function (): void {
+    config(['monitoring.ping_binary' => 'kule-missing-ping', 'monitoring.ping_sockets' => false]);
     [$owner, $organization] = MonitoringFixtures::organization('free');
     Monitor::factory()->count(2)->forOrganization($organization)->create();
     (new UsageTracker($organization))->track('checks', 42);
@@ -20,6 +21,7 @@ it('reports usage against the plan limits', function (): void {
         ->assertJsonPath('data.checks_this_month', 42)
         ->assertJsonPath('data.min_interval_seconds', 300)
         ->assertJsonPath('data.check_retention_days', 7)
+        ->assertJsonPath('data.available_types', ['http', 'tcp', 'dns', 'smtp', 'udp', 'grpc'])
         ->assertJsonPath('data.notification_channels', ['current' => 0, 'limit' => 3, 'remaining' => 3])
         ->assertJsonPath('data.features', ['heartbeat_monitors' => false, 'status_page_branding' => false, 'status_page_custom_domain' => false, 'advanced_alert_channels' => false, 'status_page_subscribers' => false, 'status_page_private' => false]);
 });
@@ -34,5 +36,7 @@ it('reports pro plan features and unlimited limits', function (): void {
         ->assertOk()
         ->assertJsonPath('data.monitors', ['current' => 0, 'limit' => -1, 'remaining' => -1])
         ->assertJsonPath('data.min_interval_seconds', 30)
+        ->assertJsonPath('data.available_types.0', 'http')
+        ->assertJsonPath('data.available_types.1', 'heartbeat')
         ->assertJsonPath('data.features', ['heartbeat_monitors' => true, 'status_page_branding' => true, 'status_page_custom_domain' => true, 'advanced_alert_channels' => true, 'status_page_subscribers' => true, 'status_page_private' => true]);
 });

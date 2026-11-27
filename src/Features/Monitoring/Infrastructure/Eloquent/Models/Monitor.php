@@ -48,6 +48,11 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property int|null $port
  * @property string|null $dns_record_type
  * @property string|null $dns_expected_value
+ * @property string|null $smtp_security
+ * @property string|null $udp_payload
+ * @property string|null $udp_expect
+ * @property string|null $grpc_service
+ * @property bool $grpc_tls
  * @property list<string>|null $regions
  * @property string|null $escalation_policy_id
  * @property list<string>|null $tags
@@ -115,6 +120,11 @@ class Monitor extends Model
         'port',
         'dns_record_type',
         'dns_expected_value',
+        'smtp_security',
+        'udp_payload',
+        'udp_expect',
+        'grpc_service',
+        'grpc_tls',
         'regions',
         'escalation_policy_id',
         'tags',
@@ -140,6 +150,8 @@ class Monitor extends Model
         'is_paused' => false,
         'certificate_alert_days' => 14,
         'follow_redirects' => false,
+        'smtp_security' => 'starttls',
+        'grpc_tls' => true,
     ];
 
     protected function casts(): array
@@ -164,6 +176,7 @@ class Monitor extends Model
             'follow_redirects' => 'boolean',
             'assertions' => 'array',
             'port' => 'integer',
+            'grpc_tls' => 'boolean',
             'regions' => 'array',
             'tags' => 'array',
             'degraded_threshold_ms' => 'integer',
@@ -287,7 +300,7 @@ class Monitor extends Model
     {
         return match ($this->type) {
             MonitorType::HEARTBEAT => null,
-            MonitorType::TCP => "{$this->host}:{$this->port}",
+            MonitorType::TCP, MonitorType::SMTP, MonitorType::UDP, MonitorType::GRPC => "{$this->host}:{$this->port}",
             MonitorType::DNS => "{$this->dns_record_type} {$this->host}",
             MonitorType::PING => $this->host,
             default => $this->url,

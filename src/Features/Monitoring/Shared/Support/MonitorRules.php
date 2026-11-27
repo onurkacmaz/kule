@@ -61,6 +61,26 @@ final class MonitorRules
             $rules['port'] = [$required, 'integer', 'between:1,65535'];
         }
 
+        if ($type === MonitorType::SMTP) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
+            $rules['port'] = ['sometimes', 'integer', 'between:1,65535'];
+            $rules['smtp_security'] = ['sometimes', Rule::in(['none', 'starttls', 'tls'])];
+        }
+
+        if ($type === MonitorType::UDP) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
+            $rules['port'] = [$required, 'integer', 'between:1,65535'];
+            $rules['udp_payload'] = ['sometimes', 'nullable', 'string', 'max:512', 'regex:/^(?:[0-9A-Fa-f]{2})*$/'];
+            $rules['udp_expect'] = ['sometimes', 'nullable', 'string', 'max:512', 'regex:/^(?:[0-9A-Fa-f]{2})*$/'];
+        }
+
+        if ($type === MonitorType::GRPC) {
+            $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
+            $rules['port'] = [$required, 'integer', 'between:1,65535'];
+            $rules['grpc_service'] = ['sometimes', 'nullable', 'string', 'max:255'];
+            $rules['grpc_tls'] = ['sometimes', 'boolean'];
+        }
+
         if ($type === MonitorType::PING) {
             $rules['host'] = [$required, 'string', 'max:253', self::host(publicOnly: true)];
         }

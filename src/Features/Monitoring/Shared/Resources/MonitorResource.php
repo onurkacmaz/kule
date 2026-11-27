@@ -70,6 +70,23 @@ class MonitorResource extends JsonResource
             'failure_threshold' => $this->failure_threshold,
             'degraded_threshold_ms' => $this->when($this->isHttp(), fn () => $this->degraded_threshold_ms),
             'tcp' => $this->when($this->type === MonitorType::TCP, fn () => ['host' => $this->host, 'port' => $this->port]),
+            'smtp' => $this->when($this->type === MonitorType::SMTP, fn () => [
+                'host' => $this->host,
+                'port' => $this->port,
+                'security' => $this->smtp_security,
+            ]),
+            'udp' => $this->when($this->type === MonitorType::UDP, fn () => [
+                'host' => $this->host,
+                'port' => $this->port,
+                'payload' => $this->udp_payload,
+                'expect' => $this->udp_expect,
+            ]),
+            'grpc' => $this->when($this->type === MonitorType::GRPC, fn () => [
+                'host' => $this->host,
+                'port' => $this->port,
+                'service' => $this->grpc_service,
+                'tls' => (bool) $this->grpc_tls,
+            ]),
             'ping' => $this->when($this->type === MonitorType::PING, fn () => ['host' => $this->host]),
             'dns' => $this->when($this->type === MonitorType::DNS, fn () => [
                 'host' => $this->host,

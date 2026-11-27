@@ -52,6 +52,15 @@ class CreateMonitorHandler
                 $monitor->dns_record_type = $command->type === MonitorType::DNS ? ($command->attributes['dns_record_type'] ?? 'A') : null;
             }
 
+            if ($command->type === MonitorType::SMTP) {
+                $monitor->port = $command->attributes['port'] ?? 25;
+                $monitor->smtp_security = $command->attributes['smtp_security'] ?? 'starttls';
+            }
+
+            if ($command->type === MonitorType::GRPC) {
+                $monitor->grpc_tls = $command->attributes['grpc_tls'] ?? true;
+            }
+
             // Check new monitors on the next scheduler run.
             $monitor->next_check_at = now();
         }
