@@ -40,7 +40,8 @@ class GetOnCallScheduleIcalHandler
             'uid' => $schedule->id.'-'.$shift['starts_at']->getTimestamp().'@kule.watch',
             'start' => $shift['starts_at'],
             'end' => $shift['ends_at'],
-            'summary' => 'On call: '.$names->get($shift['user_id'], $shift['user_id']),
+            // A removed member shows as unknown: their id must not leak into a link anyone can open.
+            'summary' => 'On call: '.($names->get($shift['user_id']) ?? 'Unknown member'),
             'description' => null,
         ], $shifts);
 

@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Features\Monitoring\Infrastructure\Eloquent\Models\OnCallSchedule;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -112,6 +113,36 @@ test('deleted schedule returns 404', function (): void {
     $this->schedule->delete();
 
     $this->get($this->feed)->assertNotFound();
+});
+
+test('a participant who no longer exists never leaks their id into the feed', function (): void {
+    $removedId = (string) Str::uuid();
+    $this->schedule->forceFill(['participants' => [$this->alice->id, $removedId]])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-11-28 09:00:00', 'UTC'));
+
+    $content = $this->get($this->feed)->assertOk()->getContent();
+
+    expect($content)->toContain('SUMMARY:On call: Unknown member')
+        ->not->toContain($removedId);
+});
+
+test('a schedule in a non-UTC time zone still writes every shift in UTC, in step with the timeline', function (): void {
+    $this->schedule->forceFill([
+        'timezone' => 'Europe/Berlin',
+        'starts_at' => CarbonImmutable::parse('2026-03-27 08:00:00', 'UTC'),
+    ])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-03-29 12:00:00', 'UTC'));
+
+    $content = $this->get($this->feed)->assertOk()->getContent();
+    $shifts = $this->schedule->fresh()->timeline(5, CarbonImmutable::parse('2026-03-27 08:00:00', 'UTC'));
+
+    expect($content)->not->toContain('TZID');
+
+    foreach ($shifts as $shift) {
+        expect($content)
+            ->toContain('DTSTART:'.$shift['starts_at']->utc()->format('Ymd\THis\Z')."\r\n")
+            ->toContain('DTEND:'.$shift['ends_at']->utc()->format('Ymd\THis\Z')."\r\n");
+    }
 });
 
 test('shift crossing a DST change uses UTC times', function (): void {
