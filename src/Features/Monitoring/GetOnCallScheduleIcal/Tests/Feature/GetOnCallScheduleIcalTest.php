@@ -48,13 +48,16 @@ test('unknown token returns 404', function (): void {
 });
 
 test('rotated token stops working', function (): void {
-    $response = $this->actingAs($this->owner, 'sanctum')
+    $this->actingAs($this->owner, 'sanctum')
         ->withHeader('X-Organization-Id', $this->organization->id)
         ->postJson("/api/v1/on-call-schedules/{$this->schedule->id}/ical-token")
         ->assertOk();
 
+    // The API serves the feed on its own route; the url it hands out may be the frontend's proxy address.
+    $newFeed = "/api/v1/public/on-call-schedules/{$this->schedule->fresh()->ical_token}/calendar.ics";
+
     $this->get($this->feed)->assertNotFound();
-    $this->get(parse_url($response->json('data.url'), PHP_URL_PATH))->assertOk();
+    $this->get($newFeed)->assertOk();
 });
 
 test('user filter keeps only that persons shifts', function (): void {

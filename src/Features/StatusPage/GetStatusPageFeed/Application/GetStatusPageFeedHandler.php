@@ -35,9 +35,11 @@ class GetStatusPageFeedHandler
         $organization = Organization::query()->findOrFail($page->organization_id);
         $locale = $page->language ?? (new OrganizationPreferences($organization))->locale();
         $siteUrl = $page->publicUrl();
-        $feedPath = '/api/v1/public/status-pages/'.$page->slug.'/feed.atom';
-        $selfUrl = $page->hasActiveCustomDomain()
-            ? $siteUrl.$feedPath
+        // Readers can only reach the public frontend, which serves the API under /api/backend. The API's own
+        // route is only the address when there is no frontend, since it is reached on an internal host otherwise.
+        $origin = $page->hasActiveCustomDomain() ? $siteUrl : rtrim((string) config('app.frontend_url'), '/');
+        $selfUrl = $origin !== ''
+            ? $origin.'/api/backend/public/status-pages/'.$page->slug.'/feed.atom'
             : route('api.v1.public.status-pages.feed', ['slug' => $page->slug]);
         $names = StatusPageHistory::monitorNames($page);
         $incidents = StatusPageHistory::incidents($page, $names)->limit(self::ENTRY_LIMIT)->get();

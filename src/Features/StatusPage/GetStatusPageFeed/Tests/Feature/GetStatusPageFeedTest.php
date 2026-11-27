@@ -152,3 +152,43 @@ it('uses custom domain links in the feed', function (): void {
         expect($link)->toStartWith('https://status.example.com');
     }
 });
+
+function statusFeedSelfLink(string $xml): string
+{
+    $feed = statusFeedDocument($xml);
+    $feed->registerXPathNamespace('atom', 'http://www.w3.org/2005/Atom');
+
+    return (string) $feed->xpath('/atom:feed/atom:link[@rel="self"]')[0]['href'];
+}
+
+it('points the feed to the public frontend, not the address the api was reached on', function (): void {
+    // Behind the frontend proxy the API is reached on an internal host, and only /api/backend is served publicly.
+    config(['app.frontend_url' => 'https://app.example.com/']);
+
+    $response = $this->withServerVariables(['HTTP_HOST' => 'api.internal:8081'])
+        ->get('/api/v1/public/status-pages/acme/feed.atom')->assertOk();
+
+    expect(statusFeedSelfLink($response->getContent()))
+        ->toBe('https://app.example.com/api/backend/public/status-pages/acme/feed.atom');
+});
+
+it('serves the feed of a custom domain through the proxy path of the frontend', function (): void {
+    $this->page->forceFill([
+        'custom_domain' => 'status.example.com',
+        'custom_domain_status' => CustomDomainStatus::ACTIVE,
+    ])->save();
+
+    $response = $this->get('/api/v1/public/status-pages/acme/feed.atom')->assertOk();
+
+    expect(statusFeedSelfLink($response->getContent()))
+        ->toBe('https://status.example.com/api/backend/public/status-pages/acme/feed.atom');
+});
+
+it('falls back to the api route when there is no frontend', function (): void {
+    config(['app.frontend_url' => null]);
+
+    $response = $this->get('/api/v1/public/status-pages/acme/feed.atom')->assertOk();
+
+    expect(statusFeedSelfLink($response->getContent()))
+        ->toBe(route('api.v1.public.status-pages.feed', ['slug' => 'acme']));
+});
