@@ -242,5 +242,10 @@
     "On-call override created successfully": "Nöbet devri oluşturuldu",
     "The :attribute must be a valid URL.": ":attribute geçerli bir URL olmalıdır.",
     "Variables may only be used in the URL path, query, headers and body.": "Değişkenler yalnızca URL yolunda, sorgu dizesinde, başlıklarda ve gövdede kullanılabilir.",
-    "The :attribute field is required.": ":attribute alanı zorunludur."
+    "The :attribute field is required.": ":attribute alanı zorunludur.",
+    "AI drafts are not available.": "AI taslakları kullanılamıyor.",
+    "AI drafts are not included in your plan.": "AI taslakları planınıza dahil değil.",
+    "Unable to generate a draft right now.": "Şu anda taslak oluşturulamıyor.",
+    "Incident not found.": "Olay bulunamadı.",
+    "Postmortem draft generated successfully": "Postmortem taslağı oluşturuldu"
 }

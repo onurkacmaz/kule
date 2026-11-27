@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Status pages: monitor groups, password protection (Pro, `status-page-private`), e-mail subscribers with double opt-in for incidents, updates and maintenance (Pro, `status-page-subscribers`), and SVG status and uptime badges.
 - On-call schedules and escalation policies: unacknowledged incidents notify channels, people and whoever is on call step by step (`incidents:escalate`, every minute); acknowledging stops it.
 - Postmortems: `PUT /api/v1/incidents/{id}/postmortem` writes one and publishes it with the resolved incident on status pages.
+- AI incident summary (Pro, `ai-incident-summary`): `POST /api/v1/incidents/{id}/postmortem/draft` returns an editable summary and postmortem draft built from the incident's own data, generated with Claude. Nothing is published until it is saved through the postmortem endpoint. Requires `ANTHROPIC_API_KEY`.
 - Multi-region checks: `MONITORING_REGIONS` lists regions with their own `checks-<id>` queues, monitors pick theirs with `regions`, and failures are confirmed from a second region before they count.
 - TCP monitors (`type=tcp`, `host`, `port`) and DNS monitors (`type=dns`, `host`, `dns_record_type`, `dns_expected_value`).
 - HTTP monitors send custom headers, a body and basic or bearer authentication, can follow redirects (each hop SSRF-checked) and check `assertions` on the body, JSON values, headers, status and response time; `PUT`, `PATCH` and `OPTIONS` are allowed. Failed checks keep the response headers and the start of the body.

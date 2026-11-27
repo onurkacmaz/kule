@@ -49,7 +49,10 @@ class GetMonitoringUsageHandler
                 'advanced_alert_channels' => $limits->hasFeature(MonitoringLimits::FEATURE_ADVANCED_ALERT_CHANNELS),
                 'status_page_subscribers' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_SUBSCRIBERS),
                 'status_page_private' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_PRIVATE),
+                'ai_incident_summary' => $limits->hasFeature(MonitoringLimits::FEATURE_AI_INCIDENT_SUMMARY),
             ],
+            'ai_available' => ! empty((string) config('monitoring.ai.api_key', ''))
+                && $limits->hasFeature(MonitoringLimits::FEATURE_AI_INCIDENT_SUMMARY),
         ];
     }
 }

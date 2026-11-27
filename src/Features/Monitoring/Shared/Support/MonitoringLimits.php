@@ -29,6 +29,8 @@ final class MonitoringLimits
 
     public const string FEATURE_STATUS_PAGE_PRIVATE = 'status-page-private';
 
+    public const string FEATURE_AI_INCIDENT_SUMMARY = 'ai-incident-summary';
+
     private readonly ResourceLimits $limits;
 
     public function __construct(private readonly Organization $organization)

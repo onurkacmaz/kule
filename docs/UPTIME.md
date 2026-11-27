@@ -438,6 +438,14 @@ style and the security audit passed; a red check deploys nothing.
    environment. Laravel Cloud limits the custom domains per environment by
    plan (Business: 200) and bills the ones above the included amount.
 
+## AI incident summaries
+
+Pro organizations can draft an incident summary and postmortem from the incident's
+own data through `POST /api/v1/incidents/{id}/postmortem/draft`. The draft is
+returned only and is never published until it is saved through the postmortem
+endpoint. The feature needs `ANTHROPIC_API_KEY` (and optionally `AI_MODEL`,
+default `claude-sonnet-5-5`); it is disabled entirely when the key is empty.
+
 ## Keeping up with the boilerplate
 
 The repository keeps the boilerplate's history; pull its improvements with:
