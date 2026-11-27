@@ -17,6 +17,18 @@ final class MonitorRules
     public const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'OPTIONS'];
 
     /**
+     * The whole vocabulary of a browser check. Anything else, `eval` included,
+     * is refused: customers can never run their own code.
+     */
+    public const array BROWSER_STEP_TYPES = ['goto', 'click', 'fill', 'press', 'wait_for_text', 'expect_text', 'expect_url'];
+
+    /**
+     * Browser checks are expensive: they never run faster than this, whatever
+     * the plan's shortest interval is.
+     */
+    public const int BROWSER_MIN_INTERVAL_SECONDS = 300;
+
+    /**
      * Validation rules shared by the create and update requests.
      *
      * @return array<string, array<int, mixed>>
@@ -27,6 +39,11 @@ final class MonitorRules
         $isHeartbeat = $type === MonitorType::HEARTBEAT;
         $isInbound = $type === MonitorType::INBOUND;
         $isHttp = $type === null || $type === MonitorType::HTTP;
+        $isBrowser = $type === MonitorType::BROWSER;
+
+        if ($isBrowser) {
+            $minIntervalSeconds = max(self::BROWSER_MIN_INTERVAL_SECONDS, $minIntervalSeconds);
+        }
         $isApiFlow = $type === MonitorType::API_FLOW;
 
         $rules = [
@@ -55,7 +72,7 @@ final class MonitorRules
         ];
 
         if ($creating) {
-            $rules['type'] = ['sometimes', Rule::enum(MonitorType::class), self::pingAvailable()];
+            $rules['type'] = ['sometimes', Rule::enum(MonitorType::class), self::pingAvailable(), self::browserAvailable()];
         }
 
         if ($type === MonitorType::TCP) {
@@ -96,6 +113,23 @@ final class MonitorRules
         // Only HTTP monitors have a URL to request.
         if ($isHeartbeat) {
             $rules['heartbeat_max_duration_seconds'] = ['sometimes', 'nullable', 'integer', 'between:1,86400'];
+        }
+
+        if ($isBrowser) {
+            // The steps the headless browser walks, in order. The runner holds
+            // 60 s total; the timeout may only ask for less. Note that a field
+            // with `required_if` cannot also be `sometimes`: `sometimes` skips
+            // absent fields before the requirement is evaluated.
+            $rules['browser_steps'] = [$required, 'array', 'min:1', 'max:15'];
+            $rules['browser_steps.*.type'] = ['required', 'string', Rule::in(self::BROWSER_STEP_TYPES)];
+            $rules['browser_steps.*.name'] = ['nullable', 'string', 'max:100'];
+            $rules['browser_steps.*.url'] = ['nullable', 'string', 'url:http,https', 'max:2048', new SafeUrl, 'required_if:browser_steps.*.type,goto,expect_url'];
+            $rules['browser_steps.*.selector'] = ['nullable', 'string', 'max:255', 'required_if:browser_steps.*.type,click,fill'];
+            $rules['browser_steps.*.value'] = ['nullable', 'string', 'max:1000', 'required_if:browser_steps.*.type,fill'];
+            $rules['browser_steps.*.key'] = ['nullable', 'string', 'max:32', 'required_if:browser_steps.*.type,press', self::validKey()];
+            $rules['browser_steps.*.text'] = ['nullable', 'string', 'max:255', 'required_if:browser_steps.*.type,wait_for_text,expect_text'];
+            $rules['browser_steps.*.secret'] = ['nullable', 'boolean'];
+            $rules['timeout_seconds'] = ['sometimes', 'integer', 'between:5,60'];
         }
 
         if ($isInbound) {
@@ -299,6 +333,33 @@ final class MonitorRules
         };
     }
 
+    /**
+     * Browser monitors need the runner container; without its URL the type is
+     * not even offered.
+     */
+    private static function browserAvailable(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if ($value === MonitorType::BROWSER->value && ! BrowserRunnerClient::available()) {
+                $fail(__('Browser monitors are not available on this server.'));
+            }
+        };
+    }
+
+    /**
+     * The single key a press step sends, with optional modifiers ("Control+a").
+     */
+    private static function validKey(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $key = (string) $value;
+
+            if (! preg_match('/^(?:(?:Ctrl|Control|Shift|Alt|Meta)\+)*(?:Enter|Tab|Escape|Backspace|Delete|Space|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:1[0-2]|[1-9])|[a-zA-Z0-9])$/', $key)) {
+                $fail(__('The key of a press step is not valid.'));
+            }
+        };
+    }
+
     private static function validRegex(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
@@ -312,14 +373,21 @@ final class MonitorRules
     }
 
     /**
-     * The shortest interval the organization's plan allows. Requests are also
+     * The shortest interval the organization's plan allows, and the browser
+     * floor when the request is for a browser monitor. Requests are also
      * resolved without a tenant (e.g. by the API documentation generator).
      */
-    public static function minIntervalSeconds(?Organization $organization): int
+    public static function minIntervalSeconds(?Organization $organization, ?MonitorType $type = null): int
     {
-        return $organization
+        $minimum = $organization
             ? (new MonitoringLimits($organization))->minIntervalSeconds()
             : (int) config('monitoring.defaults.min_interval_seconds', 300);
+
+        if ($type === MonitorType::BROWSER) {
+            $minimum = max(self::BROWSER_MIN_INTERVAL_SECONDS, $minimum);
+        }
+
+        return $minimum;
     }
 
     /**

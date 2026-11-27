@@ -82,6 +82,11 @@ ufw allow 443/tcp
 ufw allow 443/udp
 ufw --force enable
 
+echo "== browser runner egress guard (DOCKER-USER)"
+# The guard lives in its own script so an existing server can install it without
+# running this whole setup again.
+bash "$(dirname "$0")/install-browser-runner-firewall.sh"
+
 echo "== fail2ban + automatic security updates"
 systemctl enable --now fail2ban
 dpkg-reconfigure -f noninteractive unattended-upgrades

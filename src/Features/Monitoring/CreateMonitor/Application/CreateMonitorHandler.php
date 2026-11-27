@@ -27,6 +27,16 @@ class CreateMonitorHandler
             throw new InvalidArgumentException('Heartbeat monitors are not included in your plan.', 402);
         }
 
+        if ($command->type === MonitorType::BROWSER) {
+            if (! $limits->hasFeature(MonitoringLimits::FEATURE_BROWSER_CHECKS)) {
+                throw new InvalidArgumentException('Browser monitors are not included in your plan.', 402);
+            }
+
+            if ($limits->hasReached('browser_monitors')) {
+                throw new InvalidArgumentException(__('You have reached the limit for :resource.', ['resource' => __('browser monitors')]), 429);
+            }
+        }
+
         if ($command->type === MonitorType::API_FLOW && ! $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS)) {
             throw new InvalidArgumentException('Multi-step API checks are not included in your plan.', 403);
         }

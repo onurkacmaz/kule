@@ -16,6 +16,7 @@ class MonitorProbe
     public function __construct(
         private readonly NetworkProbe $network,
         private readonly GrpcProbe $grpc,
+        private readonly BrowserRunnerClient $runner,
         private readonly HttpStepClient $httpStepClient,
         private readonly ApiFlowRunner $apiFlowRunner,
     ) {}
@@ -31,6 +32,7 @@ class MonitorProbe
             MonitorType::PING => $this->network->ping((string) $monitor->host, $monitor->timeout_seconds),
             MonitorType::DNS => $this->network->dns((string) $monitor->host, $monitor->dns_record_type ?? 'A', $monitor->dns_expected_value),
             MonitorType::HTTP => $this->request($monitor),
+            MonitorType::BROWSER => $this->browser($monitor),
             // Alerts push results to the receiver; there is nothing to probe.
             MonitorType::INBOUND => throw new LogicException('Inbound monitors are not actively probed.'),
             MonitorType::API_FLOW => $this->apiFlowRunner->run($monitor),
@@ -59,6 +61,60 @@ class MonitorProbe
             $monitor->last_heartbeat_at->toIso8601String(),
             $monitor->interval_seconds,
         ));
+    }
+
+    /**
+     * Walks the monitor's declarative steps in the runner's browser. The
+     * runner's own SSRF guard is independent of this one; it is what actually
+     * loads the page.
+     *
+     * @param  Monitor  $monitor  a browser monitor
+     */
+    private function browser(Monitor $monitor): CheckResult
+    {
+        $steps = $monitor->browser_steps ?? [];
+
+        if ($steps === []) {
+            return CheckResult::down('The check has no steps.');
+        }
+
+        $run = $this->runner->run($steps, $this->browserTimeoutMs($monitor));
+
+        // The runner being unreachable says nothing about the customer's
+        // site: the check is recorded as unknown, never as downtime.
+        if ($run->unreachable) {
+            return CheckResult::unknown($run->error ?? 'The browser runner is unreachable.');
+        }
+
+        if ($run->ok) {
+            return CheckResult::up(null, $run->totalMs);
+        }
+
+        $result = CheckResult::down($this->stepFailure($steps, $run), null, $run->totalMs);
+
+        return $run->screenshot !== null ? $result->withScreenshot($run->screenshot) : $result;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $steps
+     */
+    private function stepFailure(array $steps, BrowserRunResult $run): string
+    {
+        $index = (int) ($run->failedStep ?? 0);
+        $error = $run->stepError() ?? 'The step failed.';
+        $name = $steps[$index]['name'] ?? null;
+
+        return is_string($name) && $name !== ''
+            ? sprintf('Step %d "%s": %s', $index + 1, $name, $error)
+            : sprintf('Step %d: %s', $index + 1, $error);
+    }
+
+    /**
+     * The runner holds 60 s hard; a monitor may only ask for less.
+     */
+    private function browserTimeoutMs(Monitor $monitor): int
+    {
+        return min(max((int) $monitor->timeout_seconds, 5), 60) * 1000;
     }
 
     private function request(Monitor $monitor): CheckResult

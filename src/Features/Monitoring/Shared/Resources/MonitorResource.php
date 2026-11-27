@@ -8,6 +8,7 @@ use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Jobs\CheckExpirationsJob;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Arr;
 
 /**
  * @mixin Monitor
@@ -95,6 +96,13 @@ class MonitorResource extends JsonResource
                 'record_type' => $this->dns_record_type,
                 'expected_value' => $this->dns_expected_value,
             ]),
+            // Secret fill values are never shown back; the flag says the step fills a secret.
+            'browser_steps' => $this->when($this->isBrowser(), fn () => array_map(
+                fn (array $step): array => ($step['type'] ?? null) === 'fill' && ($step['secret'] ?? false)
+                    ? Arr::except($step, ['value'])
+                    : Arr::except($step, ['secret']),
+                (array) ($this->browser_steps ?? []),
+            )),
             'heartbeat' => $this->when($isHeartbeat, fn () => [
                 'url' => $this->heartbeatUrl(),
                 'grace_seconds' => $this->heartbeat_grace_seconds,

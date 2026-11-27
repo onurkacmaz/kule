@@ -31,6 +31,10 @@ enum MonitorType: string
     // The application calls the standard gRPC health service.
     case GRPC = 'grpc';
 
+    // The application asks the browser runner to load the page in headless
+    // Chromium and walk the monitor's declarative steps.
+    case BROWSER = 'browser';
+
     // An external tool posts alerts to the monitor's inbound URL.
     case INBOUND = 'inbound';
 }

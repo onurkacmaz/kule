@@ -13,7 +13,7 @@ class UpdateMonitorHandler
     /**
      * Settings whose change makes the next check due right away.
      */
-    private const array CHECK_SETTINGS = ['url', 'method', 'expected_status', 'keyword', 'timeout_seconds', 'interval_seconds', 'request_headers', 'request_body', 'request_auth', 'follow_redirects', 'assertions', 'steps', 'host', 'port', 'dns_record_type', 'dns_expected_value', 'smtp_security', 'udp_payload', 'udp_expect', 'grpc_service', 'grpc_tls'];
+    private const array CHECK_SETTINGS = ['url', 'method', 'expected_status', 'keyword', 'timeout_seconds', 'interval_seconds', 'request_headers', 'request_body', 'request_auth', 'follow_redirects', 'assertions', 'steps', 'host', 'port', 'dns_record_type', 'dns_expected_value', 'smtp_security', 'udp_payload', 'udp_expect', 'grpc_service', 'grpc_tls', 'browser_steps'];
 
     /**
      * @throws ValidationException

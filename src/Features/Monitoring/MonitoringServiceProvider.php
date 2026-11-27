@@ -26,6 +26,7 @@ use Features\Monitoring\DeleteOnCallSchedule\Providers\DeleteOnCallScheduleServi
 use Features\Monitoring\DeletePushSubscription\Providers\DeletePushSubscriptionServiceProvider;
 use Features\Monitoring\DraftIncidentPostmortem\Providers\DraftIncidentPostmortemServiceProvider;
 use Features\Monitoring\EditIncidentUpdate\Providers\EditIncidentUpdateServiceProvider;
+use Features\Monitoring\GetCheckScreenshot\Providers\GetCheckScreenshotServiceProvider;
 use Features\Monitoring\GetEscalationPolicies\Providers\GetEscalationPoliciesServiceProvider;
 use Features\Monitoring\GetEscalationPolicy\Providers\GetEscalationPolicyServiceProvider;
 use Features\Monitoring\GetIncident\Providers\GetIncidentServiceProvider;
@@ -69,6 +70,7 @@ use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
 use Features\Monitoring\Shared\Commands\ReviewSuppressedAlerts;
 use Features\Monitoring\Shared\Commands\SendWeeklyReports;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
+use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Listeners\AuditMonitoringEvents;
 use Features\Monitoring\Shared\Listeners\DispatchMonitoringWebhooks;
 use Features\Monitoring\Shared\Listeners\ReconcileMonitorsWithPlan;
@@ -119,6 +121,7 @@ class MonitoringServiceProvider extends ServiceProvider
         // identifiers are a 404, not a database error.
         Route::patterns([
             'monitor' => self::UUID_PATTERN,
+            'check' => self::UUID_PATTERN,
             'incident' => self::UUID_PATTERN,
             'incidentUpdate' => self::UUID_PATTERN,
             'notificationChannel' => self::UUID_PATTERN,
@@ -146,6 +149,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(PauseMonitorServiceProvider::class);
         $this->app->register(ResumeMonitorServiceProvider::class);
         $this->app->register(GetMonitorChecksServiceProvider::class);
+        $this->app->register(GetCheckScreenshotServiceProvider::class);
         $this->app->register(GetMonitorUptimeServiceProvider::class);
         $this->app->register(ReceiveHeartbeatServiceProvider::class);
         $this->app->register(ReceiveInboundAlertServiceProvider::class);
@@ -201,6 +205,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->registerPlanCatalogue();
 
         UsageTracker::registerCounter('monitors', fn (Organization $organization) => Monitor::query()->forOrganization($organization->id)->count());
+        UsageTracker::registerCounter('browser_monitors', fn (Organization $organization) => Monitor::query()->forOrganization($organization->id)->where('type', MonitorType::BROWSER->value)->count());
         UsageTracker::registerCounter('notification_channels', fn (Organization $organization) => NotificationChannel::query()->forOrganization($organization->id)->count());
 
         Event::subscribe(DispatchMonitoringWebhooks::class);

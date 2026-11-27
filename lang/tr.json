@@ -247,5 +247,6 @@
     "AI drafts are not included in your plan.": "AI taslakları planınıza dahil değil.",
     "Unable to generate a draft right now.": "Şu anda taslak oluşturulamıyor.",
     "Incident not found.": "Olay bulunamadı.",
-    "Postmortem draft generated successfully": "Postmortem taslağı oluşturuldu"
+    "Postmortem draft generated successfully": "Postmortem taslağı oluşturuldu",
+    "No screenshot was kept for this check.": "Bu kontrol için ekran görüntüsü saklanmadı."
 }

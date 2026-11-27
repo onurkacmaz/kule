@@ -67,6 +67,30 @@ it('does not reschedule paused monitors', function (): void {
     expect($monitor->fresh()->next_check_at)->toBeNull();
 });
 
+it('keeps a saved browser step secret when the form leaves it blank', function (): void {
+    $monitor = Monitor::factory()->forOrganization($this->organization)->browser()->create([
+        'browser_steps' => [
+            ['type' => 'goto', 'name' => 'Open', 'url' => 'https://shop.example.com'],
+            ['type' => 'fill', 'name' => 'Password', 'selector' => '#password', 'value' => 'saved-secret', 'secret' => true],
+        ],
+    ]);
+
+    ($this->api)()->putJson("/api/v1/monitors/{$monitor->id}", [
+        'browser_steps' => [
+            ['type' => 'goto', 'name' => 'Open', 'url' => 'https://shop.example.com'],
+            ['type' => 'fill', 'name' => 'Renamed', 'selector' => '#password', 'value' => '', 'secret' => true],
+        ],
+    ])->assertOk()
+        ->assertJsonPath('data.browser_steps.1.name', 'Renamed')
+        ->assertJsonMissingPath('data.browser_steps.1.value')
+        ->assertJsonPath('data.browser_steps.1.secret', true);
+
+    $steps = $monitor->fresh()->browser_steps;
+
+    expect($steps[1]['value'])->toBe('saved-secret')
+        ->and($steps[1]['secret'])->toBeTrue();
+});
+
 it('cannot change the type of a monitor', function (): void {
     $monitor = Monitor::factory()->forOrganization($this->organization)->create();
 

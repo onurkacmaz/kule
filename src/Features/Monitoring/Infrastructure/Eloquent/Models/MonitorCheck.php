@@ -20,6 +20,7 @@ use Infrastructure\Tenant\Traits\BelongsToOrganizationTrait;
  * @property int|null $response_time_ms
  * @property list<array{name: string, status_code: int|null, response_time_ms: int, ok: bool}>|null $steps
  * @property string|null $error
+ * @property string|null $screenshot_path
  * @property Carbon $checked_at
  */
 class MonitorCheck extends Model
@@ -43,6 +44,7 @@ class MonitorCheck extends Model
         'response_headers',
         'response_body',
         'steps',
+        'screenshot_path',
         'region',
         'checked_at',
     ];

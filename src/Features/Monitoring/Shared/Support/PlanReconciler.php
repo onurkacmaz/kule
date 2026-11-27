@@ -5,6 +5,7 @@ namespace Features\Monitoring\Shared\Support;
 use App\Models\Organization;
 use Features\Audit\Infrastructure\Support\AuditLogger;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
+use Features\Monitoring\Shared\Enums\MonitorType;
 use Illuminate\Support\Collection;
 
 /**
@@ -44,6 +45,14 @@ class PlanReconciler
             $active = $active->reject(fn (Monitor $monitor) => $monitor->isHeartbeat())->values();
         }
 
+        if (! $limits->hasFeature(MonitoringLimits::FEATURE_BROWSER_CHECKS)) {
+            foreach ($active->filter(fn (Monitor $monitor) => $monitor->isBrowser()) as $monitor) {
+                $paused[] = $this->pause($monitor, 'Browser monitors are not included in the plan.');
+            }
+
+            $active = $active->reject(fn (Monitor $monitor) => $monitor->isBrowser())->values();
+        }
+
         if (! $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS)) {
             foreach ($active->filter(fn (Monitor $monitor) => $monitor->isApiFlow()) as $monitor) {
                 $paused[] = $this->pause($monitor, 'Multi-step API checks are not included in the plan.');
@@ -60,8 +69,17 @@ class PlanReconciler
             }
         }
 
-        $intervalsRaised = Monitor::query()
+        // Browser checks never run faster than their own floor, whatever the
+        // plan's shortest interval is.
+        $intervalsRaised = 0;
+        $intervalsRaised += Monitor::query()
             ->forOrganization($organization->id)
+            ->where('type', MonitorType::BROWSER->value)
+            ->where('interval_seconds', '<', MonitorRules::BROWSER_MIN_INTERVAL_SECONDS)
+            ->update(['interval_seconds' => MonitorRules::BROWSER_MIN_INTERVAL_SECONDS]);
+        $intervalsRaised += Monitor::query()
+            ->forOrganization($organization->id)
+            ->where('type', '!=', MonitorType::BROWSER->value)
             ->where('interval_seconds', '<', $limits->minIntervalSeconds())
             ->update(['interval_seconds' => $limits->minIntervalSeconds()]);
 
@@ -78,6 +96,10 @@ class PlanReconciler
 
         if ($monitor->isHeartbeat() && ! $limits->hasFeature(MonitoringLimits::FEATURE_HEARTBEAT_MONITORS)) {
             return 'Heartbeat monitors are not included in your plan.';
+        }
+
+        if ($monitor->isBrowser() && ! $limits->hasFeature(MonitoringLimits::FEATURE_BROWSER_CHECKS)) {
+            return 'Browser monitors are not included in your plan.';
         }
 
         if ($monitor->isApiFlow() && ! $limits->hasFeature(MonitoringLimits::FEATURE_MULTI_STEP_CHECKS)) {

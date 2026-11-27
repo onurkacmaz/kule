@@ -30,6 +30,17 @@ return [
     'ping_sockets' => (bool) env('MONITORING_PING_SOCKETS', true),
     'ping_binary' => env('MONITORING_PING_BINARY', 'ping'),
 
+    /*
+    | The browser runner container (kule/browser-runner) that loads pages in
+    | headless Chromium for browser monitors. Empty URL: browser monitors are
+    | disabled and the type is not offered. Reachable from the Laravel network
+    | only, authenticated by the shared token.
+    */
+    'browser' => [
+        'url' => env('BROWSER_RUNNER_URL', ''),
+        'token' => env('BROWSER_RUNNER_TOKEN', ''),
+    ],
+
     // Number of due monitors dispatched per scheduler run.
     'dispatch_batch_size' => (int) env('MONITORING_DISPATCH_BATCH_SIZE', 500),
 
@@ -84,6 +95,7 @@ return [
 
     'defaults' => [
         'monitors' => 3,
+        'browser_monitors' => 0,
         'status_pages' => 1,
         'min_interval_seconds' => 300,
         'check_retention_days' => 7,
@@ -102,16 +114,16 @@ return [
 
     'plans' => [
         'free' => [
-            'limits' => ['monitors' => 3, 'status_pages' => 1, 'min_interval_seconds' => 300, 'check_retention_days' => 7, 'notification_channels' => 3],
+            'limits' => ['monitors' => 3, 'browser_monitors' => 0, 'status_pages' => 1, 'min_interval_seconds' => 300, 'check_retention_days' => 7, 'notification_channels' => 3],
             'features' => [],
         ],
         'pro-monthly' => [
-            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
-            'features' => ['heartbeat-monitors', 'multi-step-checks', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private', 'ai-incident-summary'],
+            'limits' => ['monitors' => 50, 'browser_monitors' => 3, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
+            'features' => ['heartbeat-monitors', 'browser-checks', 'multi-step-checks', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private', 'ai-incident-summary'],
         ],
         'pro-yearly' => [
-            'limits' => ['monitors' => 50, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
-            'features' => ['heartbeat-monitors', 'multi-step-checks', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private', 'ai-incident-summary'],
+            'limits' => ['monitors' => 50, 'browser_monitors' => 3, 'status_pages' => 10, 'min_interval_seconds' => 30, 'check_retention_days' => 90, 'notification_channels' => 25],
+            'features' => ['heartbeat-monitors', 'browser-checks', 'multi-step-checks', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private', 'ai-incident-summary'],
         ],
     ],
 

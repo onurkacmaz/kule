@@ -37,6 +37,9 @@ class CreateMonitorRequest extends FormRequest
 
     private function minIntervalSeconds(): int
     {
-        return MonitorRules::minIntervalSeconds(TenantContext::getOrganization());
+        return MonitorRules::minIntervalSeconds(
+            TenantContext::getOrganization(),
+            MonitorType::tryFrom((string) $this->input('type', MonitorType::HTTP->value)),
+        );
     }
 }

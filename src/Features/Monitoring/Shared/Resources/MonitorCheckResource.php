@@ -30,6 +30,8 @@ class MonitorCheckResource extends JsonResource
                 'headers' => (object) ($this->response_headers ?? []),
                 'body' => $this->response_body,
             ],
+            // The screenshot itself is a separate, authenticated endpoint.
+            'has_screenshot' => $this->screenshot_path !== null,
             'region' => $this->region,
             'checked_at' => $this->checked_at,
         ];

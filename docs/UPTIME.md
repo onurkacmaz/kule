@@ -6,7 +6,7 @@ It adds two modules and leaves the boilerplate's own code untouched:
 
 | Module | What it does |
 |--------|--------------|
-| `src/Features/Monitoring` | HTTP, API flow, heartbeat, incoming alert, TCP, DNS, ping, SMTP, UDP and gRPC monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
+| `src/Features/Monitoring` | HTTP, API flow, heartbeat, incoming alert, TCP, DNS, ping, SMTP, UDP, gRPC and browser monitors, scheduled checks, incidents, alerts and notification channels, uptime statistics |
 | `src/Features/StatusPage` | Public status pages built from the organization's monitors |
 
 Both follow the boilerplate's vertical slice layout
@@ -47,6 +47,7 @@ core seeders, creates the permissions:
 | Check history | 7 days | 90 days |
 | Heartbeat monitors | – | ✓ |
 | Multi-step API checks | – | ✓ |
+| Browser monitors | – | 3 |
 | Status page branding | – | ✓ |
 | Custom status page domains | – | ✓ |
 | Password-protected status pages and e-mail subscribers | – | ✓ |
@@ -187,6 +188,23 @@ curl -X POST http://localhost/api/v1/monitors \
   **gRPC** monitors (`type=grpc`) call the standard health service on public
   `host` and `port`; `grpc_service` overrides the service name and `grpc_tls`
   (default `true`) selects TLS.
+- **Browser** monitors (`type=browser`, Pro) run a short declarative flow in a
+  separate headless Chromium service (`kule-browser-runner`). `browser_steps`
+  holds at most 15 steps: `goto` (`url`), `click` (`selector`), `fill`
+  (`selector`, `value`, optional `secret`), `press` (`key`, optional
+  `selector`), `wait_for_text` (`text`), `expect_text` (`text`) and `expect_url`
+  (`url`). Each step has an optional `name` used in failure messages. There is
+  no custom-code step. Browser checks never run faster than 300 s and are
+  queued on `checks-browser`; a worker for that queue is required. The type is
+  only offered when `BROWSER_RUNNER_URL` is set (`browser_available` in
+  `/api/v1/monitoring/usage`). A failed step reports its index and message;
+  when the runner is unreachable twice the check is `unknown`, raises no
+  customer alert and leaves the monitor's state unchanged. Secret fill values
+  are encrypted at rest, never returned by the API and never included in logs;
+  leave `value` blank on update to keep the saved one. Failed checks keep a PNG
+  of the page when it is at most 200 KB: `has_screenshot` on the check and
+  `GET /api/v1/monitors/{monitor}/checks/{check}/screenshot` (authenticated,
+  tenant-scoped, not public) serve it for the plan's check retention.
 - Monitor responses include nested `smtp`, `udp` and `grpc` objects with the
   settings of those types. `GET /api/v1/monitoring/usage` reports
   `available_types`, so the form only offers the types the plan and the server
@@ -419,7 +437,8 @@ custom domain (`custom_domain`), so the slug address can declare it canonical.
 ## Background processing
 
 The module schedules its own commands; run the boilerplate's scheduler and
-queue worker as usual.
+queue worker as usual. Browser monitors need a second worker for the
+`checks-browser` queue, so a slow page never delays HTTP checks.
 
 | Command | Schedule | Purpose |
 |---------|----------|---------|
@@ -440,6 +459,8 @@ queue worker as usual.
 | `MONITORING_REGIONS` | – | Regions checks run from, as `id=Name` pairs (`eu=Europe (Frankfurt),us=United States (Virginia)`); each one needs a worker for its `checks-<id>` queue deployed there. Empty: one region, the default queue |
 | `MONITORING_PING_SOCKETS` | `true` | Ping through unprivileged ICMP sockets (the `sockets` extension) when the server allows them |
 | `MONITORING_PING_BINARY` | `ping` | The ping executable, used when ICMP sockets are not available; empty turns it off |
+| `BROWSER_RUNNER_URL` | – | Internal URL of `kule-browser-runner` (`POST /run`); empty hides browser monitors |
+| `BROWSER_RUNNER_TOKEN` | – | Bearer token shared with the runner; compared in constant time, never sent to customers |
 | `MONITORING_DISPATCH_BATCH_SIZE` | `500` | Monitors queued per scheduler run |
 | `MONITORING_STATUS_PAGE_CACHE_SECONDS` | `30` | Cache lifetime of public status pages; status changes show at once, uptime figures can be this old |
 | `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY` | – | The VAPID pair web push messages are signed with; `php artisan webpush:keys` generates one. Without them push is hidden in the app and refused by the API |

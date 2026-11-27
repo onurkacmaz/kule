@@ -5,6 +5,7 @@ namespace Features\Monitoring\Shared\Support;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\MonitorCheck;
+use Features\Monitoring\Shared\Enums\CheckStatus;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Enums\MonitorStatus;
 use Features\Monitoring\Shared\Events\MonitorDegraded;
@@ -12,7 +13,10 @@ use Features\Monitoring\Shared\Events\MonitorPerformanceRecovered;
 use Features\Monitoring\Shared\Events\MonitorRecovered;
 use Features\Monitoring\Shared\Events\MonitorStartedFlapping;
 use Features\Monitoring\Shared\Events\MonitorWentDown;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Stores the result of a check and moves the monitor between states:
@@ -34,6 +38,19 @@ class MonitorStatusRecorder
     public const int FLAPPING_INCIDENTS = 3;
 
     public const int FLAPPING_WINDOW_MINUTES = 30;
+
+    /**
+     * How often the operators hear that the browser runner is unreachable.
+     */
+    private const string RUNNER_OUTAGE_ALERT_KEY = 'monitoring:browser-runner-unreachable';
+
+    private const int RUNNER_OUTAGE_ALERT_MINUTES = 10;
+
+    /**
+     * Screenshots past this size are dropped: the runner caps them too, and
+     * nothing over the cap ever reaches the disk either way.
+     */
+    public const int MAX_SCREENSHOT_BYTES = 200 * 1024;
 
     public function record(Monitor $monitor, CheckResult $result): MonitorCheck
     {
@@ -60,7 +77,11 @@ class MonitorStatusRecorder
 
             $monitor->last_checked_at = $result->checkedAt;
 
-            if ($result->isUp()) {
+            if ($result->status === CheckStatus::UNKNOWN) {
+                // The check could not say anything about the site: recorded
+                // as it happened, but the monitor, its counters and its
+                // incidents are left alone.
+            } elseif ($result->isUp()) {
                 $events[] = $this->markUp($monitor, $result);
             } else {
                 array_push($events, ...$this->markFailure($monitor, $result));
@@ -71,11 +92,75 @@ class MonitorStatusRecorder
             return $check;
         });
 
+        if ($result->status === CheckStatus::UNKNOWN && $this->runnerOutageContinues($monitor, $check)) {
+            $this->alertOperators($monitor);
+        }
+
         foreach (array_filter($events) as $event) {
             event($event);
         }
 
+        $this->storeScreenshot($check, $result);
+
         return $check;
+    }
+
+    /**
+     * What the browser saw when the check failed, kept on the private local
+     * disk. Only failed checks keep one; a broken disk never fails the check
+     * itself.
+     */
+    private function storeScreenshot(MonitorCheck $check, CheckResult $result): void
+    {
+        if ($result->screenshot === null || $result->status !== CheckStatus::DOWN) {
+            return;
+        }
+
+        if (strlen($result->screenshot) > self::MAX_SCREENSHOT_BYTES) {
+            return;
+        }
+
+        $path = "screenshots/{$check->organization_id}/{$check->id}.png";
+
+        rescue(function () use ($path, $result, $check): void {
+            if (Storage::disk('local')->put($path, $result->screenshot)) {
+                $check->forceFill(['screenshot_path' => $path])->save();
+            }
+        });
+    }
+
+    /**
+     * Whether the check before this one was unknown too: a runner that is
+     * unreachable twice in a row is broken, and the operators should know
+     * before customers wonder why their pages are not checked.
+     */
+    private function runnerOutageContinues(Monitor $monitor, MonitorCheck $check): bool
+    {
+        /** @var MonitorCheck|null $previous */
+        $previous = MonitorCheck::query()->withoutOrganization()
+            ->where('monitor_id', $monitor->id)
+            ->whereKeyNot($check->id)
+            ->latest('checked_at')
+            ->first();
+
+        return $previous !== null && $previous->status === CheckStatus::UNKNOWN;
+    }
+
+    /**
+     * Customers are never alerted about the runner; operators are, at most
+     * once every ten minutes however many monitors it affects.
+     */
+    private function alertOperators(Monitor $monitor): void
+    {
+        if (! Cache::add(self::RUNNER_OUTAGE_ALERT_KEY, true, now()->addMinutes(self::RUNNER_OUTAGE_ALERT_MINUTES))) {
+            return;
+        }
+
+        Log::error('The browser runner is unreachable: monitor "{monitor}" could not be checked twice in a row.', [
+            'monitor' => $monitor->name,
+            'monitor_id' => $monitor->id,
+            'organization_id' => $monitor->organization_id,
+        ]);
     }
 
     private function markUp(Monitor $monitor, CheckResult $result): MonitorRecovered|MonitorDegraded|MonitorPerformanceRecovered|null

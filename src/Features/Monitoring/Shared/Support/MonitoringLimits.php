@@ -19,6 +19,8 @@ final class MonitoringLimits
 
     public const string FEATURE_MULTI_STEP_CHECKS = 'multi-step-checks';
 
+    public const string FEATURE_BROWSER_CHECKS = 'browser-checks';
+
     public const string FEATURE_STATUS_PAGE_BRANDING = 'status-page-branding';
 
     public const string FEATURE_STATUS_PAGE_CUSTOM_DOMAIN = 'status-page-custom-domain';
