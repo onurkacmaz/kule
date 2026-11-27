@@ -18,4 +18,13 @@ enum MonitorType: string
 
     // The application sends an ICMP echo request to the host.
     case PING = 'ping';
+
+    // The application reads an SMTP banner and performs the EHLO handshake.
+    case SMTP = 'smtp';
+
+    // The application sends a UDP datagram and optionally checks its reply.
+    case UDP = 'udp';
+
+    // The application calls the standard gRPC health service.
+    case GRPC = 'grpc';
 }

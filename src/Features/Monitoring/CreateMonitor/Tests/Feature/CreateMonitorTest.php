@@ -86,7 +86,7 @@ it('rejects urls that point to private networks', function (string $url): void {
 
 it('validates the payload', function (): void {
     ($this->api)()->postJson('/api/v1/monitors', [
-        'type' => 'smtp',
+        'type' => 'invalid',
         'method' => 'DELETE',
         'expected_status' => 99,
         'timeout_seconds' => 120,
