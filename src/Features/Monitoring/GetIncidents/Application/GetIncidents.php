@@ -12,5 +12,6 @@ class GetIncidents
         public ?string $monitorId,
         public int $page,
         public int $perPage,
+        public bool $includeDeleted = false,
     ) {}
 }

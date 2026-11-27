@@ -40,10 +40,45 @@ it('filters incidents', function (): void {
     ($this->api)()->getJson('/api/v1/incidents?status=closed&monitor_id=1')->assertUnprocessable()->assertJsonValidationErrors(['status', 'monitor_id']);
 });
 
-it('keeps incidents of deleted monitors', function (): void {
-    $monitor = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Retired']);
-    Incident::factory()->forMonitor($monitor)->resolved()->create();
-    $monitor->delete();
+it('hides incidents of deleted monitors unless asked for them', function (): void {
+    $retired = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Retired']);
+    $live = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Live']);
+    Incident::factory()->forMonitor($retired)->resolved()->create(['started_at' => now()->subDay()]);
+    Incident::factory()->forMonitor($retired)->create(['started_at' => now()->subHours(2)]);
+    Incident::factory()->forMonitor($live)->create(['started_at' => now()->subHour()]);
+    $retired->delete();
 
-    ($this->api)()->getJson('/api/v1/incidents')->assertJsonPath('data.0.monitor.name', 'Retired');
+    ($this->api)()->getJson('/api/v1/incidents')
+        ->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.monitor.name', 'Live');
+
+    // The history stays: it is only a matter of showing it.
+    ($this->api)()->getJson('/api/v1/incidents?include_deleted=1')
+        ->assertOk()
+        ->assertJsonPath('meta.total', 3)
+        ->assertJsonPath('data.2.monitor.name', 'Retired');
+
+    ($this->api)()->getJson('/api/v1/incidents?include_deleted=0')->assertJsonPath('meta.total', 1);
+});
+
+it('keeps the status filter when deleted monitors are included or not', function (): void {
+    $retired = Monitor::factory()->forOrganization($this->organization)->create();
+    Incident::factory()->forMonitor($retired)->create();
+    $retired->delete();
+
+    ($this->api)()->getJson('/api/v1/incidents?status=open')->assertJsonPath('meta.total', 0);
+    ($this->api)()->getJson('/api/v1/incidents?status=open&include_deleted=true')->assertJsonPath('meta.total', 1);
+});
+
+it('still opens an incident of a deleted monitor by its address', function (): void {
+    $retired = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Retired']);
+    $incident = Incident::factory()->forMonitor($retired)->resolved()->create();
+    $retired->delete();
+
+    ($this->api)()->getJson("/api/v1/incidents/{$incident->id}")->assertOk()->assertJsonPath('data.monitor.name', 'Retired');
+});
+
+it('rejects a malformed include_deleted', function (): void {
+    ($this->api)()->getJson('/api/v1/incidents?include_deleted=maybe')->assertUnprocessable()->assertJsonValidationErrors(['include_deleted']);
 });
