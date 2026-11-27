@@ -239,5 +239,8 @@
     "An override can last :days days at most.": "Bir nöbet devri en fazla :days gün sürebilir.",
     "Another override of this schedule covers part of this time.": "Bu takvimde bu zamanın bir kısmını kapsayan başka bir nöbet devri var.",
     "A schedule can have :count upcoming overrides at most.": "Bir takvimde en fazla :count yaklaşan nöbet devri olabilir.",
-    "On-call override created successfully": "Nöbet devri oluşturuldu"
+    "On-call override created successfully": "Nöbet devri oluşturuldu",
+    "The :attribute must be a valid URL.": ":attribute geçerli bir URL olmalıdır.",
+    "Variables may only be used in the URL path, query, headers and body.": "Değişkenler yalnızca URL yolunda, sorgu dizesinde, başlıklarda ve gövdede kullanılabilir.",
+    "The :attribute field is required.": ":attribute alanı zorunludur."
 }
