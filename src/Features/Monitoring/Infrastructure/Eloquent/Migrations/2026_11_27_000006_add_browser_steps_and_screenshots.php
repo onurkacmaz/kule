@@ -14,7 +14,9 @@ return new class extends Migration
         Schema::table('monitors', function (Blueprint $table) {
             // A browser monitor's declarative steps. Encrypted at rest (the
             // model casts it), because a fill step may carry a secret value.
-            $table->json('browser_steps')->nullable();
+            // Text, not json: the ciphertext is not valid JSON, which Postgres
+            // refuses in a json column.
+            $table->text('browser_steps')->nullable();
         });
 
         Schema::table('monitor_checks', function (Blueprint $table) {
