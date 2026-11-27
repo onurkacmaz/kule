@@ -265,7 +265,9 @@ async function executeStep(
       const found = await page.getByText(step.text).count();
 
       if (found === 0) {
-        throw new StepFailure(`The text "${step.text}" was not found on the page.`);
+        throw new StepFailure(
+          `The text "${step.text}" was not found in the visible text of the page. Text that is only in the page title or in an attribute does not count.`,
+        );
       }
 
       return;
