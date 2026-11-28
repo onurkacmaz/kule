@@ -112,6 +112,27 @@ class NetworkProbe
     }
 
     /**
+     * Whether the datagram is the echo reply to our request. Linux hands back the
+     * ICMP message alone; BSD and macOS put the IPv4 header in front of it, which
+     * starts with the version in the high nibble (4) where an echo reply (type 0)
+     * has zeros, so the two cannot be mistaken for each other.
+     */
+    public static function isEchoReply(string $datagram, bool $ipv6, int $sequence): bool
+    {
+        if (! $ipv6 && $datagram !== '' && (ord($datagram[0]) >> 4) === 4) {
+            $datagram = substr($datagram, (ord($datagram[0]) & 0x0F) * 4);
+        }
+
+        if (strlen($datagram) < 8) {
+            return false;
+        }
+
+        $reply = unpack('Ctype/Ccode/nchecksum/nid/nsequence', $datagram);
+
+        return $reply['type'] === ($ipv6 ? 129 : 0) && $reply['sequence'] === $sequence;
+    }
+
+    /**
      * One echo request through an unprivileged ICMP socket: the kernel sets
      * the identifier (and the ICMPv6 checksum) and hands back the reply
      * without its IP header.
@@ -152,9 +173,7 @@ class NetworkProbe
                     break;
                 }
 
-                $reply = unpack('Ctype/Ccode/nchecksum/nid/nsequence', $buffer);
-
-                if ($reply['type'] === ($ipv6 ? 129 : 0) && $reply['sequence'] === $sequence) {
+                if (self::isEchoReply((string) $buffer, $ipv6, $sequence)) {
                     return [true, max(1, $elapsed())];
                 }
             }
