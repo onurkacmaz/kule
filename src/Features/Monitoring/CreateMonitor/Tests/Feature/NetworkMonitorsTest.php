@@ -131,3 +131,27 @@ it('prefers an unprivileged icmp socket and pings through it', function (): void
     expect(NetworkProbe::pingMethod())->toBe('socket')
         ->and((new NetworkProbe)->ping('127.0.0.1', 2)->isUp())->toBeTrue();
 });
+
+it('recognises an echo reply with or without the ip header in front of it', function (): void {
+    $icmp = fn (int $type, int $sequence): string => pack('CCnnn', $type, 0, 0, 1, $sequence).'kule';
+    // The 20-byte IPv4 header BSD and macOS prepend: version 4, header length 5 words.
+    $ipHeader = fn (int $words = 5): string => chr(0x40 | $words).str_repeat("\0", ($words * 4) - 1);
+
+    // Linux: the ICMP message alone.
+    expect(NetworkProbe::isEchoReply($icmp(0, 77), false, 77))->toBeTrue()
+        // macOS: the IP header first, also with options (header of six words).
+        ->and(NetworkProbe::isEchoReply($ipHeader().$icmp(0, 77), false, 77))->toBeTrue()
+        ->and(NetworkProbe::isEchoReply($ipHeader(6).$icmp(0, 77), false, 77))->toBeTrue()
+        // Somebody else's reply, our own request echoed back, and a truncated datagram are not ours.
+        ->and(NetworkProbe::isEchoReply($icmp(0, 78), false, 77))->toBeFalse()
+        ->and(NetworkProbe::isEchoReply($ipHeader().$icmp(8, 77), false, 77))->toBeFalse()
+        ->and(NetworkProbe::isEchoReply($ipHeader().'abc', false, 77))->toBeFalse()
+        ->and(NetworkProbe::isEchoReply('', false, 77))->toBeFalse();
+});
+
+it('reads an icmpv6 echo reply as it is, never stripping a header', function (): void {
+    $reply = pack('CCnnn', 129, 0, 0, 1, 9).'kule';
+
+    expect(NetworkProbe::isEchoReply($reply, true, 9))->toBeTrue()
+        ->and(NetworkProbe::isEchoReply(pack('CCnnn', 128, 0, 0, 1, 9).'kule', true, 9))->toBeFalse();
+});
