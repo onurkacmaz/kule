@@ -21,7 +21,8 @@ class EscalateIncidents extends Command
             ->withoutOrganization()
             ->where('status', IncidentStatus::OPEN->value)
             ->whereNull('acknowledged_at')
-            ->whereHas('monitor', fn ($query) => $query->withoutOrganization()->whereNotNull('escalation_policy_id'))
+            // The relation returns deleted monitors too; nobody is paged for one.
+            ->whereHas('monitor', fn ($query) => $query->withoutOrganization()->withoutTrashed()->whereNotNull('escalation_policy_id'))
             ->each(function (Incident $incident) use ($escalator, &$steps): void {
                 $steps += $escalator->escalate($incident);
             });

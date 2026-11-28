@@ -91,6 +91,24 @@ it('escalates unacknowledged incidents step by step', function (): void {
     Notification::assertNotSentTo($this->bob, MonitorAlertNotification::class);
 });
 
+it('does not escalate the incident of a deleted monitor', function (): void {
+    Notification::fake();
+    Queue::fake([DeliverAlertJob::class]);
+    $channel = NotificationChannel::factory()->forOrganization($this->organization)->create(['events' => ['monitor.down']]);
+    $policyId = ($this->api)()->postJson('/api/v1/escalation-policies', [
+        'name' => 'Production',
+        'steps' => [['delay_minutes' => 0, 'channel_ids' => [$channel->id]]],
+    ])->assertCreated()->json('data.id');
+    $monitor = Monitor::factory()->forOrganization($this->organization)->down()->create(['escalation_policy_id' => $policyId]);
+    Incident::factory()->forMonitor($monitor)->create(['started_at' => now(), 'cause' => 'Timeout']);
+
+    // The monitor is gone but its incident was left open (as before incidents ended with their monitor).
+    $monitor->delete();
+
+    $this->artisan('incidents:escalate')->expectsOutput('Notified 0 escalation step(s).');
+    Queue::assertNotPushed(DeliverAlertJob::class);
+});
+
 it('notifies whoever is on call', function (): void {
     Notification::fake();
     $schedule = OnCallSchedule::query()->create([
