@@ -79,7 +79,7 @@ after two consecutive unreachable checks).
 ## GitHub settings (both repos)
 
 - Secrets: `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (private key), `VPS_KNOWN_HOSTS` (output of `ssh-keyscan <ip>`, checked against the server's real fingerprint).
-- Every push to `main` builds the image and deploys it to the VPS. Variables (`kule-fe` only): `NEXT_PUBLIC_APP_NAME`. The repository variables `DEPLOY_TARGET`, `NEXT_PUBLIC_LEGAL_COMPANY`, `NEXT_PUBLIC_LEGAL_ADDRESS` and `NEXT_PUBLIC_CONTACT_EMAIL` are no longer used and can be deleted: the legal details now live in `web.env`.
+- Every push to `main` builds the image and deploys it to the VPS. Variable (`kule-fe` only, optional): `NEXT_PUBLIC_APP_NAME`, the product name, `Kule` when unset. The legal details live in `web.env`.
 
 ## Day to day
 
