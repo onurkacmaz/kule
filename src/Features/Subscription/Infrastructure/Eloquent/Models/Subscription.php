@@ -190,22 +190,22 @@ class Subscription extends CashierSubscription implements BillingSubscription
         $query->whereNot('stripe_id', 'like', self::LOCAL_SUBSCRIPTION_PREFIX.'%');
     }
 
-    public function cancel(): Subscription|static
+    public function cancel(array $options = []): Subscription|static
     {
         if ($this->isLocal()) {
             return $this->cancelLocally();
         }
 
-        return parent::cancel();
+        return parent::cancel($options);
     }
 
-    public function cancelNow(): Subscription|static
+    public function cancelNow(array $options = []): Subscription|static
     {
         if ($this->isLocal()) {
             return $this->cancelLocally();
         }
 
-        return parent::cancelNow();
+        return parent::cancelNow($options);
     }
 
     protected function cancelLocally(): static
