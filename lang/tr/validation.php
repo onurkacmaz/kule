@@ -22,7 +22,9 @@ return [
     'alpha_num' => ':attribute alanı yalnızca harf ve rakam içermelidir.',
     'any_of' => ':attribute alanı geçersiz.',
     'array' => ':attribute alanı bir dizi olmalıdır.',
+    'array_keys' => ':attribute alanı yalnızca şu anahtarları içermelidir: :values.',
     'ascii' => ':attribute alanı yalnızca tek baytlık harf, rakam ve simge içermelidir.',
+    'base64' => ':attribute alanı geçerli bir Base64 metni olmalıdır.',
     'before' => ':attribute alanı :date tarihinden önce olmalıdır.',
     'before_or_equal' => ':attribute alanı :date tarihi ya da öncesi olmalıdır.',
     'between' => [
