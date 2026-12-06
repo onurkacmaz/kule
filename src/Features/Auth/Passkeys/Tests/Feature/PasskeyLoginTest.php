@@ -134,3 +134,23 @@ it('takes a passkey as proof only for the account it belongs to', function (): v
     expect($proofs->verify($owner, ['passkey' => passkeyAssertion($othersKey)], 'confirm'))->toBeFalse()
         ->and($proofs->verify($owner, ['passkey' => passkeyAssertion($ownersKey)], 'confirm'))->toBeTrue();
 });
+
+it('does not spend the sign-in limit on passkey options', function (): void {
+    // The login page asks for options on every visit, to offer passkeys in the
+    // e-mail field's autofill. Those visits must not lock out password sign-ins.
+    $user = User::factory()->create(['password' => 'Secret-Pass-2026']);
+
+    foreach (range(1, 12) as $visit) {
+        $this->postJson('/api/v1/auth/passkeys/assertion-options')->assertOk();
+    }
+
+    $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'Secret-Pass-2026'])->assertOk();
+});
+
+it('limits passkey options on their own', function (): void {
+    foreach (range(1, 30) as $visit) {
+        $this->postJson('/api/v1/auth/passkeys/assertion-options')->assertOk();
+    }
+
+    $this->postJson('/api/v1/auth/passkeys/assertion-options')->assertTooManyRequests();
+});

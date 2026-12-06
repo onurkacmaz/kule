@@ -193,6 +193,13 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('confirm:'.($request->user()?->id ?: $request->ip()));
         });
 
+        // Passkey options carry no secret and are asked for on every visit of
+        // the login page (to offer passkeys in autofill): their own, wider
+        // limit, so page views never spend the sign-in attempts of `auth`.
+        RateLimiter::for('passkey-options', function (Request $request) {
+            return Limit::perMinute(30)->by('passkey-options:'.$request->ip());
+        });
+
         // Social sign-in: starting a flow and exchanging its code.
         RateLimiter::for('oauth', function (Request $request) {
             return Limit::perMinute(20)->by('oauth:'.$request->ip());

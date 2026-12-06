@@ -12,10 +12,12 @@ Route::prefix('api/v1/auth/passkeys')
     ->middleware('api')
     ->name('api.v1.auth.passkeys.')
     ->group(function () {
-        Route::middleware('throttle:auth')->group(function () {
-            Route::post('/assertion-options', AssertionOptionsController::class)->name('assertion-options');
-            Route::post('/login', PasskeyLoginController::class)->name('login');
-        });
+        Route::post('/assertion-options', AssertionOptionsController::class)
+            ->middleware('throttle:passkey-options')
+            ->name('assertion-options');
+        Route::post('/login', PasskeyLoginController::class)
+            ->middleware('throttle:auth')
+            ->name('login');
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::middleware(['verified', 'identity.confirmed'])->group(function () {
