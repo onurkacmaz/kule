@@ -23,13 +23,21 @@ final class LinkTicket
 
     public static function issue(User $user, ProviderUser $account): string
     {
-        return $user->createJwtToken(self::PURPOSE, [
-            'jti' => (string) Str::uuid(),
+        $jti = (string) Str::uuid();
+
+        // The JWT is signed, not encrypted: the provider account stays on the
+        // server and the ticket only names it.
+        Cache::put(self::accountKey($jti), [
             'provider' => $account->provider,
             'provider_user_id' => $account->id,
             'provider_email' => $account->email,
             'provider_name' => $account->name,
-        ], self::TTL_MINUTES);
+        ], now()->addMinutes(self::TTL_MINUTES));
+
+        $payload = $user->jwtPayload(self::PURPOSE, ['jti' => $jti], self::TTL_MINUTES);
+        unset($payload['name'], $payload['email']);
+
+        return JWT::encode($payload, User::jwtSecret(), 'HS256');
     }
 
     /**
@@ -57,19 +65,20 @@ final class LinkTicket
         }
 
         $user = User::query()->find($claims->sub);
+        $stored = Cache::get(self::accountKey($claims->jti));
 
-        if ($user === null) {
+        if ($user === null || ! is_array($stored)) {
             throw new InvalidLinkTicketException;
         }
 
         return [
             'user' => $user,
             'account' => new ProviderUser(
-                provider: (string) $claims->provider,
-                id: (string) $claims->provider_user_id,
-                email: (string) $claims->provider_email,
+                provider: (string) $stored['provider'],
+                id: (string) $stored['provider_user_id'],
+                email: (string) $stored['provider_email'],
                 emailVerified: true,
-                name: (string) $claims->provider_name,
+                name: (string) $stored['provider_name'],
             ),
             'jti' => $claims->jti,
         ];
@@ -82,6 +91,11 @@ final class LinkTicket
     public static function markUsed(string $jti): bool
     {
         return Cache::add(self::usedKey($jti), true, now()->addMinutes(self::TTL_MINUTES + 1));
+    }
+
+    private static function accountKey(string $jti): string
+    {
+        return 'link-ticket-account:'.$jti;
     }
 
     private static function usedKey(string $jti): string

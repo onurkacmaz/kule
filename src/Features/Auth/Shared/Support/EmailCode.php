@@ -32,6 +32,14 @@ final class EmailCode
     public static function verify(User $user, string $purpose, string $code): bool
     {
         $key = self::key($user, $purpose);
+
+        // One check at a time per code, so concurrent guesses cannot all read
+        // the same attempt count, and a right code cannot be used twice.
+        return SingleUse::exclusive($key, fn () => self::check($key, $code), busy: false);
+    }
+
+    private static function check(string $key, string $code): bool
+    {
         $entry = Cache::get($key);
 
         if (! is_array($entry)) {

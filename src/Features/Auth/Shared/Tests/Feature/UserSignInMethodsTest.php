@@ -8,6 +8,8 @@ use Firebase\JWT\Key;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -91,4 +93,20 @@ it('keeps the default jwt a two-factor challenge', function (): void {
 
     expect($decoded->purpose)->toBe('2fa')
         ->and($decoded->exp - $decoded->iat)->toBe((int) config('auth.jwt.ttl', 5) * 60);
+});
+
+it('makes the password required again when rolled back, locking password-less accounts', function (): void {
+    $migration = require database_path('migrations/2026_12_06_000001_add_sign_in_methods_to_users_table.php');
+    $passwordless = User::factory()->create(['password' => null]);
+
+    $migration->down();
+
+    $column = collect(Schema::getColumns('users'))->firstWhere('name', 'password');
+    $stored = DB::table('users')->where('id', $passwordless->id)->value('password');
+
+    expect($column['nullable'])->toBeFalse()
+        ->and($stored)->not->toBeNull()
+        ->and(Hash::check('', $stored))->toBeFalse();
+
+    $migration->up();
 });

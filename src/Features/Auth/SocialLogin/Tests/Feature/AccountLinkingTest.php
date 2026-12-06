@@ -219,3 +219,78 @@ it('does not take an e-mailed code while the account’s address is not verified
 
     expect($user->socialIdentities()->count())->toBe(0);
 });
+
+it('keeps the provider e-mail and name out of the link ticket', function (): void {
+    existingUser();
+    $this->providers->willReturn('google', 'g-1', 'ayse@example.com', name: 'Ayşe Demir');
+
+    $payload = json_decode(base64_decode(strtr(explode('.', linkTicket())[1], '-_', '+/')), true);
+
+    expect($payload)->not->toHaveKeys(['provider_email', 'provider_name'])
+        ->and(json_encode($payload))->not->toContain('ayse@example.com');
+});
+
+it('does not mark a changed address verified when linking', function (): void {
+    $user = existingUser(['email_verified_at' => null]);
+    $this->providers->willReturn('google', 'g-1', 'ayse@example.com');
+    $ticket = linkTicket();
+
+    // The address changes while the person is on the linking page.
+    $user->forceFill(['email' => 'other@example.com', 'email_verified_at' => null])->save();
+
+    $this->postJson('/api/v1/auth/oauth/link', ['ticket' => $ticket, 'password' => 'Password123!'])->assertOk();
+
+    expect($user->fresh()->email_verified_at)->toBeNull();
+});
+
+it('refuses a second account of a provider before asking for a proof', function (): void {
+    $user = existingUser();
+    $user->socialIdentities()->create(['provider' => 'google', 'provider_user_id' => 'g-old', 'email' => 'ayse@example.com']);
+    $this->providers->willReturn('google', 'g-new', 'ayse@example.com');
+
+    oauthCallback()
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('provider');
+});
+
+it('refuses an identity whose account was deleted', function (): void {
+    $user = existingUser();
+    $user->socialIdentities()->create(['provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'ayse@example.com']);
+    $user->delete();
+    $this->providers->willReturn('google', 'g-1', 'ayse@example.com');
+
+    oauthCallback()
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+});
+
+it('answers 422 when a concurrent request linked the same identity first', function (): void {
+    $user = existingUser();
+    $this->providers->willReturn('google', 'g-1', 'ayse@example.com');
+    $ticket = linkTicket();
+    $other = User::factory()->create();
+
+    // Another request links the same provider account between the check and the insert.
+    SocialIdentity::creating(function (SocialIdentity $identity) use ($other): void {
+        SocialIdentity::withoutEvents(fn () => (new SocialIdentity)->forceFill([
+            'user_id' => $other->id, 'provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'x@example.com',
+        ])->save());
+    });
+
+    $this->postJson('/api/v1/auth/oauth/link', ['ticket' => $ticket, 'password' => 'Password123!'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('provider');
+});
+
+it('rolls the takeover back when linking fails', function (): void {
+    $user = existingUser(['email_verified_at' => null, 'email_first_verified_at' => null]);
+    $this->providers->willReturn('google', 'g-1', 'ayse@example.com');
+
+    SocialIdentity::creating(fn () => throw new RuntimeException('database went away'));
+
+    $this->withoutExceptionHandling();
+    expect(fn () => oauthCallback())->toThrow(RuntimeException::class);
+
+    expect($user->fresh()->password)->not->toBeNull()
+        ->and($user->fresh()->email_verified_at)->toBeNull();
+});

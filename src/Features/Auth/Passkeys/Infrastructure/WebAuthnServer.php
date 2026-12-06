@@ -38,6 +38,8 @@ use Webauthn\TrustPath\EmptyTrustPath;
  */
 class WebAuthnServer
 {
+    public const int MAX_CREDENTIAL_ID_LENGTH = 512;
+
     /** COSE ES256 and RS256, the algorithms every platform authenticator offers. */
     private const array ALGORITHMS = [-7, -257];
 
@@ -82,8 +84,15 @@ class WebAuthnServer
             throw new InvalidPasskeyException('Passkey registration rejected: '.$e->getMessage(), previous: $e);
         }
 
+        $credentialId = Base64UrlSafe::encodeUnpadded($record->publicKeyCredentialId);
+
+        // WebAuthn allows ids up to 1023 bytes; the column holds 512 characters.
+        if (strlen($credentialId) > self::MAX_CREDENTIAL_ID_LENGTH) {
+            throw new InvalidPasskeyException('Credential id longer than '.self::MAX_CREDENTIAL_ID_LENGTH.' characters.');
+        }
+
         return [
-            'credential_id' => Base64UrlSafe::encodeUnpadded($record->publicKeyCredentialId),
+            'credential_id' => $credentialId,
             'public_key' => Base64UrlSafe::encodeUnpadded($record->credentialPublicKey),
             'sign_count' => $record->counter,
             'transports' => array_values(array_filter($record->transports, 'is_string')),

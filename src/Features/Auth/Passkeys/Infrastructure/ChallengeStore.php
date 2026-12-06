@@ -2,6 +2,7 @@
 
 namespace Features\Auth\Passkeys\Infrastructure;
 
+use Features\Auth\Shared\Support\SingleUse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -39,7 +40,7 @@ final class ChallengeStore
      */
     public static function pull(string $challengeId, string $type): ?array
     {
-        $stored = Cache::pull(self::key($challengeId));
+        $stored = SingleUse::take(self::key($challengeId));
 
         if (! is_array($stored) || ($stored['type'] ?? null) !== $type) {
             return null;
