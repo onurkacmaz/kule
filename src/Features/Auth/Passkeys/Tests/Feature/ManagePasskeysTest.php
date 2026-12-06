@@ -188,3 +188,15 @@ it('removes a passkey when a social account is left', function (): void {
 
     $this->withToken($token)->deleteJson("/api/v1/auth/passkeys/{$passkey->id}")->assertNoContent();
 });
+
+it('refuses a credential id longer than the column holds, without a server error', function (): void {
+    [$user, $token] = userWithToken();
+    confirmIdentity($token);
+
+    // WebAuthn allows ids up to 1023 bytes; base64url of 600 bytes is 800 characters.
+    storePasskey($token, registrationOptions($token), new VirtualAuthenticator(credentialIdLength: 600))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('credential');
+
+    expect($user->passkeys()->count())->toBe(0);
+});

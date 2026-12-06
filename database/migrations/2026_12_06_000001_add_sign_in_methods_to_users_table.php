@@ -3,7 +3,9 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 return new class extends Migration
 {
@@ -29,10 +31,19 @@ return new class extends Migration
         DB::table('users')->update(['email_first_verified_at' => DB::raw('COALESCE(email_verified_at, created_at)')]);
     }
 
+    /**
+     * The password is required again. Accounts without one get a random
+     * password nobody knows: they keep existing and can reset it by e-mail.
+     */
     public function down(): void
     {
+        DB::table('users')->whereNull('password')->lazyById()->each(function (object $user): void {
+            DB::table('users')->where('id', $user->id)->update(['password' => Hash::make(Str::random(64))]);
+        });
+
         Schema::table('users', function (Blueprint $table) {
             $table->dropColumn('email_first_verified_at');
+            $table->string('password')->nullable(false)->change();
         });
     }
 };

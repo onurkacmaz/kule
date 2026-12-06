@@ -13,6 +13,7 @@ use Features\Auth\Shared\Support\IdentityProof;
 use Features\Auth\Shared\Support\RevokeSignInMethods;
 use Features\Auth\SocialLogin\Infrastructure\ProviderUser;
 use Features\Auth\SocialLogin\Infrastructure\SocialProviders;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -43,6 +44,16 @@ class SocialSignIn
      */
     public function handle(ProviderUser $account, array $state): SocialSignInResult
     {
+        return $this->refuseRaces($account, fn () => $this->decide($account, $state));
+    }
+
+    /**
+     * @param  array{provider: string, redirect_uri: string, intent: string, user_id: ?string, verifier: string}  $state
+     *
+     * @throws ValidationException
+     */
+    private function decide(ProviderUser $account, array $state): SocialSignInResult
+    {
         if (! $account->emailVerified) {
             throw ValidationException::withMessages([
                 'email' => [__('Your :provider e-mail address is not verified. Verify it there, then try again.', ['provider' => SocialProviders::label($account->provider)])],
@@ -56,6 +67,13 @@ class SocialSignIn
         $identity = $this->identity($account);
 
         if ($identity !== null) {
+            // The identity of a deleted account signs nobody in.
+            if ($identity->user === null) {
+                throw ValidationException::withMessages([
+                    'email' => [__('This e-mail address belongs to a deleted account.')],
+                ]);
+            }
+
             return $this->signIn($identity->user, $account->provider);
         }
 
@@ -88,16 +106,70 @@ class SocialSignIn
         }
 
         if ($user->email_first_verified_at === null) {
-            $this->revoke->forTakeover($user, $account->provider);
-            $user->refresh()->markEmailAsVerified();
-            $this->link($user, $account);
+            return $this->signIn($this->takeOver($user, $account), $account->provider);
+        }
 
-            return $this->signIn($user, $account->provider);
+        // One identity per provider: a second account of the same provider is
+        // refused now, not after the person has proved the account.
+        if ($user->socialIdentities()->where('provider', $account->provider)->exists()) {
+            throw ValidationException::withMessages([
+                'provider' => [__('Your account is already connected to :provider. Disconnect it first.', ['provider' => SocialProviders::label($account->provider)])],
+            ]);
         }
 
         $methods = array_values(array_diff($this->proofs->methods($user), LinkAccountController::refusedProofs($user)));
 
         return SocialSignInResult::linkRequired($user, LinkTicket::issue($user, $account), $methods);
+    }
+
+    /**
+     * Hand a never-verified account to the provider's verified owner of its
+     * address. All or nothing, under a lock on the user's row: a failure
+     * halfway must not leave an account stripped of its sign-in methods, and
+     * two concurrent takeovers must not both run.
+     *
+     * @throws ValidationException
+     */
+    private function takeOver(User $user, ProviderUser $account): User
+    {
+        return DB::transaction(function () use ($user, $account) {
+            /** @var User|null $locked */
+            $locked = User::query()->lockForUpdate()->find($user->getKey());
+
+            if ($locked === null || $locked->email_first_verified_at !== null) {
+                throw ValidationException::withMessages(['state' => [__('This sign-in has expired. Please start again.')]]);
+            }
+
+            $this->revoke->forTakeover($locked, $account->provider);
+            $locked->refresh()->markEmailAsVerified();
+            $this->link($locked, $account);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * A concurrent request created the same account or identity between our
+     * check and our insert: answer like the check would have, not with a 500.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     *
+     * @throws ValidationException
+     */
+    private function refuseRaces(ProviderUser $account, callable $work): mixed
+    {
+        try {
+            return $work();
+        } catch (UniqueConstraintViolationException $e) {
+            report($e);
+
+            throw ValidationException::withMessages([
+                'provider' => [__('This :provider account was just linked by another request. Please try again.', ['provider' => SocialProviders::label($account->provider)])],
+            ]);
+        }
     }
 
     /**
@@ -107,6 +179,14 @@ class SocialSignIn
      * @throws ValidationException
      */
     public function linkConfirmed(User $user, ProviderUser $account, bool $byPasskey): SocialSignInResult
+    {
+        return $this->refuseRaces($account, fn () => $this->linkAfterProof($user, $account, $byPasskey));
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function linkAfterProof(User $user, ProviderUser $account, bool $byPasskey): SocialSignInResult
     {
         $identity = $this->identity($account);
 
@@ -126,8 +206,10 @@ class SocialSignIn
             $this->link($user, $account);
         }
 
-        // The provider vouched for this address, and the person proved the account.
-        if (! $user->hasVerifiedEmail()) {
+        // The provider vouched for its address, and the person proved the
+        // account: that verifies the account's address only if it still is
+        // the provider's (it may have changed since the ticket was issued).
+        if (! $user->hasVerifiedEmail() && strcasecmp($user->email, $account->email) === 0) {
             $user->markEmailAsVerified();
         }
 

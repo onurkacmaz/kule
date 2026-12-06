@@ -6,6 +6,7 @@ use App\Models\User;
 use Features\Auth\Passkeys\Application\PasskeyAssertions;
 use Features\Auth\Passkeys\Infrastructure\InvalidPasskeyException;
 use Features\Auth\TwoFactorAuth\Infrastructure\Support\TwoFactor;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -25,6 +26,11 @@ class IdentityProof
 
     public const string EMAIL_CODE = 'email_code';
 
+    /** Wrong TOTP codes before TOTP stops counting as a proof for a while. */
+    public const int MAX_TOTP_FAILURES = 5;
+
+    public const int TOTP_LOCKOUT_MINUTES = 15;
+
     public function __construct(
         private readonly TwoFactor $twoFactor,
         private readonly PasskeyAssertions $passkeys,
@@ -40,7 +46,7 @@ class IdentityProof
         }
 
         if (is_string($proof['code'] ?? null)) {
-            return $user->hasTwoFactorEnabled() && $this->twoFactor->verifyFreshCode($user, $proof['code']);
+            return $user->hasTwoFactorEnabled() && $this->verifyTotp($user, $proof['code']);
         }
 
         if (is_string($proof['email_code'] ?? null)) {
@@ -68,6 +74,31 @@ class IdentityProof
             $user->hasTwoFactorEnabled() ? self::TOTP : null,
             self::EMAIL_CODE,
         ]));
+    }
+
+    /**
+     * Six digits are guessable within the rate limit over enough days, so
+     * five wrong codes in a row turn TOTP off as a proof for 15 minutes; the
+     * other proofs still work.
+     */
+    protected function verifyTotp(User $user, string $code): bool
+    {
+        $key = 'totp-proof-failures:'.$user->getKey();
+
+        if ((int) Cache::get($key, 0) >= self::MAX_TOTP_FAILURES) {
+            return false;
+        }
+
+        if ($this->twoFactor->verifyFreshCode($user, $code)) {
+            Cache::forget($key);
+
+            return true;
+        }
+
+        Cache::add($key, 0, now()->addMinutes(self::TOTP_LOCKOUT_MINUTES));
+        Cache::increment($key);
+
+        return false;
     }
 
     /**

@@ -26,6 +26,7 @@ final class VirtualAuthenticator
         public string $rpId = 'app.test',
         public string $origin = 'https://app.test',
         public int $signCount = 0,
+        int $credentialIdLength = 32,
     ) {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
 
@@ -34,7 +35,7 @@ final class VirtualAuthenticator
         }
 
         $this->key = $key;
-        $this->credentialId = random_bytes(32);
+        $this->credentialId = random_bytes($credentialIdLength);
     }
 
     public function id(): string

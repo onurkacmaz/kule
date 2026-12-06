@@ -127,3 +127,14 @@ it('guards routes until the identity is confirmed', function (): void {
 it('requires authentication', function (): void {
     $this->postJson('/api/v1/auth/confirm', ['password' => 'x'])->assertUnauthorized();
 });
+
+it('stops accepting TOTP codes after five wrong ones', function (): void {
+    [$user, $token] = userWithToken();
+    enableTotp($user);
+
+    foreach (['000000', '111111', '222222', '333333', '444444'] as $wrong) {
+        $this->withToken($token)->postJson('/api/v1/auth/confirm', ['code' => $wrong])->assertUnprocessable();
+    }
+
+    $this->withToken($token)->postJson('/api/v1/auth/confirm', ['code' => currentTotp()])->assertUnprocessable();
+});

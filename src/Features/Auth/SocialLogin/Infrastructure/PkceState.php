@@ -2,6 +2,7 @@
 
 namespace Features\Auth\SocialLogin\Infrastructure;
 
+use Features\Auth\Shared\Support\SingleUse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -43,7 +44,7 @@ final class PkceState
             return null;
         }
 
-        $data = Cache::pull(self::key($state));
+        $data = SingleUse::take(self::key($state));
 
         return is_array($data) ? $data : null;
     }
