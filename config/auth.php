@@ -142,4 +142,22 @@ return [
         'ttl' => (int) env('JWT_TTL', 5),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Identity Confirmation
+    |--------------------------------------------------------------------------
+    |
+    | Sensitive actions (changing the e-mail, removing a sign-in method,
+    | deleting the account...) need a recent proof of identity: the password,
+    | a passkey, a TOTP code or a code sent by e-mail. A proof confirms the API
+    | token it was made with for `ttl` minutes. E-mailed codes are valid for
+    | `email_code_ttl` minutes.
+    |
+    */
+
+    'confirmation' => [
+        'ttl' => (int) env('AUTH_CONFIRMATION_TTL', 10),
+        'email_code_ttl' => (int) env('AUTH_EMAIL_CODE_TTL', 10),
+    ],
+
 ];

@@ -42,5 +42,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="WEBAUTHN_RP_ID" value="app.test"/>
+        <env name="WEBAUTHN_ORIGINS" value="https://app.test"/>
     </php>
 </phpunit>

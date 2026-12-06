@@ -5,6 +5,8 @@ namespace App\Models;
 use Carbon\Carbon;
 use Database\Factories\UserFactory;
 use Features\Audit\Infrastructure\Eloquent\Models\AuditLog;
+use Features\Auth\Shared\Infrastructure\Eloquent\Models\Passkey;
+use Features\Auth\Shared\Infrastructure\Eloquent\Models\SocialIdentity;
 use Firebase\JWT\JWT;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -26,6 +28,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $email_first_verified_at
+ * @property string|null $password
  * @property bool $two_factor_enabled
  * @property string|null $two_factor_secret
  * @property bool $two_factor_verified
@@ -80,6 +84,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_first_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_enabled' => 'boolean',
             'two_factor_verified' => 'boolean',
@@ -118,6 +123,46 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $this->two_factor_enabled
             && $this->two_factor_verified
             && ! empty($this->two_factor_secret);
+    }
+
+    public function hasPassword(): bool
+    {
+        return $this->password !== null && $this->password !== '';
+    }
+
+    /**
+     * Ways the user can sign in: the password, each passkey and each linked
+     * provider. The last one must never be removed.
+     */
+    public function signInMethodCount(): int
+    {
+        return (int) $this->hasPassword()
+            + $this->passkeys()->count()
+            + $this->socialIdentities()->count();
+    }
+
+    public function passkeys(): HasMany
+    {
+        return $this->hasMany(Passkey::class);
+    }
+
+    public function socialIdentities(): HasMany
+    {
+        return $this->hasMany(SocialIdentity::class);
+    }
+
+    /**
+     * Also records the first time the address was ever proven; that timestamp
+     * survives later e-mail changes (see the sign-in methods migration).
+     */
+    public function markEmailAsVerified(): bool
+    {
+        $now = $this->freshTimestamp();
+
+        return $this->forceFill([
+            'email_verified_at' => $now,
+            'email_first_verified_at' => $this->email_first_verified_at ?? $now,
+        ])->save();
     }
 
     public function roles(): BelongsToMany
@@ -194,10 +239,17 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $codes;
     }
 
-    public function createJwtToken(): string
+    /**
+     * A short-lived signed token. The default is the two-factor challenge;
+     * other flows pass their own purpose so one token can never stand in for
+     * another.
+     *
+     * @param  array<string, mixed>  $claims
+     */
+    public function createJwtToken(string $purpose = '2fa', array $claims = [], ?int $ttlMinutes = null): string
     {
         return JWT::encode(
-            payload: $this->jwtPayload(),
+            payload: $this->jwtPayload($purpose, $claims, $ttlMinutes),
             key: self::jwtSecret(),
             alg: 'HS256'
         );
@@ -220,17 +272,21 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return strlen($secret) >= 32 ? $secret : hash('sha256', $secret, true);
     }
 
-    public function jwtPayload(): array
+    /**
+     * @param  array<string, mixed>  $claims
+     */
+    public function jwtPayload(string $purpose = '2fa', array $claims = [], ?int $ttlMinutes = null): array
     {
         $now = Carbon::now();
 
         return [
+            ...$claims,
             'iss' => config('app.url'),
             'iat' => $now->timestamp,
             'nbf' => $now->timestamp,
-            'exp' => $now->copy()->addMinutes((int) config('auth.jwt.ttl', 5))->timestamp,
+            'exp' => $now->copy()->addMinutes($ttlMinutes ?? (int) config('auth.jwt.ttl', 5))->timestamp,
             'sub' => $this->id,
-            'purpose' => '2fa',
+            'purpose' => $purpose,
             'name' => $this->name,
             'email' => $this->email,
         ];

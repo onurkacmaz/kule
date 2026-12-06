@@ -106,3 +106,28 @@ it('describes the e-mail change to the previous address', function () {
     expect($mail->subject)->toBe('Your e-mail address was changed')
         ->and(implode(' ', $mail->introLines))->toContain('new@example.com');
 });
+
+it('changes the e-mail address without the password after a confirmation', function () {
+    [$user, $token] = userWithToken(['password' => null]);
+    Notification::fake();
+    $this->withToken($token)->postJson('/api/v1/auth/confirm/email-code')->assertAccepted();
+    $this->withToken($token)->postJson('/api/v1/auth/confirm', ['email_code' => sentEmailCode($user)])->assertOk();
+
+    $this->withToken($token)
+        ->putJson(route('api.v1.auth.profile.update'), ['email' => 'confirmed@example.com'])
+        ->assertOk()
+        ->assertJsonPath('data.email', 'confirmed@example.com');
+});
+
+it('keeps the first verification when the e-mail address changes', function () {
+    [$user, $token] = userWithToken();
+    $first = $user->email_first_verified_at;
+
+    $this->withToken($token)
+        ->putJson(route('api.v1.auth.profile.update'), ['email' => 'moved@example.com', 'current_password' => 'Password123!'])
+        ->assertOk();
+
+    $user->refresh();
+    expect($user->email_verified_at)->toBeNull()
+        ->and($user->email_first_verified_at?->equalTo($first))->toBeTrue();
+});

@@ -19,6 +19,7 @@
 - [Getting Started](#getting-started)
 - [Multi-tenancy & Authorization](#multi-tenancy--authorization)
 - [Authentication](#authentication)
+- [Social login and passkeys](#social-login-and-passkeys)
 - [Localization](#localization)
 - [Billing](#billing)
 - [Outgoing Webhooks](#outgoing-webhooks)
@@ -257,15 +258,77 @@ Permissions are attached to roles (`POST /api/v1/roles/{role}/permissions`) and 
 | Log out | `POST /api/v1/auth/logout` (`all_devices=true` to revoke every token) |
 | Password reset | `POST /api/v1/auth/forgot-password`, then `POST /api/v1/auth/reset-password` |
 | Verify e-mail | Signed link from the e-mail; resend with `POST /api/v1/auth/email/verification-notification` |
-| Change password | `PUT /api/v1/auth/password` |
-| Update profile | `PUT /api/v1/auth/profile` with `name` and/or `email`. A new e-mail needs `current_password`, must be verified again, and the old address is notified. |
+| Change password | `PUT /api/v1/auth/password` with `current_password`, or after an [identity confirmation](#confirming-the-identity). An account without a password sets its first one this way. |
+| Update profile | `PUT /api/v1/auth/profile` with `name` and/or `email`. A new e-mail needs `current_password` (or a confirmation), must be verified again, and the old address is notified. |
 
-To enable 2FA:
+To enable 2FA (the e-mail address must be verified):
 1. Call `POST /2fa/enable` and scan the returned `otpauth://` URI.
 2. Confirm with `POST /2fa/confirm` and a code from the app. The response contains the recovery codes.
-3. To disable 2FA, call `POST /2fa/disable`. This requires the current password.
+3. To disable 2FA, call `POST /2fa/disable`. This requires the current password or an identity confirmation.
 
 E-mail links (invitations, password reset, e-mail verification, billing) point to `FRONTEND_URL`.
+
+## Social login and passkeys
+
+People can sign in with Google, GitHub or a passkey next to (or instead of) a password. An account keeps at least one way to sign in: the last one cannot be removed.
+
+### Google and GitHub
+
+The OAuth callback lands on the frontend, which forwards the code to the API. The API never redirects a browser and keeps no session.
+
+1. `POST /api/v1/auth/oauth/{provider}/redirect` with `redirect_uri` (and `intent: connect` to link a provider from the settings). Answers `{url, state}`. Send the person to `url` and keep `state` (an httpOnly cookie works well).
+2. The provider sends the person back to `redirect_uri`. Check that its `state` matches the one you kept.
+3. `POST /api/v1/auth/oauth/{provider}/callback` with `code`, `state` and `redirect_uri`. `data.result` tells what happened:
+
+| `result` | Meaning |
+|----------|---------|
+| `authenticated` | Signed in: `data.token`. `data.new_user` is `true` when the account was just created (without a password). |
+| `two_factor_required` (`202`) | The account has 2FA: continue with `POST /api/v1/2fa/challenge`. |
+| `link_required` | An account already uses this address. Ask the person to prove it is theirs, then `POST /api/v1/auth/oauth/link` with `data.ticket` and one of `password`, `email_code` (sent by `POST /api/v1/auth/oauth/link/email-code`) or `passkey`. |
+| `connected` | `intent: connect`: the provider was linked to the signed-in user. |
+
+Which account a Google or GitHub identity reaches:
+
+| Situation | What happens |
+|-----------|--------------|
+| The provider did not verify the address | Refused (`422`). |
+| The identity is already linked | Signs in its user, matched on the provider's user id, even if the provider's address changed. |
+| No account uses the address | A new account without a password, verified. |
+| An account uses the address and verified it at least once | `link_required`: linked only after a proof (password, passkey or e-mailed code; a TOTP code alone is not enough). A password or e-mail code proof still goes through 2FA; a passkey does not. |
+| An account uses the address but never verified it | The provider's verified owner of the address gets the account. Its password, tokens, 2FA, passkeys and other linked accounts are removed, since whoever registered it never proved the address. |
+
+`email_first_verified_at` records the first verification and survives an e-mail change, so an account whose address changed is never handed over this way. Setting up 2FA, a passkey or a provider needs a verified address, so nothing can be planted on an unverified account. Every new sign-in method sends an e-mail to the account and is audited.
+
+A provider without a client id and secret is disabled: `GET /api/v1/auth/providers` lists the enabled ones. Register `redirect_uri` with the provider and list it in `SOCIAL_REDIRECT_URIS`; any other value is refused.
+
+A `connect` callback must carry the bearer token of the user who started it; the callback of a sign-in carries none.
+
+The OAuth, linking and passkey sign-in endpoints are rate limited per client IP. When a frontend server calls the API on behalf of browsers, have it send `X-Forwarded-For` and list it in `TRUSTED_PROXIES`, or every person shares the server's limit.
+
+### Passkeys
+
+Passkeys are WebAuthn credentials with user verification (biometrics or PIN), so signing in with one skips the 2FA code.
+
+| Step | Endpoint |
+|------|----------|
+| Sign in | `POST /api/v1/auth/passkeys/assertion-options`, pass `data.options` to `navigator.credentials.get()`, then `POST /api/v1/auth/passkeys/login` with `challenge_id` and the credential (`PublicKeyCredential.toJSON()`) |
+| Add | `POST /api/v1/auth/passkeys/registration-options`, `navigator.credentials.create()`, then `POST /api/v1/auth/passkeys` with `challenge_id`, the credential and a `name`. Needs a verified address and an identity confirmation. |
+| Rename | `PATCH /api/v1/auth/passkeys/{id}` with `name` |
+| Remove | `DELETE /api/v1/auth/passkeys/{id}` (identity confirmation) |
+
+Set `WEBAUTHN_RP_ID` to the domain people sign in on (the frontend), not the API host, and `WEBAUTHN_ORIGINS` to the exact frontend origins. Changing the relying party id later makes every registered passkey unusable. A sign counter that goes backwards (a cloned key) is refused and audited.
+
+### Confirming the identity
+
+Sensitive actions (adding a passkey, connecting or disconnecting a provider, changing the password or e-mail, disabling 2FA, deleting the account) need a recent confirmation, like GitHub's sudo mode, because a stolen token alone must not do them. Without it they answer `423` with `confirmation_required: true`.
+
+1. `GET /api/v1/auth/confirm/methods` lists what this user can prove with: `password`, `passkey`, `totp`, `email_code`.
+2. For `email_code`, `POST /api/v1/auth/confirm/email-code` first.
+3. `POST /api/v1/auth/confirm` with one of `password`, `code` (TOTP), `email_code` or `passkey` (`{challenge_id, credential}`). The token is confirmed for `AUTH_CONFIRMATION_TTL` minutes; retry the action.
+
+Signing in again with Google or GitHub does not confirm: the provider may skip its own prompt. `current_password` keeps working where it did before.
+
+`GET /api/v1/auth/sign-in-methods` lists the password, passkeys and connected providers for a settings page; `DELETE /api/v1/auth/oauth/{provider}` disconnects one (identity confirmation).
 
 ## Localization
 
@@ -513,6 +576,11 @@ Each contributor adds one section, named by its `section()` method. Names alread
 | `POLAR_PRODUCT_PRO_MONTHLY`, `POLAR_PRODUCT_PRO_YEARLY` | Polar products used by the plan seeder. |
 | `AUTH_TOKEN_LIFETIME` | API token lifetime in minutes. |
 | `JWT_SECRET`, `JWT_TTL` | Signing key (defaults to `APP_KEY`) and lifetime in minutes of the 2FA challenge tokens. |
+| `AUTH_CONFIRMATION_TTL`, `AUTH_EMAIL_CODE_TTL` | Minutes an [identity confirmation](#confirming-the-identity) lasts (10) and an e-mailed code stays valid (10). |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth apps. A provider without both is disabled. See [Social login and passkeys](#social-login-and-passkeys). |
+| `SOCIAL_REDIRECT_URIS`, `SOCIAL_STATE_TTL` | Comma-separated callback URLs the OAuth flow may use, and minutes a started sign-in stays valid (10). |
+| `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME` | Passkey relying party: the frontend's domain (defaults to the host of `APP_URL`) and the name shown by the browser (`APP_NAME`). |
+| `WEBAUTHN_ORIGINS`, `WEBAUTHN_CHALLENGE_TTL` | Comma-separated frontend origins passkeys may sign from (defaults to `FRONTEND_URL`), and minutes a challenge stays valid (5). |
 | `APP_SUPPORTED_LOCALES` | Comma-separated languages the API answers in (default `en,tr`). See [Localization](#localization). |
 | `ORGANIZATION_SETTINGS_DEFAULT_*` | Default timezone, locale and currency of new organizations. |
 | `INVITATION_EXPIRE_DAYS` | Invitation validity in days. |

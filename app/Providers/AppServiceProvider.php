@@ -187,6 +187,21 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('verification', function (Request $request) {
             return Limit::perMinute(6)->by('verification:'.($request->user()?->id ?: $request->ip()));
         });
+
+        // Identity proofs (password, TOTP, e-mailed code) for sensitive actions.
+        RateLimiter::for('confirm', function (Request $request) {
+            return Limit::perMinute(10)->by('confirm:'.($request->user()?->id ?: $request->ip()));
+        });
+
+        // Social sign-in: starting a flow and exchanging its code.
+        RateLimiter::for('oauth', function (Request $request) {
+            return Limit::perMinute(20)->by('oauth:'.$request->ip());
+        });
+
+        // Sending a confirmation code by e-mail.
+        RateLimiter::for('confirm-email', function (Request $request) {
+            return Limit::perMinute(3)->by('confirm-email:'.($request->user()?->id ?: $request->ip()));
+        });
     }
 
     /**

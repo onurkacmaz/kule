@@ -2,6 +2,8 @@
 
 namespace Features\Auth\TwoFactorAuth\Infrastructure\Support;
 
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Random\RandomException;
 
 /**
@@ -33,6 +35,21 @@ class TwoFactor
         }
 
         return false;
+    }
+
+    /**
+     * Verify a code of the user's authenticator. A code may only be used once
+     * inside its validity window, so an intercepted code cannot be replayed.
+     */
+    public function verifyFreshCode(User $user, string $code): bool
+    {
+        $code = preg_replace('/\s+/', '', $code) ?? '';
+
+        if ($code === '' || ! $this->verifyOtp(secret: (string) $user->two_factor_secret, otp: $code)) {
+            return false;
+        }
+
+        return Cache::add('2fa-used:'.$user->id.':'.$code, true, now()->addMinutes(2));
     }
 
     public function generateOtp(string $secret, int $timeStep = 30, int $digits = 6, ?int $timestamp = null): string
