@@ -332,9 +332,9 @@ Signing in again with Google or GitHub does not confirm: the provider may skip i
 
 ## Localization
 
-The API answers in the language a client asks for with `Accept-Language`, among `APP_SUPPORTED_LOCALES` (English and Turkish by default), and says which one it used in `Content-Language`. That covers response messages, validation errors with readable field names, and errors raised by the framework. Other languages fall back to `APP_LOCALE`.
+The API answers in the language a client asks for with `Accept-Language`, among `APP_SUPPORTED_LOCALES` (English only by default; Turkish ships translated and is turned on with `en,tr`), and says which one it used in `Content-Language`. That covers response messages, validation errors with readable field names, and errors raised by the framework. Other languages fall back to `APP_LOCALE`.
 
-E-mails go out in the user's language: it is saved on the account at sign-up (`users.locale`), can be changed with `PUT /api/v1/auth/profile` (`locale`), and is used through Laravel's `HasLocalePreference`. Invitations are written in the inviter's language, since the invitee has no account yet.
+E-mails go out in the user's language: it is saved on the account at sign-up (`users.locale`), can be changed with `PUT /api/v1/auth/profile` (`locale`), and is used through Laravel's `HasLocalePreference`. Invitations are written in the inviter's language, since the invitee has no account yet. A saved language that is no longer in `APP_SUPPORTED_LOCALES` (a user's, an organization's or a status page's) is kept, but read as `APP_LOCALE`, so nothing goes out in a language that was turned off.
 
 Messages are written in English and looked up as keys:
 
@@ -581,7 +581,7 @@ Each contributor adds one section, named by its `section()` method. Names alread
 | `SOCIAL_REDIRECT_URIS`, `SOCIAL_STATE_TTL` | Comma-separated callback URLs the OAuth flow may use, and minutes a started sign-in stays valid (10). |
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME` | Passkey relying party: the frontend's domain (defaults to the host of `APP_URL`) and the name shown by the browser (`APP_NAME`). |
 | `WEBAUTHN_ORIGINS`, `WEBAUTHN_CHALLENGE_TTL` | Comma-separated frontend origins passkeys may sign from (defaults to `FRONTEND_URL`), and minutes a challenge stays valid (5). |
-| `APP_SUPPORTED_LOCALES` | Comma-separated languages the API answers in (default `en,tr`). See [Localization](#localization). |
+| `APP_SUPPORTED_LOCALES` | Comma-separated languages the API answers in (default `en`; `en,tr` turns Turkish on). See [Localization](#localization). |
 | `ORGANIZATION_SETTINGS_DEFAULT_*` | Default timezone, locale and currency of new organizations. |
 | `INVITATION_EXPIRE_DAYS` | Invitation validity in days. |
 | `SECURITY_ALLOW_PRIVATE_URLS` | Allows requests to private addresses (webhooks, `UrlGuard`). For local development only. `WEBHOOKS_ALLOW_PRIVATE_URLS` is its former name and still works. |

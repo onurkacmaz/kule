@@ -14,6 +14,7 @@ use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Features\Monitoring\Shared\Support\UptimeCalculator;
 use Features\StatusPage\Infrastructure\Eloquent\Models\StatusPage;
 use Illuminate\Support\Collection;
+use Infrastructure\Localization\Support\SupportedLocales;
 
 /**
  * Builds the public view of a status page. Only what visitors should see is
@@ -57,7 +58,7 @@ class PublicStatusPageBuilder
             'status' => $this->overallStatus($monitors, $underMaintenance->count()),
             'branding' => $this->branding($page, $limits, $preferences),
             'timezone' => $preferences->timezone(),
-            'language' => $page->language ?? $preferences->locale(),
+            'language' => SupportedLocales::orDefault($page->language ?? $preferences->locale()),
             'subscriptions_enabled' => $limits->hasFeature(MonitoringLimits::FEATURE_STATUS_PAGE_SUBSCRIBERS),
             'monitors' => $monitors->map(fn (Monitor $monitor) => [
                 'id' => $monitor->id,

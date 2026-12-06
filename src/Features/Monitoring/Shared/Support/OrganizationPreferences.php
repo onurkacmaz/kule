@@ -5,6 +5,7 @@ namespace Features\Monitoring\Shared\Support;
 use App\Models\Organization;
 use App\Models\OrganizationSetting;
 use Carbon\CarbonInterface;
+use Infrastructure\Localization\Support\SupportedLocales;
 
 /**
  * Reads the boilerplate's per-organization settings (timezone, formats,
@@ -33,11 +34,12 @@ final class OrganizationPreferences
 
     /**
      * The language of alerts that are not addressed to one person, such as
-     * chat messages.
+     * chat messages. A saved language the app no longer offers reads as the
+     * default.
      */
     public function locale(): string
     {
-        return (string) $this->settings['locale'];
+        return SupportedLocales::orDefault((string) $this->settings['locale']);
     }
 
     public function formatDateTime(CarbonInterface $moment): string

@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use Infrastructure\Localization\Support\SupportedLocales;
 use JsonException;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -95,11 +96,12 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     }
 
     /**
-     * The language of the e-mails sent to this user.
+     * The language of the e-mails sent to this user. A saved language the app
+     * no longer offers is passed over, so the e-mail goes out in the current one.
      */
     public function preferredLocale(): ?string
     {
-        return $this->locale;
+        return SupportedLocales::isSupported($this->locale) ? $this->locale : null;
     }
 
     /**

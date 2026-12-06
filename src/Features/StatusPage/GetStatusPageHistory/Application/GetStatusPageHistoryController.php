@@ -10,6 +10,7 @@ use Features\StatusPage\Shared\Support\PublicStatusPageBuilder;
 use Features\StatusPage\Shared\Support\StatusPageHistory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Infrastructure\Localization\Support\SupportedLocales;
 
 #[Group('Status Pages')]
 class GetStatusPageHistoryController
@@ -40,7 +41,7 @@ class GetStatusPageHistoryController
                 'title' => $page->title,
                 'slug' => $page->slug,
                 'timezone' => $preferences->timezone(),
-                'language' => $page->language ?? $preferences->locale(),
+                'language' => SupportedLocales::orDefault($page->language ?? $preferences->locale()),
                 'incidents' => $builder->publicIncidents($incidents->items(), $names),
             ],
             'meta' => [

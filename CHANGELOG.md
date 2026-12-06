@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- English only for now, like the web app: `APP_SUPPORTED_LOCALES` defaults to `en`. A language saved on a user, an organization or a status page that is no longer offered is kept, but e-mails, alerts, status pages and their feeds and subscriber updates use `APP_LOCALE` instead, so accounts saved as Turkish stop receiving Turkish e-mails. `en,tr` turns Turkish back on.
+
 ### Fixed
 - Sign-in hardening from the boilerplate: single-use challenges, OAuth states and e-mailed codes are taken atomically; five wrong TOTP codes stop TOTP counting as an identity proof for 15 minutes; link tickets no longer carry e-mail addresses or names; linking verifies only the provider's own address; a second account of an already linked provider is refused up front; taking over a never-verified account is one locked transaction; races, over-long passkey ids and identities of deleted accounts answer 422 instead of 500; and the sign-in methods migration can be rolled back.
 

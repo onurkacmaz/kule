@@ -14,6 +14,7 @@ use Features\StatusPage\Shared\Support\PublicStatusPageAccess;
 use Features\StatusPage\Shared\Support\StatusPageCache;
 use Features\StatusPage\Shared\Support\StatusPageHistory;
 use Illuminate\Support\Collection;
+use Infrastructure\Localization\Support\SupportedLocales;
 
 class GetStatusPageFeedHandler
 {
@@ -33,7 +34,7 @@ class GetStatusPageFeedHandler
     private function render(StatusPage $page): string
     {
         $organization = Organization::query()->findOrFail($page->organization_id);
-        $locale = $page->language ?? (new OrganizationPreferences($organization))->locale();
+        $locale = SupportedLocales::orDefault($page->language ?? (new OrganizationPreferences($organization))->locale());
         $siteUrl = $page->publicUrl();
         // Readers can only reach the public frontend, which serves the API under /api/backend. The API's own
         // route is only the address when there is no frontend, since it is reached on an internal host otherwise.

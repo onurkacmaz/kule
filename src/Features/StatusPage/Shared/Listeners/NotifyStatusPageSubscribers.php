@@ -19,6 +19,7 @@ use Features\StatusPage\Shared\Notifications\StatusPageUpdateMail;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
+use Infrastructure\Localization\Support\SupportedLocales;
 
 /**
  * Tells the confirmed subscribers of the public status pages showing the
@@ -116,7 +117,7 @@ class NotifyStatusPageSubscribers
             }
 
             $preferences = new OrganizationPreferences($organization);
-            $locale = $page->language ?? $preferences->locale();
+            $locale = SupportedLocales::orDefault($page->language ?? $preferences->locale());
             [$subject, $lines] = $message($locale, $preferences);
 
             StatusPageSubscriber::query()

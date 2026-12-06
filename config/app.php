@@ -96,7 +96,7 @@ return [
 
     'supported_locales' => array_values(array_filter(array_map(
         'trim',
-        explode(',', (string) env('APP_SUPPORTED_LOCALES', 'en,tr'))
+        explode(',', (string) env('APP_SUPPORTED_LOCALES', 'en'))
     ))),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
