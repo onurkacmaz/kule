@@ -1,6 +1,7 @@
 <?php
 
 use Features\Audit\Infrastructure\Middleware\AuditMiddleware;
+use Features\Auth\Shared\Infrastructure\Middleware\RequireIdentityConfirmation;
 use Features\Subscription\Infrastructure\Middleware\CheckResourceLimit;
 use Features\Subscription\Infrastructure\Middleware\PlanBasedRateLimitMiddleware;
 use Features\Subscription\Infrastructure\Middleware\RequireActiveSubscription;
@@ -49,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'security.check' => CheckSuspiciousActivity::class,
             'ip.whitelist' => IpWhitelist::class,
             'audit' => AuditMiddleware::class,
+            'identity.confirmed' => RequireIdentityConfirmation::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

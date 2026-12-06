@@ -61,6 +61,8 @@ class GdprDeleteHandler
             }
 
             $user->tokens()->delete();
+            $user->passkeys()->delete();
+            $user->socialIdentities()->delete();
             $user->roles()->detach();
             $user->organizations()->detach();
             $user->auditLogs()->update(['ip_address' => null, 'user_agent' => null]);
@@ -75,6 +77,7 @@ class GdprDeleteHandler
                 'email' => 'deleted-'.$user->id.'@deleted.invalid',
                 'password' => Str::random(64),
                 'email_verified_at' => null,
+                'email_first_verified_at' => null,
                 'remember_token' => null,
                 'two_factor_enabled' => false,
                 'two_factor_verified' => false,

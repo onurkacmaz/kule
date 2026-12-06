@@ -17,12 +17,16 @@ use Features\Acl\UpdatePermission\Providers\UpdatePermissionServiceProvider;
 use Features\Acl\UpdateRole\Providers\UpdateRoleServiceProvider;
 use Features\Audit\AuditServiceProvider;
 use Features\Auth\ChangePassword\Providers\ChangePasswordServiceProvider;
+use Features\Auth\ConfirmIdentity\Providers\ConfirmIdentityServiceProvider;
 use Features\Auth\EmailVerification\Providers\EmailVerificationServiceProvider;
 use Features\Auth\GetUser\Providers\GetUserServiceProvider;
 use Features\Auth\Login\Providers\LoginServiceProvider;
 use Features\Auth\Logout\Providers\LogoutServiceProvider;
+use Features\Auth\Passkeys\Providers\PasskeysServiceProvider;
 use Features\Auth\PasswordReset\Providers\PasswordResetServiceProvider;
 use Features\Auth\Register\Providers\RegisterServiceProvider;
+use Features\Auth\SignInMethods\Providers\SignInMethodsServiceProvider;
+use Features\Auth\SocialLogin\Providers\SocialLoginServiceProvider;
 use Features\Auth\TwoFactorAuth\Providers\TwoFactorAuthServiceProvider;
 use Features\Auth\UpdateProfile\Providers\UpdateProfileServiceProvider;
 use Features\Compliance\GdprCancelDeletion\Providers\GdprCancelDeletionServiceProvider;
@@ -64,6 +68,10 @@ return [
     LoginServiceProvider::class,
     RegisterServiceProvider::class,
     TwoFactorAuthServiceProvider::class,
+    ConfirmIdentityServiceProvider::class,
+    SocialLoginServiceProvider::class,
+    PasskeysServiceProvider::class,
+    SignInMethodsServiceProvider::class,
     GetUserServiceProvider::class,
     LogoutServiceProvider::class,
     PasswordResetServiceProvider::class,

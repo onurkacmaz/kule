@@ -11,7 +11,6 @@ use Features\Auth\Login\Exceptions\InvalidJWTException;
 use Features\Auth\TwoFactorAuth\Infrastructure\Support\TwoFactor;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
-use Illuminate\Support\Facades\Cache;
 use JsonException;
 use Throwable;
 
@@ -39,7 +38,7 @@ class TwoFactorLoginHandler
             return $this->completeLogin($user);
         }
 
-        if ($command->code === null || ! $this->hasValidCode($user, $command->code)) {
+        if ($command->code === null || ! $this->twoFactor->verifyFreshCode($user, $command->code)) {
             event(new TwoFactorAuthenticationFailed($user));
 
             throw new InvalidJWTException;
@@ -111,18 +110,5 @@ class TwoFactorLoginHandler
         }
 
         return null;
-    }
-
-    private function hasValidCode(User $user, string $code): bool
-    {
-        $code = preg_replace('/\s+/', '', $code) ?? '';
-
-        if ($code === '' || ! $this->twoFactor->verifyOtp(secret: (string) $user->two_factor_secret, otp: $code)) {
-            return false;
-        }
-
-        // A TOTP code may only be used once inside its validity window, so an
-        // intercepted code cannot be replayed.
-        return Cache::add('2fa-used:'.$user->id.':'.$code, true, now()->addMinutes(2));
     }
 }
