@@ -53,7 +53,7 @@ On a social callback, with the provider's e-mail address:
 
 **`email_first_verified_at` (agreed).** New nullable timestamp on `users`, set the first time the e-mail is verified (verification link, social sign-up, takeover) and never cleared by an e-mail change. The migration backfills it from `email_verified_at`.
 
-**Link confirmation (`link_required`)** (Claude's call, review it): accepted proofs are password, passkey, or a 6-digit code e-mailed to the account (control of the e-mail is already enough to reset the password, so it is no weaker). TOTP is not a proof on its own here. After the proof, §3 applies as for any sign-in: a passkey proof signs in directly; a password or e-mail-code proof on an account with TOTP continues to the 2FA challenge.
+**Link confirmation (`link_required`)** (Claude's call, review it): accepted proofs are password, passkey, or a 6-digit code e-mailed to the account, only while the account's current address is verified (after an e-mail change the code would reach whoever owns the new, unproven address; found in the final review). TOTP is not a proof on its own here. After the proof, §3 applies as for any sign-in: a passkey proof signs in directly; a password or e-mail-code proof on an account with TOTP continues to the 2FA challenge.
 
 Every link sends a "GitHub/Google was connected to your account" e-mail and writes an audit log entry. Linking is keyed on the provider's stable user id, never on the e-mail after the first link; an e-mail change at the provider does not move the identity.
 
