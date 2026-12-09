@@ -4,6 +4,7 @@ namespace Features\Monitoring\GetReportOverview\Application;
 
 use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Attributes\Group;
+use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Shared\Support\OrganizationPreferences;
 use Features\Monitoring\Shared\Support\Reports\ReportBuilder;
 use Features\Monitoring\Shared\Support\Reports\ReportExport;
@@ -23,7 +24,8 @@ class GetReportOverviewController
      * timezone, at most 366 days apart; by default the last 30 days. A range
      * reaching today ends now. With `compare` (on by default) the totals of
      * the same number of days right before come along. `tag` keeps the
-     * monitors with that tag. Days older than the plan's check retention have
+     * monitors with that tag; `monitor` narrows the report to one monitor
+     * (a deleted one included), and wins over `tag`. Days older than the plan's check retention have
      * no availability or response time figures.
      *
      * `format=csv` downloads one row per monitor; `format=pdf` the printed
@@ -35,6 +37,7 @@ class GetReportOverviewController
             'from' => ['sometimes', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'date_format:Y-m-d'],
             'tag' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'monitor' => ['sometimes', 'nullable', 'uuid'],
             'compare' => ['sometimes', 'boolean'],
             'format' => ['sometimes', 'in:json,csv,pdf'],
         ]);
@@ -54,7 +57,12 @@ class GetReportOverviewController
         }
 
         $tag = isset($data['tag']) && $data['tag'] !== '' ? mb_strtolower($data['tag']) : null;
-        $report = $builder->build($organization, $from, $to, $tag, (bool) ($data['compare'] ?? true));
+        $monitorId = $data['monitor'] ?? null;
+
+        // Another organization's monitor reads as missing.
+        abort_if($monitorId !== null && ! Monitor::query()->forOrganization($organization->id)->withTrashed()->whereKey($monitorId)->exists(), 404);
+
+        $report = $builder->build($organization, $from, $to, $monitorId === null ? $tag : null, (bool) ($data['compare'] ?? true), $monitorId);
         $format = $data['format'] ?? 'json';
 
         if ($format === 'csv') {

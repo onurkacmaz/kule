@@ -212,6 +212,50 @@ it('reports availability, incidents, error budgets and responders over a range',
         ->and($report['totals']['p95_ms'])->toBeGreaterThanOrEqual(200)->toBeLessThan(400);
 });
 
+it('narrows the report to one monitor', function (): void {
+    $this->travelTo('2026-09-30 12:00:00');
+    $api = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'API Gateway', 'slo_target' => 99.9, 'tags' => ['production'], 'created_at' => '2026-09-01']);
+    $docs = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Docs', 'tags' => ['production'], 'created_at' => '2026-09-01']);
+    ($this->check)($api, '2026-09-29 10:00:00', ['status' => CheckStatus::DOWN, 'status_code' => 503]);
+    ($this->check)($docs, '2026-09-29 10:00:00');
+    Incident::factory()->forMonitor($docs)->create(['started_at' => '2026-09-29 09:00:00', 'resolved_at' => '2026-09-29 09:30:00']);
+
+    $mine = MaintenanceWindow::factory()->create(['organization_id' => $this->organization->id, 'title' => 'Gateway upgrade', 'starts_at' => '2026-09-28 02:00:00', 'ends_at' => '2026-09-28 03:00:00']);
+    $mine->monitors()->attach($api->id);
+    $theirs = MaintenanceWindow::factory()->create(['organization_id' => $this->organization->id, 'title' => 'Docs move', 'starts_at' => '2026-09-28 04:00:00', 'ends_at' => '2026-09-28 05:00:00']);
+    $theirs->monitors()->attach($docs->id);
+
+    $this->artisan('monitors:rollup-checks')->assertSuccessful();
+    $query = "/api/v1/reports/overview?from=2026-09-28&to=2026-09-30&monitor={$api->id}";
+
+    // The tag would keep both monitors: the monitor wins.
+    ($this->api)()->getJson("{$query}&tag=production")
+        ->assertOk()
+        ->assertJsonPath('data.filters.monitor', ['id' => $api->id, 'name' => 'API Gateway'])
+        ->assertJsonPath('data.filters.tag', null)
+        ->assertJsonPath('data.totals.monitors', 1)
+        ->assertJsonPath('data.totals.uptime_percentage', 0)
+        ->assertJsonPath('data.totals.incidents', 0)
+        ->assertJsonPath('data.maintenance.0.title', 'Gateway upgrade')
+        ->assertJsonCount(1, 'data.maintenance')
+        ->assertJsonCount(1, 'data.error_budgets')
+        ->assertJsonCount(1, 'data.monitors');
+
+    ($this->api)()->get("{$query}&format=csv")
+        ->assertOk()
+        ->assertHeader('Content-Disposition', 'attachment; filename="report-api-gateway-2026-09-28-2026-09-30.csv"');
+
+    // A deleted monitor keeps its report.
+    $api->delete();
+    ($this->api)()->getJson($query)->assertOk()->assertJsonPath('data.filters.monitor.name', 'API Gateway');
+
+    // Another organization's monitor reads as missing.
+    [, $elsewhere] = MonitoringFixtures::organization('pro-monthly');
+    $foreign = Monitor::factory()->forOrganization($elsewhere)->create();
+    ($this->api)()->getJson("/api/v1/reports/overview?monitor={$foreign->id}")->assertNotFound();
+    ($this->api)()->getJson('/api/v1/reports/overview?monitor=not-a-uuid')->assertUnprocessable();
+});
+
 it('defaults to the last 30 days and validates the range', function (): void {
     $this->travelTo('2026-09-30 12:00:00');
 
@@ -259,6 +303,26 @@ it('prints the report to pdf through the browser runner', function (): void {
         && str_contains($request['html'], 'Availability report')
         && str_contains($request['html'], 'API')
         && ! str_contains($request['html'], '<script'));
+});
+
+it('prints one monitor\'s pdf without ranking monitors', function (): void {
+    $this->travelTo('2026-09-30 12:00:00');
+    $api = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'API', 'created_at' => '2026-09-01']);
+    $web = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Web app', 'created_at' => '2026-09-01']);
+    Incident::factory()->forMonitor($api)->create(['status' => IncidentStatus::RESOLVED, 'cause' => 'Unexpected HTTP status 503.', 'started_at' => '2026-09-29 10:00:00', 'resolved_at' => '2026-09-29 10:05:00']);
+    Incident::factory()->forMonitor($web)->create(['status' => IncidentStatus::RESOLVED, 'cause' => 'Unexpected HTTP status 500.', 'started_at' => '2026-09-29 11:00:00', 'resolved_at' => '2026-09-29 11:05:00']);
+
+    config(['monitoring.browser.url' => 'http://runner.test', 'monitoring.browser.token' => 'secret']);
+    Http::fake(['runner.test/pdf' => Http::response('%PDF-1.7 fake', 200, ['Content-Type' => 'application/pdf'])]);
+
+    ($this->api)()->get("/api/v1/reports/overview?format=pdf&monitor={$api->id}")->assertOk();
+
+    Http::assertSent(fn (Request $request) => str_contains($request['html'], '· API')
+        && str_contains($request['html'], 'Incidents by cause')
+        && ! str_contains($request['html'], 'Most incidents')
+        && ! str_contains($request['html'], '<h2>Monitors</h2>')
+        && ! str_contains($request['html'], 'Web app')
+        && ! str_contains($request['html'], ' monitors · '));
 });
 
 it('e-mails last month\'s report with its pdf on the first of the month', function (): void {

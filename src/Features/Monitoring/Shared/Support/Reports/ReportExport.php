@@ -3,6 +3,7 @@
 namespace Features\Monitoring\Shared\Support\Reports;
 
 use Features\Monitoring\Shared\Support\BrowserRunnerClient;
+use Illuminate\Support\Str;
 
 /**
  * A built report as CSV (one row per monitor) or as a printed PDF.
@@ -74,7 +75,10 @@ class ReportExport
 
     public function filename(array $report, string $extension): string
     {
-        return "report-{$report['range']['from']}-{$report['range']['to']}.{$extension}";
+        $monitor = $report['filters']['monitor'] ?? null;
+        $scope = $monitor === null ? '' : (Str::slug($monitor['name']) ?: 'monitor').'-';
+
+        return "report-{$scope}{$report['range']['from']}-{$report['range']['to']}.{$extension}";
     }
 
     /** Spreadsheet apps run a cell that starts with = + - @ as a formula: quote it. */
