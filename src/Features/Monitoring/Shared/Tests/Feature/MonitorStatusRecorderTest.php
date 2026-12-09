@@ -73,6 +73,8 @@ it('resets the failure count after a success', function (): void {
 });
 
 it('resolves the open incident when the monitor recovers', function (): void {
+    // A second ticking over between the two checks would make the duration 301.
+    $this->freezeSecond();
     $monitor = Monitor::factory()->up()->create(['failure_threshold' => 1]);
 
     $this->recorder->record($monitor, CheckResult::down('Timeout'));

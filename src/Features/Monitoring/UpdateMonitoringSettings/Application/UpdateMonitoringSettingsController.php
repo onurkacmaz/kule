@@ -16,14 +16,17 @@ class UpdateMonitoringSettingsController
      */
     public function __invoke(Request $request): JsonResponse
     {
-        $data = $request->validate(['weekly_report' => ['sometimes', 'boolean']]);
+        $data = $request->validate([
+            'weekly_report' => ['sometimes', 'boolean'],
+            'monthly_report' => ['sometimes', 'boolean'],
+        ]);
         $settings = MonitoringSetting::for(TenantContext::getOrganizationId());
         $settings->fill($data)->save();
 
         return response()->json([
             'status' => 'success',
             'message' => __('Monitoring settings updated successfully'),
-            'data' => ['weekly_report' => $settings->weekly_report],
+            'data' => ['weekly_report' => $settings->weekly_report, 'monthly_report' => $settings->monthly_report],
         ]);
     }
 }

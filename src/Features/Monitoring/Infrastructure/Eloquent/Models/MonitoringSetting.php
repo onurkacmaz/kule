@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property string $organization_id
  * @property bool $weekly_report
+ * @property bool $monthly_report
  */
 class MonitoringSetting extends Model
 {
@@ -16,13 +17,13 @@ class MonitoringSetting extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['organization_id', 'weekly_report'];
+    protected $fillable = ['organization_id', 'weekly_report', 'monthly_report'];
 
-    protected $attributes = ['weekly_report' => false];
+    protected $attributes = ['weekly_report' => false, 'monthly_report' => false];
 
     protected function casts(): array
     {
-        return ['weekly_report' => 'boolean'];
+        return ['weekly_report' => 'boolean', 'monthly_report' => 'boolean'];
     }
 
     public static function for(string $organizationId): self

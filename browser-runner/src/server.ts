@@ -2,11 +2,12 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { MAX_HTML_BYTES, renderPdf } from "./renderPdf.js";
 import { launchBrowser, MAX_STEPS, MAX_TOTAL_MS, runSteps, type RunResult, type Step } from "./runSteps.js";
 
 /**
- * The browser runner: one endpoint, POST /run, that Laravel's
- * BrowserRunnerClient calls. Chromium runs here, never inside the Laravel app.
+ * The browser runner: POST /run (a browser check) and POST /pdf (a report
+ * printed to PDF), both called by Laravel's BrowserRunnerClient. Chromium runs here, never inside the Laravel app.
  * The container publishes no port; only the Laravel network reaches it, with
  * the shared bearer token below.
  */
@@ -48,7 +49,7 @@ function send(response: http.ServerResponse, status: number, body: unknown): voi
   response.end(payload);
 }
 
-function readBody(request: http.IncomingMessage): Promise<string> {
+function readBody(request: http.IncomingMessage, limit = MAX_BODY_BYTES): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
@@ -56,7 +57,7 @@ function readBody(request: http.IncomingMessage): Promise<string> {
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
 
-      if (size > MAX_BODY_BYTES) {
+      if (size > limit) {
         reject(new Error("The request body is too large."));
         request.destroy();
         return;
@@ -78,13 +79,18 @@ const server = http.createServer((request, response) => {
         return;
       }
 
-      if (request.method !== "POST" || request.url !== "/run") {
+      if (request.method !== "POST" || (request.url !== "/run" && request.url !== "/pdf")) {
         send(response, 404, { error: "Not found." });
         return;
       }
 
       if (!authorized(request.headers.authorization)) {
         send(response, 401, { error: "Unauthorized." });
+        return;
+      }
+
+      if (request.url === "/pdf") {
+        await handlePdf(request, response);
         return;
       }
 
@@ -123,6 +129,32 @@ const server = http.createServer((request, response) => {
     }
   })();
 });
+
+async function handlePdf(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
+  let payload: { html?: unknown };
+
+  try {
+    payload = JSON.parse((await readBody(request, MAX_HTML_BYTES)) || "{}") as typeof payload;
+  } catch {
+    send(response, 400, { error: "The request body is not valid JSON or is too large." });
+    return;
+  }
+
+  if (typeof payload.html !== "string" || payload.html.trim() === "") {
+    send(response, 400, { error: "The html field must be a non-empty string." });
+    return;
+  }
+
+  try {
+    const pdf = await renderPdf(await getBrowser(), payload.html);
+
+    response.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": pdf.length });
+    response.end(pdf);
+  } catch (error) {
+    send(response, 500, { error: "The PDF could not be rendered." });
+    console.error(`PDF failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`Browser runner listening on ${HOST}:${PORT}`);

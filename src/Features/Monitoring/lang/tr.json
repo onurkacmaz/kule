@@ -145,5 +145,13 @@
     "Unknown monitor.": "Bilinmeyen monitör.",
     "[Flapping] :monitor": "[Dalgalanma] :monitor",
     "[Slower than usual] :monitor": "[Normalden yavaş] :monitor",
-    "[Stable] :monitor": "[Kararlı] :monitor"
+    "[Stable] :monitor": "[Kararlı] :monitor",
+    "The start of the range must be on or before its end.": "Aralığın başlangıcı bitişiyle aynı gün ya da ondan önce olmalı.",
+    "A report covers at most :days days.": "Bir rapor en fazla :days günü kapsar.",
+    "The report cannot be printed to PDF right now. Use your browser's print instead.": "Rapor şu anda PDF'e dönüştürülemiyor. Bunun yerine tarayıcınızın yazdır özelliğini kullanın.",
+    "Monthly uptime report for :month: :organization": ":month aylık çalışırlık raporu: :organization",
+    "Uptime: :uptime": "Çalışırlık: :uptime",
+    "Downtime: :downtime · mean time to recovery: :mttr": "Kesinti: :downtime · ortalama düzelme süresi: :mttr",
+    "The monitor table is attached as CSV.": "Monitör tablosu CSV olarak ekte.",
+    "The full report is attached as PDF, the monitor table as CSV.": "Raporun tamamı PDF, monitör tablosu CSV olarak ekte."
 }
