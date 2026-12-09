@@ -81,4 +81,29 @@ class BrowserRunnerClient
         return BrowserRunResult::fromPayload($payload)
             ?? BrowserRunResult::unreachable('The browser runner answered a malformed run result.');
     }
+
+    /**
+     * Prints a self-contained HTML document (no network: the runner loads
+     * nothing it references) to an A4 PDF. Null when the runner is not
+     * configured, cannot be reached or does not answer a PDF.
+     */
+    public function pdf(string $html): ?string
+    {
+        if (! self::available()) {
+            return null;
+        }
+
+        try {
+            $response = Http::withToken($this->token)
+                ->accept('application/pdf')
+                ->timeout(40)
+                ->post(rtrim($this->url, '/').'/pdf', ['html' => $html]);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $body = $response->body();
+
+        return $response->successful() && str_starts_with($body, '%PDF-') ? $body : null;
+    }
 }

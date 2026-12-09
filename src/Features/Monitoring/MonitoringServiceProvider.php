@@ -47,6 +47,7 @@ use Features\Monitoring\GetOnCallSchedule\Providers\GetOnCallScheduleServiceProv
 use Features\Monitoring\GetOnCallScheduleIcal\Providers\GetOnCallScheduleIcalServiceProvider;
 use Features\Monitoring\GetOnCallSchedules\Providers\GetOnCallSchedulesServiceProvider;
 use Features\Monitoring\GetPushConfig\Providers\GetPushConfigServiceProvider;
+use Features\Monitoring\GetReportOverview\Providers\GetReportOverviewServiceProvider;
 use Features\Monitoring\GetSlaReport\Providers\GetSlaReportServiceProvider;
 use Features\Monitoring\ImportMonitors\Providers\ImportMonitorsServiceProvider;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
@@ -68,6 +69,8 @@ use Features\Monitoring\Shared\Commands\EscalateIncidents;
 use Features\Monitoring\Shared\Commands\GenerateWebPushKeys;
 use Features\Monitoring\Shared\Commands\PruneMonitorChecks;
 use Features\Monitoring\Shared\Commands\ReviewSuppressedAlerts;
+use Features\Monitoring\Shared\Commands\RollupMonitorChecks;
+use Features\Monitoring\Shared\Commands\SendMonthlyReports;
 use Features\Monitoring\Shared\Commands\SendWeeklyReports;
 use Features\Monitoring\Shared\Compliance\MonitoringDataExporter;
 use Features\Monitoring\Shared\Enums\MonitorType;
@@ -142,6 +145,7 @@ class MonitoringServiceProvider extends ServiceProvider
         $this->app->register(BulkUpdateMonitorsServiceProvider::class);
         $this->app->register(ImportMonitorsServiceProvider::class);
         $this->app->register(GetSlaReportServiceProvider::class);
+        $this->app->register(GetReportOverviewServiceProvider::class);
         $this->app->register(GetMonitorsServiceProvider::class);
         $this->app->register(GetMonitorServiceProvider::class);
         $this->app->register(UpdateMonitorServiceProvider::class);
@@ -225,6 +229,8 @@ class MonitoringServiceProvider extends ServiceProvider
             $this->commands([
                 DispatchDueChecks::class,
                 PruneMonitorChecks::class,
+                RollupMonitorChecks::class,
+                SendMonthlyReports::class,
                 CheckExpirations::class,
                 EscalateIncidents::class,
                 SendWeeklyReports::class,
@@ -239,6 +245,8 @@ class MonitoringServiceProvider extends ServiceProvider
             $schedule->command('monitors:dispatch')->everyMinute()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:prune-checks')->daily()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:weekly-reports')->hourly()->withoutOverlapping()->onOneServer();
+            $schedule->command('monitors:rollup-checks')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+            $schedule->command('monitors:monthly-reports')->hourly()->withoutOverlapping()->onOneServer();
             $schedule->command('incidents:escalate')->everyMinute()->withoutOverlapping()->onOneServer();
             $schedule->command('monitors:detect-slowdowns')->hourly()->withoutOverlapping()->onOneServer();
             $schedule->command('incidents:review-suppressed')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
