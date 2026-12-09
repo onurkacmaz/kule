@@ -198,7 +198,8 @@ class ReportBuilder
         return $monitors->whereNotNull('slo_target')->map(function (Monitor $monitor) use ($period, $incidentsByMonitor) {
             $target = (float) $monitor->slo_target;
             $incidents = collect($incidentsByMonitor[$monitor->id] ?? []);
-            $allowed = (int) round(count($period->dates) * 86400 * (100 - $target) / 100);
+            // The elapsed range, as `met` reads it: a range reaching today stops at now.
+            $allowed = (int) round($period->seconds() * (100 - $target) / 100);
             $spent = 0;
             $burn = [];
 

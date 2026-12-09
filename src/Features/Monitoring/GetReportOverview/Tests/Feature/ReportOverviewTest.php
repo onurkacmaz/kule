@@ -6,6 +6,7 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\MaintenanceWindow;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\MonitorCheck;
 use Features\Monitoring\Infrastructure\Eloquent\Models\MonitorDailyStat;
+use Features\Monitoring\Shared\Commands\RollupMonitorChecks;
 use Features\Monitoring\Shared\Enums\CheckStatus;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Notifications\MonthlyReportNotification;
@@ -14,6 +15,7 @@ use Features\Monitoring\Shared\Support\Reports\ResponseHistogram;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -95,6 +97,32 @@ it('rolls checks up per day and region, backfilling on the first run', function 
         ->and(MonitorDailyStat::query()->withoutOrganization()->where('date', '2026-09-29')->count())->toBe(2);
 });
 
+it('catches up on the days a stopped scheduler missed', function (): void {
+    $this->travelTo('2026-09-30 12:00:00');
+    $monitor = Monitor::factory()->forOrganization($this->organization)->create();
+    ($this->check)($monitor, '2026-09-30 09:00:00');
+    $this->artisan('monitors:rollup-checks')->assertSuccessful();
+
+    // Five days without a run, while checks kept coming in.
+    $this->travelTo('2026-10-05 12:00:00');
+    foreach (['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05'] as $day) {
+        ($this->check)($monitor, "{$day} 09:00:00");
+    }
+    $this->artisan('monitors:rollup-checks')->assertSuccessful();
+
+    expect(MonitorDailyStat::query()->withoutOrganization()->whereBetween('date', ['2026-10-01', '2026-10-05'])->count())->toBe(5);
+
+    // Without the record of the last run, it goes back to the latest day rolled up.
+    Cache::forget(RollupMonitorChecks::LAST_RUN_KEY);
+    $this->travelTo('2026-10-08 12:00:00');
+    foreach (['2026-10-06', '2026-10-07'] as $day) {
+        ($this->check)($monitor, "{$day} 09:00:00");
+    }
+    $this->artisan('monitors:rollup-checks')->assertSuccessful();
+
+    expect(MonitorDailyStat::query()->withoutOrganization()->whereIn('date', ['2026-10-06', '2026-10-07'])->count())->toBe(2);
+});
+
 it('never recomputes days older than the retention', function (): void {
     $this->travelTo('2026-09-30 12:00:00');
     $monitor = Monitor::factory()->forOrganization($this->organization)->create();
@@ -166,11 +194,12 @@ it('reports availability, incidents, error budgets and responders over a range',
         ->assertJsonPath('data.noisiest.0.name', 'API')
         ->assertJsonPath('data.responders.0.name', $this->owner->name)
         ->assertJsonPath('data.responders.0.after_hours', 0)
-        ->assertJsonPath('data.error_budgets.0.allowed_seconds', 259)
-        ->assertJsonPath('data.error_budgets.0.remaining_seconds', -341)
+        // 0.1% of the two and a half days elapsed by noon on the 30th, not of three full days.
+        ->assertJsonPath('data.error_budgets.0.allowed_seconds', 216)
+        ->assertJsonPath('data.error_budgets.0.remaining_seconds', -384)
         ->assertJsonPath('data.error_budgets.0.met', false)
-        ->assertJsonPath('data.error_budgets.0.burn.0.remaining_seconds', 259)
-        ->assertJsonPath('data.error_budgets.0.burn.1.remaining_seconds', -341)
+        ->assertJsonPath('data.error_budgets.0.burn.0.remaining_seconds', 216)
+        ->assertJsonPath('data.error_budgets.0.burn.1.remaining_seconds', -384)
         ->assertJsonPath('data.monitors.0.daily', [null, 75, null])
         ->assertJsonPath('data.monitors.0.slo_met', false)
         ->assertJsonCount(1, 'data.monitors')
