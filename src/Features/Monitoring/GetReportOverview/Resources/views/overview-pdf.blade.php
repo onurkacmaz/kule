@@ -3,6 +3,8 @@
 
     $totals = $report['totals'];
     $previous = $report['previous_totals'];
+    // One monitor's report: no ranking of monitors and no one-row monitor table.
+    $single = ($report['filters']['monitor'] ?? null) !== null;
     $targets = collect($report['monitors'])->pluck('slo_target')->filter()->unique()->values();
     $causeLabels = [
         'timeout' => 'Timeout', 'dns' => 'DNS', 'tls' => 'TLS / certificate', 'connection' => 'Connection',
@@ -61,7 +63,7 @@
 <header>
     <div>
         <h1>Availability report</h1>
-        <div class="muted">{{ $organization }}@if ($report['filters']['tag']) · tag “{{ $report['filters']['tag'] }}”@endif</div>
+        <div class="muted">{{ $organization }}@if ($report['filters']['monitor'] ?? null) · {{ $report['filters']['monitor']['name'] }}@elseif ($report['filters']['tag']) · tag “{{ $report['filters']['tag'] }}”@endif</div>
     </div>
     <div class="muted">{{ $report['range']['from'] }} to {{ $report['range']['to'] }} · {{ $report['range']['timezone'] }}</div>
 </header>
@@ -72,7 +74,7 @@
     <div class="kpi"><div class="label">Downtime</div><div class="value">{{ C::duration($totals['downtime_seconds']) }}</div><div class="delta">{{ $previous ? $delta($totals['downtime_seconds'], $previous['downtime_seconds'], 'duration') : '' }}</div></div>
     <div class="kpi"><div class="label">Mean time to acknowledge</div><div class="value">{{ C::duration($totals['mtta_seconds']) }}</div><div class="delta">{{ $delta($totals['mtta_seconds'], $previous['mtta_seconds'] ?? null, 'duration') }}</div></div>
     <div class="kpi"><div class="label">Mean time to recovery</div><div class="value">{{ C::duration($totals['mttr_seconds']) }}</div><div class="delta">{{ $delta($totals['mttr_seconds'], $previous['mttr_seconds'] ?? null, 'duration') }}</div></div>
-    <div class="kpi"><div class="label">p95 response time</div><div class="value">{{ C::ms($totals['p95_ms']) }}</div><div class="delta">{{ $totals['monitors'] }} monitors · {{ number_format($totals['checks']) }} checks</div></div>
+    <div class="kpi"><div class="label">p95 response time</div><div class="value">{{ C::ms($totals['p95_ms']) }}</div><div class="delta">@unless ($single){{ $totals['monitors'] }} monitors · @endunless{{ number_format($totals['checks']) }} checks</div></div>
 </section>
 
 @php($chart = $charts->uptime($report['daily'], $targets->count() === 1 ? (float) $targets->first() : null))
@@ -101,7 +103,19 @@
     </table>
 @endif
 
-@if ($report['causes'] !== [] || $report['noisiest'] !== [])
+@if ($single)
+    @if ($report['causes'] !== [])
+        <h2>Incidents by cause</h2>
+        <table>
+            @foreach ($report['causes'] as $cause)
+                <tr>
+                    <td style="width: 30%">{{ $causeLabels[$cause['category']] ?? $cause['category'] }}</td>
+                    <td><div class="bar"><span class="track"><span class="fill" style="width: {{ round($cause['incidents'] / $maxCause * 100, 1) }}%"></span></span><span>{{ $cause['incidents'] }}</span></div></td>
+                </tr>
+            @endforeach
+        </table>
+    @endif
+@elseif ($report['causes'] !== [] || $report['noisiest'] !== [])
     <div class="two">
         <section>
             <h2>Incidents by cause</h2>
@@ -125,6 +139,9 @@
     </div>
 @endif
 
+@if ($single)
+<div class="note">Response times are read from per-day histograms and are accurate to their bucket.</div>
+@else
 <h2>Monitors</h2>
 <table>
     <thead><tr><th>Monitor</th><th>Daily</th><th class="num">Uptime</th><th class="num">Incidents</th><th class="num">Downtime</th><th class="num">MTTR</th><th class="num">p95</th><th class="num">SLO</th></tr></thead>
@@ -150,5 +167,6 @@
     </tbody>
 </table>
 <div class="note">Daily cells: green is 99.9% or more, light green 98% or more, amber 95% or more, red below 95%, grey had no checks. Response times are read from per-day histograms and are accurate to their bucket.</div>
+@endif
 </body>
 </html>

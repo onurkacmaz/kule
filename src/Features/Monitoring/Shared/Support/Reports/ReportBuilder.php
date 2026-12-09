@@ -34,7 +34,7 @@ class ReportBuilder
     /**
      * @return array<string, mixed>
      */
-    public function build(Organization $organization, CarbonImmutable $from, CarbonImmutable $to, ?string $tag = null, bool $compare = true): array
+    public function build(Organization $organization, CarbonImmutable $from, CarbonImmutable $to, ?string $tag = null, bool $compare = true, ?string $monitorId = null): array
     {
         $timezone = (new OrganizationPreferences($organization))->timezone();
         $retention = (new MonitoringLimits($organization))->checkRetentionDaysToKeep();
@@ -53,7 +53,11 @@ class ReportBuilder
             ->get();
 
         $tags = $allMonitors->whereNull('deleted_at')->flatMap(fn (Monitor $monitor) => $monitor->tags ?? [])->unique()->sort()->values()->all();
-        $monitors = $tag === null ? $allMonitors : $allMonitors->filter(fn (Monitor $monitor) => in_array($tag, $monitor->tags ?? [], true))->values();
+        $monitors = match (true) {
+            $monitorId !== null => $allMonitors->where('id', $monitorId)->values(),
+            $tag !== null => $allMonitors->filter(fn (Monitor $monitor) => in_array($tag, $monitor->tags ?? [], true))->values(),
+            default => $allMonitors,
+        };
         $ids = $monitors->pluck('id')->all();
 
         /** @var Collection<int, MonitorDailyStat> $stats */
@@ -88,7 +92,11 @@ class ReportBuilder
                 'data_from' => $ids === [] ? null : MonitorDailyStat::query()->forOrganization($organization->id)->whereIn('monitor_id', $ids)->min('date'),
             ],
             'previous' => $previous === null ? null : ['from' => $previous->firstDate(), 'to' => $previous->lastDate()],
-            'filters' => ['tag' => $tag, 'tags' => $tags],
+            'filters' => [
+                'tag' => $tag,
+                'tags' => $tags,
+                'monitor' => $monitorId === null ? null : $this->monitorFilter($organization, $monitorId),
+            ],
             'totals' => $this->totals($monitors->count(), $current, $statsByDate, $incidents),
             'previous_totals' => $previous === null ? null : $this->totals(
                 $allMonitors->filter(fn (Monitor $monitor) => in_array($monitor->id, $ids, true) && $monitor->created_at->lessThan($previous->end))->count(),
@@ -97,7 +105,7 @@ class ReportBuilder
                 $incidents,
             ),
             'daily' => $this->daily($current, $statsByDate, $incidents),
-            'maintenance' => $this->maintenance($organization, $current),
+            'maintenance' => $this->maintenance($organization, $current, $monitorId),
             'error_budgets' => $this->errorBudgets($monitors, $current, $incidentsByMonitor),
             'heatmap' => $this->heatmap($startedNow, $timezone),
             'causes' => $this->causes($startedNow),
@@ -167,10 +175,12 @@ class ReportBuilder
     /**
      * @return list<array{id: string, title: string, starts_at: string, ends_at: string}>
      */
-    private function maintenance(Organization $organization, Period $period): array
+    private function maintenance(Organization $organization, Period $period, ?string $monitorId): array
     {
         return MaintenanceWindow::query()
             ->forOrganization($organization->id)
+            // A monitor's report shows only the windows that covered it.
+            ->when($monitorId !== null, fn ($query) => $query->whereHas('monitors', fn ($monitors) => $monitors->whereKey($monitorId)))
             ->where('starts_at', '<', $period->end)
             ->where('ends_at', '>', $period->start)
             ->orderBy('starts_at')
@@ -183,6 +193,18 @@ class ReportBuilder
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * The monitor a report is narrowed to, even when it was deleted or created after the range.
+     *
+     * @return array{id: string, name: string}
+     */
+    private function monitorFilter(Organization $organization, string $monitorId): array
+    {
+        $monitor = Monitor::query()->forOrganization($organization->id)->withTrashed()->findOrFail($monitorId, ['id', 'name']);
+
+        return ['id' => $monitor->id, 'name' => $monitor->name];
     }
 
     /**
