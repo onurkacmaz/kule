@@ -44,15 +44,14 @@ class ReportBuilder
         $previous = $compare ? $current->previous() : null;
         $loadFrom = $previous ?? $current;
 
+        // A deleted monitor leaves the report entirely, its past figures included.
         $allMonitors = Monitor::query()
             ->forOrganization($organization->id)
-            ->withTrashed()
             ->where('created_at', '<', $current->end)
-            ->where(fn ($query) => $query->whereNull('deleted_at')->orWhere('deleted_at', '>=', $loadFrom->start))
             ->orderBy('name')
             ->get();
 
-        $tags = $allMonitors->whereNull('deleted_at')->flatMap(fn (Monitor $monitor) => $monitor->tags ?? [])->unique()->sort()->values()->all();
+        $tags = $allMonitors->flatMap(fn (Monitor $monitor) => $monitor->tags ?? [])->unique()->sort()->values()->all();
         $monitors = match (true) {
             $monitorId !== null => $allMonitors->where('id', $monitorId)->values(),
             $tag !== null => $allMonitors->filter(fn (Monitor $monitor) => in_array($tag, $monitor->tags ?? [], true))->values(),
@@ -217,8 +216,7 @@ class ReportBuilder
      */
     private function errorBudgets(Collection $monitors, Period $period, Collection $incidentsByMonitor): array
     {
-        // A deleted monitor's budget is nothing left to act on, and its page is gone.
-        return $monitors->whereNull('deleted_at')->whereNotNull('slo_target')->map(function (Monitor $monitor) use ($period, $incidentsByMonitor) {
+        return $monitors->whereNotNull('slo_target')->map(function (Monitor $monitor) use ($period, $incidentsByMonitor) {
             $target = (float) $monitor->slo_target;
             $incidents = collect($incidentsByMonitor[$monitor->id] ?? []);
             // The elapsed range, as `met` reads it: a range reaching today stops at now.
@@ -279,7 +277,7 @@ class ReportBuilder
     }
 
     /**
-     * The monitors with the most incidents, then the most downtime, deleted ones left out.
+     * The monitors with the most incidents, then the most downtime.
      *
      * @param  Collection<int, Monitor>  $monitors
      * @param  Collection<string, Collection<int, Incident>>  $incidentsByMonitor
@@ -287,9 +285,7 @@ class ReportBuilder
      */
     private function noisiest(Collection $monitors, Period $period, Collection $incidentsByMonitor): array
     {
-        // Each row links to its monitor: a deleted one stays in the totals, not here.
         return $monitors
-            ->whereNull('deleted_at')
             ->map(function (Monitor $monitor) use ($period, $incidentsByMonitor) {
                 $incidents = collect($incidentsByMonitor[$monitor->id] ?? []);
 
@@ -384,7 +380,6 @@ class ReportBuilder
                 'monitor_id' => $monitor->id,
                 'name' => $monitor->name,
                 'target' => $monitor->target(),
-                'deleted' => $monitor->deleted_at !== null,
                 'uptime_percentage' => self::uptime((int) $stats->sum('up_checks'), (int) $stats->sum('down_checks')),
                 'checks' => (int) $stats->sum('checks'),
                 'failed_checks' => (int) $stats->sum('down_checks'),

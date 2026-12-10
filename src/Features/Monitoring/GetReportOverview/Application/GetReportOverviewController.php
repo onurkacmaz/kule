@@ -25,7 +25,7 @@ class GetReportOverviewController
      * reaching today ends now. With `compare` (on by default) the totals of
      * the same number of days right before come along. `tag` keeps the
      * monitors with that tag; `monitor` narrows the report to one monitor
-     * (a deleted one included), and wins over `tag`. Days older than the plan's check retention have
+     * and wins over `tag`. Deleted monitors are left out of every figure. Days older than the plan's check retention have
      * no availability or response time figures.
      *
      * `format=csv` downloads one row per monitor; `format=pdf` the printed
