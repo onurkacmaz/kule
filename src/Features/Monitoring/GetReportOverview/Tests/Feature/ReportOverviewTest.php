@@ -256,6 +256,29 @@ it('narrows the report to one monitor', function (): void {
     ($this->api)()->getJson('/api/v1/reports/overview?monitor=not-a-uuid')->assertUnprocessable();
 });
 
+it('keeps a deleted monitor in the totals and the table, but not in the lists that link to it', function (): void {
+    $this->travelTo('2026-09-30 12:00:00');
+    $kept = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Kept', 'slo_target' => 99.9, 'created_at' => '2026-09-01']);
+    $gone = Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Gone', 'slo_target' => 99.9, 'created_at' => '2026-09-01']);
+
+    foreach ([$kept, $gone] as $monitor) {
+        Incident::factory()->forMonitor($monitor)->create([
+            'status' => IncidentStatus::RESOLVED, 'started_at' => '2026-09-29 10:00:00', 'resolved_at' => '2026-09-29 10:10:00',
+        ]);
+    }
+    $gone->delete();
+
+    ($this->api)()->getJson('/api/v1/reports/overview?from=2026-09-28&to=2026-09-30')
+        ->assertOk()
+        // History stays whole: its outage happened.
+        ->assertJsonPath('data.totals.incidents', 2)
+        ->assertJsonPath('data.monitors.0.name', 'Gone')
+        ->assertJsonPath('data.monitors.0.deleted', true)
+        // Lists that send someone to a monitor leave out the one that is gone.
+        ->assertJsonPath('data.noisiest.*.name', ['Kept'])
+        ->assertJsonPath('data.error_budgets.*.name', ['Kept']);
+});
+
 it('defaults to the last 30 days and validates the range', function (): void {
     $this->travelTo('2026-09-30 12:00:00');
 

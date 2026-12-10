@@ -217,7 +217,8 @@ class ReportBuilder
      */
     private function errorBudgets(Collection $monitors, Period $period, Collection $incidentsByMonitor): array
     {
-        return $monitors->whereNotNull('slo_target')->map(function (Monitor $monitor) use ($period, $incidentsByMonitor) {
+        // A deleted monitor's budget is nothing left to act on, and its page is gone.
+        return $monitors->whereNull('deleted_at')->whereNotNull('slo_target')->map(function (Monitor $monitor) use ($period, $incidentsByMonitor) {
             $target = (float) $monitor->slo_target;
             $incidents = collect($incidentsByMonitor[$monitor->id] ?? []);
             // The elapsed range, as `met` reads it: a range reaching today stops at now.
@@ -278,7 +279,7 @@ class ReportBuilder
     }
 
     /**
-     * The monitors with the most incidents, then the most downtime.
+     * The monitors with the most incidents, then the most downtime, deleted ones left out.
      *
      * @param  Collection<int, Monitor>  $monitors
      * @param  Collection<string, Collection<int, Incident>>  $incidentsByMonitor
@@ -286,7 +287,9 @@ class ReportBuilder
      */
     private function noisiest(Collection $monitors, Period $period, Collection $incidentsByMonitor): array
     {
+        // Each row links to its monitor: a deleted one stays in the totals, not here.
         return $monitors
+            ->whereNull('deleted_at')
             ->map(function (Monitor $monitor) use ($period, $incidentsByMonitor) {
                 $incidents = collect($incidentsByMonitor[$monitor->id] ?? []);
 
