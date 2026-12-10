@@ -23,9 +23,12 @@ class GetMonitorsHandler
             ->when($command->paused !== null, fn ($query) => $query->where('is_paused', $command->paused))
             ->when($command->tag, fn ($query, string $tag) => $query->whereJsonContains('tags', Monitor::normalizeTag($tag)))
             ->when($command->expiringWithin, function ($query, int $days) {
-                $until = now()->addDays($days);
+                // days_left rounds down, so "within N days" runs until N + 1 whole days from now.
+                $until = now()->addDays($days + 1);
 
-                $query->where(fn ($query) => $query->where('certificate_expires_at', '<=', $until)->orWhere('domain_expires_at', '<=', $until));
+                $query->where(fn ($query) => $query->where('certificate_expires_at', '<', $until)->orWhere('domain_expires_at', '<', $until))
+                    // Soonest first, so the first page holds the most urgent. A CASE, not LEAST: SQLite's MIN() returns NULL when either is.
+                    ->orderByRaw('CASE WHEN domain_expires_at IS NULL OR certificate_expires_at < domain_expires_at THEN certificate_expires_at ELSE domain_expires_at END');
             })
             ->orderBy('name')
             ->paginate(
