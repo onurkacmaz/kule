@@ -45,6 +45,23 @@ it('filters monitors', function (): void {
     ($this->api)()->getJson('/api/v1/monitors?status=broken')->assertUnprocessable()->assertJsonValidationErrors('status');
 });
 
+it('lists the monitors whose certificate or domain expires within the given days, the expired included', function (): void {
+    $this->travelTo('2026-12-10 12:00:00');
+    $create = fn (string $name, array $attributes) => Monitor::factory()->forOrganization($this->organization)->create(['name' => $name, ...$attributes]);
+    $create('Certificate soon', ['certificate_expires_at' => now()->addDays(10)]);
+    $create('Domain soon', ['domain_expires_at' => now()->addDays(40)]);
+    $create('Expired', ['certificate_expires_at' => now()->subDays(2)]);
+    $create('Far off', ['certificate_expires_at' => now()->addDays(200), 'domain_expires_at' => now()->addDays(300)]);
+    $create('Never checked', []);
+    Monitor::factory()->create(['name' => 'Someone else', 'certificate_expires_at' => now()->addDay()]);
+
+    expect(($this->api)()->getJson('/api/v1/monitors?expiring_within=30')->json('data.*.name'))->toBe(['Certificate soon', 'Expired'])
+        ->and(($this->api)()->getJson('/api/v1/monitors?expiring_within=120')->json('data.*.name'))->toBe(['Certificate soon', 'Domain soon', 'Expired']);
+
+    ($this->api)()->getJson('/api/v1/monitors?expiring_within=0')->assertUnprocessable()->assertJsonValidationErrors('expiring_within');
+    ($this->api)()->getJson('/api/v1/monitors?expiring_within=121')->assertUnprocessable()->assertJsonValidationErrors('expiring_within');
+});
+
 it('paginates', function (): void {
     Monitor::factory()->count(3)->forOrganization($this->organization)->create();
 

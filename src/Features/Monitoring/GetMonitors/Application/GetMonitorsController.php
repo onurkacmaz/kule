@@ -18,8 +18,9 @@ class GetMonitorsController
     /**
      * List the organization's monitors.
      *
-     * Supports `search` (name or URL), `status`, `type`, `paused`, `page` and
-     * `per_page` (max 100). With `include=uptime`, each monitor carries its
+     * Supports `search` (name or URL), `status`, `type`, `paused`, `tag`,
+     * `expiring_within` (days, 1–120: the TLS certificate or domain expires
+     * within them or has expired), `page` and `per_page` (max 100). With `include=uptime`, each monitor carries its
      * availability over the last 30 days, per day in the organization's
      * timezone, computed for the whole page at once.
      */
@@ -34,6 +35,7 @@ class GetMonitorsController
                 type: $request->validated('type'),
                 paused: $request->has('paused') ? $request->boolean('paused') : null,
                 tag: $request->validated('tag'),
+                expiringWithin: $request->has('expiring_within') ? (int) $request->validated('expiring_within') : null,
                 page: Pagination::page($request),
                 perPage: Pagination::perPage($request),
             )

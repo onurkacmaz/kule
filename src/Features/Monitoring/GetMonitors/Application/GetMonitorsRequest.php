@@ -26,6 +26,8 @@ class GetMonitorsRequest extends FormRequest
             'type' => ['sometimes', Rule::enum(MonitorType::class)],
             'paused' => ['sometimes', 'boolean'],
             'tag' => ['sometimes', 'string', 'max:30'],
+            // Certificate or domain expiring within this many days, or expired; 120 is the longest alert window.
+            'expiring_within' => ['sometimes', 'integer', 'between:1,120'],
             // Comma-separated extras; "uptime" adds the last 30 days per monitor.
             'include' => ['sometimes', 'string', 'in:uptime'],
         ];

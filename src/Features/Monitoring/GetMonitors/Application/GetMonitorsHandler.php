@@ -22,6 +22,11 @@ class GetMonitorsHandler
             ->when($command->type, fn ($query, string $type) => $query->where('type', $type))
             ->when($command->paused !== null, fn ($query) => $query->where('is_paused', $command->paused))
             ->when($command->tag, fn ($query, string $tag) => $query->whereJsonContains('tags', Monitor::normalizeTag($tag)))
+            ->when($command->expiringWithin, function ($query, int $days) {
+                $until = now()->addDays($days);
+
+                $query->where(fn ($query) => $query->where('certificate_expires_at', '<=', $until)->orWhere('domain_expires_at', '<=', $until));
+            })
             ->orderBy('name')
             ->paginate(
                 perPage: $command->perPage,
