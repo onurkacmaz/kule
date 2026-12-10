@@ -45,6 +45,42 @@ it('filters monitors', function (): void {
     ($this->api)()->getJson('/api/v1/monitors?status=broken')->assertUnprocessable()->assertJsonValidationErrors('status');
 });
 
+it('lists the monitors whose certificate or domain expires within the given days, the expired included', function (): void {
+    $this->travelTo('2026-12-10 12:00:00');
+    $create = fn (string $name, array $attributes) => Monitor::factory()->forOrganization($this->organization)->create(['name' => $name, ...$attributes]);
+    $create('Certificate soon', ['certificate_expires_at' => now()->addDays(10)]);
+    $create('Domain soon', ['domain_expires_at' => now()->addDays(40)]);
+    $create('Expired', ['certificate_expires_at' => now()->subDays(2)]);
+    $create('Far off', ['certificate_expires_at' => now()->addDays(200), 'domain_expires_at' => now()->addDays(300)]);
+    $create('Never checked', []);
+    Monitor::factory()->create(['name' => 'Someone else', 'certificate_expires_at' => now()->addDay()]);
+
+    expect(($this->api)()->getJson('/api/v1/monitors?expiring_within=30')->json('data.*.name'))->toBe(['Expired', 'Certificate soon'])
+        ->and(($this->api)()->getJson('/api/v1/monitors?expiring_within=120')->json('data.*.name'))->toBe(['Expired', 'Certificate soon', 'Domain soon']);
+
+    // Whole days, as days_left counts them: 30 days and 12 hours is "30 days left", 31 days is not.
+    $create('Thirty and a half', ['certificate_expires_at' => now()->addDays(30)->addHours(12)]);
+    $create('Thirty-one', ['certificate_expires_at' => now()->addDays(31)]);
+    expect(($this->api)()->getJson('/api/v1/monitors?expiring_within=30')->json('data.*.name'))->toContain('Thirty and a half')->not->toContain('Thirty-one');
+
+    ($this->api)()->getJson('/api/v1/monitors?expiring_within=0')->assertUnprocessable()->assertJsonValidationErrors('expiring_within');
+    ($this->api)()->getJson('/api/v1/monitors?expiring_within=121')->assertUnprocessable()->assertJsonValidationErrors('expiring_within');
+});
+
+it('lists the soonest expiry first when filtering by expiry, so the first page holds the most urgent', function (): void {
+    $this->travelTo('2026-12-10 12:00:00');
+    $create = fn (string $name, array $attributes) => Monitor::factory()->forOrganization($this->organization)->create(['name' => $name, ...$attributes]);
+    $create('A later', ['certificate_expires_at' => now()->addDays(50)]);
+    $create('B domain first', ['certificate_expires_at' => now()->addDays(90), 'domain_expires_at' => now()->addDays(5)]);
+    $create('C expired', ['domain_expires_at' => now()->subDay()]);
+    $create('D middle', ['certificate_expires_at' => now()->addDays(20), 'domain_expires_at' => null]);
+
+    expect(($this->api)()->getJson('/api/v1/monitors?expiring_within=120')->json('data.*.name'))
+        ->toBe(['C expired', 'B domain first', 'D middle', 'A later'])
+        ->and(($this->api)()->getJson('/api/v1/monitors?expiring_within=120&per_page=2')->json('data.*.name'))
+        ->toBe(['C expired', 'B domain first']);
+});
+
 it('paginates', function (): void {
     Monitor::factory()->count(3)->forOrganization($this->organization)->create();
 

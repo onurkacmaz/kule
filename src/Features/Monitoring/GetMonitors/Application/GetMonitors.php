@@ -13,6 +13,7 @@ class GetMonitors
         public ?string $type,
         public ?bool $paused,
         public ?string $tag,
+        public ?int $expiringWithin,
         public int $page,
         public int $perPage,
     ) {}
