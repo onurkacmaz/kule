@@ -54,4 +54,11 @@ return [
         'api_version' => env('POLAR_API_VERSION', '2026-10'),
     ],
 
+    // Kule monitors itself: the scheduler queues a job every minute and the
+    // job pings this heartbeat URL, so a stopped scheduler or a stuck queue
+    // worker shows up as a missed heartbeat. Unset: nothing is scheduled.
+    'self_monitoring' => [
+        'heartbeat_url' => env('KULE_SELF_HEARTBEAT_URL'),
+    ],
+
 ];

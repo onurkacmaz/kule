@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Schedule;
+use Infrastructure\Health\PingSelfHeartbeat;
 
 // Schedule trial ending notifications
 Schedule::command('subscriptions:trial-ending')->daily()->withoutOverlapping()->onOneServer();
@@ -13,3 +14,8 @@ Schedule::command('gdpr:process-deletions')->daily()->withoutOverlapping()->onOn
 
 // Remove expired Sanctum tokens (kept for 48 hours after expiry for auditing)
 Schedule::command('sanctum:prune-expired --hours=48')->daily();
+
+// Kule's own heartbeat: queued, so it proves the scheduler AND the queue worker run.
+Schedule::job(new PingSelfHeartbeat)
+    ->everyMinute()
+    ->when(fn () => filled(config('services.self_monitoring.heartbeat_url')));

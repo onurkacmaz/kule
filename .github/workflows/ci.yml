@@ -236,3 +236,21 @@ jobs:
           REMOTE
           # A script that stops early must not count as a deploy: require the final marker.
           grep -q '^API is up$' deploy.log
+
+      # Kule watches its own deploys through an inbound monitor (generic provider): a failed
+      # deploy opens an incident, the next good one resolves it. Skipped while the secret is unset.
+      - name: Report the deploy to Kule
+        if: always() && !cancelled()
+        env:
+          INBOUND_URL: ${{ secrets.KULE_DEPLOY_INBOUND_URL }}
+          INBOUND_SECRET: ${{ secrets.KULE_DEPLOY_INBOUND_SECRET }}
+          OUTCOME: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$INBOUND_URL" ] || { echo "KULE_DEPLOY_INBOUND_URL not set, skipping"; exit 0; }
+          if [ "$OUTCOME" = "success" ]; then status=resolved; else status=firing; fi
+          body=$(jq -n --arg s "$status" --arg sha "${GITHUB_SHA::7}" --arg run "$RUN_URL" \
+            '{status: $s, title: "API deploy failed", detail: "Commit \($sha): \($run)"}')
+          curl -fsS -m 15 --retry 3 -o /dev/null -X POST "$INBOUND_URL" \
+            -H 'Content-Type: application/json' -H "X-Kule-Secret: $INBOUND_SECRET" \
+            -d "$body" || echo "::warning::Could not report the deploy to Kule"

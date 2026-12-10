@@ -2,7 +2,8 @@
 # Nightly Postgres backup: dump, check it, copy it off the server, then prune.
 # Any failure exits non-zero and nothing is pruned. Run from cron as the deploy user (see cron.d/kule-backup).
 #
-# Reads from /opt/kule/.env: DB_USERNAME, DB_DATABASE, BACKUP_REMOTE (an rclone remote path, e.g. storagebox:kule-backups).
+# Reads from /opt/kule/.env: DB_USERNAME, DB_DATABASE, BACKUP_REMOTE (an rclone remote path, e.g. storagebox:kule-backups),
+# and optionally BACKUP_HEARTBEAT_URL (a Kule heartbeat monitor).
 # Overrides for tests: KULE_DIR, COMPOSE_FILE, BACKUP_DIR, RCLONE, RETENTION_DAYS.
 set -euo pipefail
 
@@ -12,8 +13,16 @@ BACKUP_DIR=${BACKUP_DIR:-/var/backups/kule}
 RCLONE=${RCLONE:-rclone}
 RETENTION_DAYS=${RETENTION_DAYS:-14}
 
+BACKUP_HEARTBEAT_URL=${BACKUP_HEARTBEAT_URL:-}
+
 log() { logger -t kule-backup -- "$*" 2>/dev/null || true; echo "$(date -u +%FT%TZ) $*"; }
-fail() { log "FAILED: $*"; exit 1; }
+# Reports to Kule's heartbeat monitor ("/start", "/fail", or "" for success). A failed ping must
+# never fail the backup: a missing success ping already raises the alert when the grace runs out.
+heartbeat() {
+  [ -n "$BACKUP_HEARTBEAT_URL" ] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null "$BACKUP_HEARTBEAT_URL$1" || log "warning: heartbeat ping $1 failed"
+}
+fail() { log "FAILED: $*"; heartbeat /fail; exit 1; }
 
 cd "$KULE_DIR"
 
@@ -23,6 +32,9 @@ env_value() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -
 DB_USERNAME=$(env_value DB_USERNAME)
 DB_DATABASE=$(env_value DB_DATABASE)
 BACKUP_REMOTE=${BACKUP_REMOTE:-$(env_value BACKUP_REMOTE)}
+# Optional, so a missing key must not stop the script (grep exits 1 under pipefail).
+BACKUP_HEARTBEAT_URL=${BACKUP_HEARTBEAT_URL:-$(env_value BACKUP_HEARTBEAT_URL || true)}
+heartbeat /start
 [ -n "$DB_USERNAME" ] && [ -n "$DB_DATABASE" ] || fail "DB_USERNAME / DB_DATABASE missing in .env"
 [ -n "$BACKUP_REMOTE" ] || fail "BACKUP_REMOTE missing"
 
@@ -48,3 +60,4 @@ log "uploaded $name"
 find "$BACKUP_DIR" -name 'kule-*.dump' -mtime +3 -delete || log "warning: local prune failed"
 
 log "done"
+heartbeat ""
