@@ -225,8 +225,11 @@ curl -X POST http://localhost/api/v1/monitors \
   senders. Nothing polls these monitors: a firing alert sets the monitor down
   and opens one incident whose cause is the alert title, and a resolved alert
   clears the open incident. Repeated firing deliveries from provider retries
-  do not open another incident or send another alert, and a resolution with no
-  open incident is a no-op that answers 200. A paused monitor answers 202
+  do not open another incident or send another alert. Every delivery is stored
+  as a check, so the uptime and the daily history count reports, not time: a
+  resolution with no open incident (a successful deploy) records an up check
+  without an incident or an alert. Recorded deliveries answer 202 with
+  `"status": "recorded"`. A paused monitor answers 202
   without recording anything. Bodies over 256 KB are rejected with 413 before
   they are parsed, and an unknown payload shape answers 422. The adapter
   verifies the provider's signature when a secret is set: Sentry signs the raw

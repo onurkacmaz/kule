@@ -2,10 +2,7 @@
 
 namespace Features\Monitoring\ReceiveInboundAlert\Application;
 
-use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
-use Features\Monitoring\Shared\Enums\IncidentStatus;
-use Features\Monitoring\Shared\Enums\MonitorStatus;
 use Features\Monitoring\Shared\Enums\MonitorType;
 use Features\Monitoring\Shared\Support\CheckResult;
 use Features\Monitoring\Shared\Support\Inbound\InboundAdapters;
@@ -21,9 +18,8 @@ class ReceiveInboundAlertHandler
     ) {}
 
     /**
-     * Record an external alert. Returns the response status: "recorded" when
-     * the monitor changed state, "ignored" when it was already up, or
-     * "paused" when the alert was dropped.
+     * Record an external alert as a check. Returns the response status:
+     * "recorded", or "paused" when the alert was dropped.
      */
     public function __invoke(ReceiveInboundAlert $command): string
     {
@@ -57,16 +53,9 @@ class ReceiveInboundAlertHandler
             return 'recorded';
         }
 
-        $open = Incident::query()->withoutOrganization()
-            ->where('monitor_id', $monitor->id)
-            ->where('status', IncidentStatus::OPEN->value)
-            ->exists();
-
-        // A resolution without an outage is a no-op, not a phantom incident.
-        if ($monitor->status !== MonitorStatus::DOWN && ! $open) {
-            return 'ignored';
-        }
-
+        // Every resolution is a successful check, so tools that report each
+        // success (a deploy pipeline) show up in the uptime and the history.
+        // From up it only stores the check: no event, no incident.
         $this->recorder->record($monitor, CheckResult::up());
 
         return 'recorded';
