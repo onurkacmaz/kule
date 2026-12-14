@@ -44,6 +44,6 @@ class ReceiveInboundAlertController
 
         return response()->json([
             'status' => $status,
-        ], $status === 'ignored' ? Response::HTTP_OK : Response::HTTP_ACCEPTED);
+        ], Response::HTTP_ACCEPTED);
     }
 }

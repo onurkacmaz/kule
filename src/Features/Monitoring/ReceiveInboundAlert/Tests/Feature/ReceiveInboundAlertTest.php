@@ -5,6 +5,7 @@ use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
 use Features\Monitoring\Infrastructure\Eloquent\Models\NotificationChannel;
 use Features\Monitoring\Shared\Alerting\DeliverAlertJob;
 use Features\Monitoring\Shared\Enums\AlertKind;
+use Features\Monitoring\Shared\Enums\CheckStatus;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Enums\MonitorStatus;
 use Features\Monitoring\Shared\Enums\MonitorType;
@@ -56,12 +57,22 @@ it('resolves the incident when the alert clears', function (): void {
         ->and($this->monitor->fresh()->status)->toBe(MonitorStatus::UP);
 });
 
-it('ignores a resolved alert with no open incident', function (): void {
-    $this->postJson($this->url, ['status' => 'resolved', 'title' => 'Deploy failed'])
-        ->assertOk()->assertJsonPath('status', 'ignored');
+it('records every resolved alert as a successful check without an incident', function (): void {
+    Queue::fake([DeliverAlertJob::class]);
+    NotificationChannel::factory()->forOrganization($this->organization)->create();
+
+    $this->postJson($this->url, ['status' => 'resolved', 'title' => 'Deploy succeeded'])
+        ->assertAccepted()->assertJsonPath('status', 'recorded');
+    $this->postJson($this->url, ['status' => 'resolved', 'title' => 'Deploy succeeded'])
+        ->assertAccepted()->assertJsonPath('status', 'recorded');
+
+    $monitor = $this->monitor->fresh();
 
     expect(Incident::query()->withoutOrganization()->count())->toBe(0)
-        ->and($this->monitor->checks()->withoutOrganization()->count())->toBe(0);
+        ->and($monitor->status)->toBe(MonitorStatus::UP)
+        ->and($monitor->last_checked_at)->not->toBeNull()
+        ->and($monitor->checks()->withoutOrganization()->where('status', CheckStatus::UP->value)->count())->toBe(2)
+        ->and(Queue::pushed(DeliverAlertJob::class)->count())->toBe(0);
 });
 
 it('does not open a second incident or send a second alert for repeated firing alerts', function (): void {
@@ -167,7 +178,7 @@ it('rejects payloads the adapter does not understand', function (): void {
 
 it('throttles alerts per token', function (): void {
     foreach (range(1, 30) as $ignored) {
-        $this->postJson($this->url, ['status' => 'resolved', 'title' => 'Ignored'])->assertOk();
+        $this->postJson($this->url, ['status' => 'resolved', 'title' => 'Ignored'])->assertAccepted();
     }
 
     $this->postJson($this->url, ['status' => 'resolved', 'title' => 'Ignored'])->assertTooManyRequests();
