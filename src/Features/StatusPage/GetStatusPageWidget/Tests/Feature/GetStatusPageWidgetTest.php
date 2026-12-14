@@ -62,6 +62,16 @@ it('allows cross origin embedding with public cache headers', function (): void 
         ->assertHeader('Cache-Control', 'max-age=60, public');
 });
 
+it('keeps the wildcard origin when the API allows a single origin', function (): void {
+    // With exactly one allowed origin the CORS middleware writes it on every api/* response.
+    config(['cors.allowed_origins' => ['https://kule.watch']]);
+
+    $this->withHeader('Origin', 'https://customer.example')
+        ->getJson('/api/v1/public/status-pages/acme/widget')
+        ->assertOk()
+        ->assertHeader('Access-Control-Allow-Origin', '*');
+});
+
 it('locked page returns 404', function (): void {
     $this->page->forceFill(['password' => 'secret'])->save();
 

@@ -19,6 +19,7 @@ use Features\Subscription\Infrastructure\Paddle\PaddleTransaction;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\RateLimiter;
@@ -76,6 +77,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureRateLimiting();
         $this->configureAuthUrls();
+
+        // The embeddable widget answers any origin itself; the app-wide CORS config would
+        // overwrite that with its single allowed origin and break customer sites.
+        HandleCors::skipWhen(fn (Request $request): bool => $request->is('api/v1/public/status-pages/*/widget'));
 
         if (class_exists(Cashier::class)) {
             Cashier::useCustomerModel(Organization::class);
