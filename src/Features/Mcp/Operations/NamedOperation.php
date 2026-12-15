@@ -8,6 +8,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
+use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Auth;
 use Infrastructure\Tenant\TenantContext;
@@ -45,18 +46,42 @@ final readonly class NamedOperation
         return $parameters;
     }
 
+    private function supports(Route $route, string $scope): bool
+    {
+        $middleware = $route->gatherMiddleware();
+        $authenticated = in_array('auth:sanctum', $middleware, true);
+
+        if (! str_starts_with($route->uri(), 'api/v1/')) {
+            return false;
+        }
+
+        if ($authenticated && in_array('tenant.required', $middleware, true)) {
+            return true;
+        }
+
+        return match ([$route->getName(), $route->methods()[0], $scope]) {
+            ['api.v1.plans.index', 'GET', 'billing.read'],
+            ['api.v1.plans.show', 'GET', 'billing.read'] => true,
+            ['api.v1.user', 'GET', 'account.read'],
+            ['api.v1.auth.profile.update', 'PUT', 'account.write'] => $authenticated,
+            default => false,
+        };
+    }
+
     private function runRoute(array $operation, Organization $organization, User $actor, array $arguments): array
     {
         $registered = $this->router->getRoutes()->getByName($operation['route']);
-        abort_unless($registered !== null && str_starts_with($registered->uri(), 'api/v1/')
-            && in_array('auth:sanctum', $registered->gatherMiddleware(), true)
-            && in_array('tenant.required', $registered->gatherMiddleware(), true), 409);
+        abort_unless($registered !== null && $this->supports($registered, $operation['scope']), 409);
 
         $route = clone $registered;
         $route->flushController();
         $parameters = $this->parameters($operation, $organization, $actor, $arguments);
         $uri = route($operation['route'], $parameters, absolute: false);
         $body = array_diff_key($arguments, array_flip($operation['params'] ?? []));
+        if ($registered->getName() === 'api.v1.auth.profile.update') {
+            $body = array_intersect_key($body, ['name' => true, 'locale' => true]);
+        }
+
         $method = $route->methods()[0];
         $outer = $this->app->make('request');
         $request = Request::create($uri, $method, $body, server: [

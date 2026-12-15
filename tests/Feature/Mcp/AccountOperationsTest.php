@@ -1,7 +1,15 @@
 <?php
 
+use Features\Mcp\Infrastructure\Eloquent\McpConnection;
 use Features\Mcp\Operations\AccountOperations;
+use Features\Mcp\Operations\RunCatalogTool;
+use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
+use Features\Subscription\Shared\Support\SubscriptionPaymentEvidence;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
 
 it('maps account operations only to declared route parameters and allowed actions', function (): void {
     foreach (AccountOperations::all() as $name => $operation) {
@@ -61,4 +69,41 @@ it('projects webhook, invitation and audit metadata without secrets or arbitrary
 
         expect($blockedFields)->toBeEmpty($name);
     }
+});
+
+it('calls plan and self-profile routes using the authorized MCP connection', function (): void {
+    config(['billing.provider' => 'stripe']);
+    [$actor, $organization] = userInOrganization('owner');
+    [$other] = userInOrganization('member', $organization);
+    $plan = Plan::factory()->create(['price' => 2900, 'features' => ['mcp-access']]);
+    $organization->subscriptions()->create([
+        'name' => 'default', 'plan_id' => $plan->id, 'stripe_id' => 'sub_mcp_account', 'stripe_status' => 'active',
+    ]);
+    app(SubscriptionPaymentEvidence::class)->record($organization, 'stripe', 'sub_mcp_account', 'in_mcp_account', 2900);
+    $connection = McpConnection::query()->create([
+        'organization_id' => $organization->id,
+        'user_id' => $actor->id,
+        'oauth_client_id' => 'mcp-account-client',
+        'client_name' => 'MCP test',
+        'permissions' => ['billing.read', 'account.read', 'account.write'],
+    ]);
+    $run = fn (string $name, array $args = []) => app(RunCatalogTool::class)(
+        $actor, $connection->id, $name, AccountOperations::all()[$name], $args,
+    );
+
+    expect(array_column($run('get_available_plans')['data'], 'id'))->toContain($plan->id)
+        ->and($run('get_plan', ['plan_id' => $plan->id])['data']['id'])->toBe($plan->id)
+        ->and($run('get_current_user')['data']['id'])->toBe($actor->id);
+
+    $email = $actor->email;
+    $otherName = $other->name;
+    $updated = $run('update_profile', [
+        'name' => 'New display name', 'email' => 'changed@example.test',
+        'user_id' => $other->id, 'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    expect($updated['data']['id'])->toBe($actor->id)
+        ->and($actor->refresh()->name)->toBe('New display name')
+        ->and($actor->email)->toBe($email)
+        ->and($other->refresh()->name)->toBe($otherName);
 });
