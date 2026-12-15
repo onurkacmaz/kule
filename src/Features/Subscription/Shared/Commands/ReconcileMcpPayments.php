@@ -37,7 +37,7 @@ class ReconcileMcpPayments extends Command
         foreach ($query->lazyById() as $organization) {
             $subscription = $eligibility->qualifyingSubscription($organization);
 
-            if ($subscription === null) {
+            if ($subscription === null || $subscription->isLocal()) {
                 continue;
             }
 

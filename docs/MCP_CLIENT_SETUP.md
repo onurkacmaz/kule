@@ -14,8 +14,7 @@ ve `/.well-known/oauth-authorization-server` üzerinden duyurur.
 
 ## Başlamadan önce
 
-- Organizasyon uygun bir ücretli planda olmalı ve ilk başarılı ödeme alınmış
-  olmalıdır. Free ve trial organizasyonlarda MCP kapalıdır.
+- Organizasyon MCP içeren geçerli bir ücretli planda olmalı. Ödeme sağlayıcısı üzerinden alınan planlarda ilk başarılı tahsilat gerekir. Elle verilen ücretli planlar da uygundur. Free ve deneme planlarında MCP kapalıdır.
 - Bağlantıyı kuran kullanıcı organizasyonun üyesi olmalıdır; izinler kullanıcının
   rolüyle sınırlıdır.
 - Onay ekranında organizasyon ve modül izinleri (Read/Write) seçilir. Yazma

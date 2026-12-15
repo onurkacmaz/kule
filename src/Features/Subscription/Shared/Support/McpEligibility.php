@@ -14,14 +14,15 @@ final readonly class McpEligibility
     {
         $subscription = $this->qualifyingSubscription($organization);
 
-        return $subscription !== null && $this->payments->existsFor($organization, $subscription);
+        return $subscription !== null
+            && ($subscription->isLocal() || $this->payments->existsFor($organization, $subscription));
     }
 
     public function qualifyingSubscription(Organization $organization): ?BillingSubscription
     {
         $subscription = $organization->activeSubscription();
 
-        if ($subscription === null || $subscription->isLocal() || ! $subscription->valid()
+        if ($subscription === null || ! $subscription->valid()
             || $subscription->providerStatus() === 'trialing' || $subscription->isTrialing()) {
             return null;
         }
@@ -29,6 +30,6 @@ final readonly class McpEligibility
         /** @var Plan|null $plan */
         $plan = $subscription->plan()->first();
 
-        return $plan?->hasFeature('mcp-access') ? $subscription : null;
+        return $plan !== null && ! $plan->isFree() && $plan->hasFeature('mcp-access') ? $subscription : null;
     }
 }

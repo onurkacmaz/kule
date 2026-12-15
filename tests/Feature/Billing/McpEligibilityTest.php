@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\Organization;
+use Features\Mcp\Auth\Application\AuthorizeConsent;
 use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
 use Features\Subscription\Infrastructure\Paddle\PaddleBillable;
 use Features\Subscription\Infrastructure\Polar\PolarWebhookSignature;
 use Features\Subscription\Shared\Support\McpEligibility;
 use Features\Subscription\Shared\Support\SubscriptionPaymentEvidence;
+use Features\Subscription\Subscribe\Application\GrantPlan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 
@@ -62,6 +64,29 @@ it('requires the plan feature even when the subscription has been paid', functio
     $this->plan->update(['features' => []]);
 
     expect(app(McpEligibility::class)->allows($this->organization))->toBeFalse();
+});
+
+it('allows manually granted paid plans without a provider payment', function (): void {
+    [$owner, $organization] = userInOrganization('owner');
+    $subscription = app(GrantPlan::class)($organization, $this->plan);
+    $eligibility = app(McpEligibility::class);
+
+    expect($subscription->isLocal())->toBeTrue()
+        ->and($eligibility->allows($organization))->toBeTrue()
+        ->and(app(AuthorizeConsent::class)->permissions($owner, $organization))->toContain('reports.read');
+    $this->assertDatabaseCount('subscription_payment_evidence', 0);
+
+    $this->artisan('subscriptions:reconcile-mcp-payments', ['--organization' => $organization->id])
+        ->expectsOutput('Verified: 0. Already recorded: 0. No verified payment: 0. Failed lookups: 0.')
+        ->assertSuccessful();
+    $this->assertDatabaseCount('subscription_payment_evidence', 0);
+
+    $this->plan->update(['price' => 0]);
+    expect($eligibility->allows($organization))->toBeFalse();
+
+    $this->plan->update(['price' => 2900]);
+    $subscription->update(['stripe_status' => 'trialing', 'trial_ends_at' => now()->addDays(14)]);
+    expect($eligibility->allows($organization))->toBeFalse();
 });
 
 function signedMcpStripeInvoice($test, string $type, array $invoice): TestResponse
