@@ -31,6 +31,7 @@ use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
 use Features\Subscription\Shared\Support\SubscriptionPaymentEvidence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
 
@@ -177,14 +178,16 @@ it('serves safe organization, dashboard, monitor and incident resources', functi
 
     $monitorsResponse = KuleServer::resource(MonitorsResource::class)->assertOk()->assertDontSee($secret);
     $monitors = mcpTestResourceJson($monitorsResponse);
+    $monitorsById = array_column($monitors['monitors'], null, 'id');
     expect($monitors['pagination'])->toMatchArray(['page' => 1, 'per_page' => 100, 'total' => 3])
-        ->and($monitors['monitors'][0])->toMatchArray([
+        ->and($monitorsById)->toHaveKey($monitor->id)
+        ->and($monitorsById[$monitor->id])->toMatchArray([
             'id' => $monitor->id,
             'name' => 'Production API',
             'status' => 'down',
             'slo_target' => 99.9,
         ])
-        ->and($monitors['monitors'][0])->not->toHaveKey('url');
+        ->and($monitorsById[$monitor->id])->not->toHaveKey('url');
 
     $detailResponse = KuleServer::resource(MonitorResource::class, ['monitor_id' => $monitor->id])
         ->assertOk()
@@ -264,10 +267,11 @@ it('serves reports summary, subscription, on-call and capabilities resources wit
         ->and($subscription['limits'])->toHaveKey('monitors')
         ->and($subscription['subscription'])->not->toHaveKey('stripe_id');
 
-    $this->connection->forceFill(['authorization_transaction_id' => 'transaction-secret'])->save();
+    $transactionId = (string) Str::uuid();
+    $this->connection->forceFill(['authorization_transaction_id' => $transactionId])->save();
     $capabilitiesResponse = KuleServer::resource(CapabilitiesResource::class)
         ->assertOk()
-        ->assertDontSee('transaction-secret')
+        ->assertDontSee($transactionId)
         ->assertDontSee('sub_resource_secret');
     $capabilities = mcpTestResourceJson($capabilitiesResponse);
 
