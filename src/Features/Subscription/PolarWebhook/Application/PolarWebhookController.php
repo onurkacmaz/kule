@@ -13,6 +13,8 @@ use Features\Subscription\Shared\Events\SubscriptionCanceled;
 use Features\Subscription\Shared\Events\SubscriptionCreated;
 use Features\Subscription\Shared\Events\SubscriptionUpdated;
 use Features\Subscription\Shared\Events\SubscriptionUpgraded;
+use Features\Subscription\Shared\Support\ProviderSubscriptionPayment;
+use Features\Subscription\Shared\Support\SubscriptionPaymentEvidence;
 use Features\Subscription\Subscribe\Application\AssignFreePlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -179,6 +181,16 @@ class PolarWebhookController
         }
 
         $total = (int) ($data['total_amount'] ?? 0);
+
+        if (config('services.polar.webhook_secret') && $payment = ProviderSubscriptionPayment::polar($data)) {
+            app(SubscriptionPaymentEvidence::class)->record(
+                $organization,
+                'polar',
+                $payment->subscriptionId,
+                $payment->paymentId,
+                $payment->amount,
+            );
+        }
 
         event(new PaymentSucceeded($organization, [
             'id' => $data['id'] ?? null,

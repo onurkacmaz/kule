@@ -15,6 +15,7 @@ use Features\Subscription\OpenBillingPortal\Providers\OpenBillingPortalServicePr
 use Features\Subscription\PaddleWebhook\Providers\PaddleWebhookServiceProvider;
 use Features\Subscription\PolarWebhook\Providers\PolarWebhookServiceProvider;
 use Features\Subscription\Shared\Commands\EndPaymentGracePeriods;
+use Features\Subscription\Shared\Commands\ReconcileMcpPayments;
 use Features\Subscription\Shared\Commands\SendTrialEndingNotifications;
 use Features\Subscription\Shared\Contracts\BillingGateway;
 use Features\Subscription\Shared\Listeners\DispatchOrganizationSubscriptionChanged;
@@ -60,6 +61,7 @@ class SubscriptionServiceProvider extends ServiceProvider
             $this->commands([
                 SendTrialEndingNotifications::class,
                 EndPaymentGracePeriods::class,
+                ReconcileMcpPayments::class,
             ]);
         }
     }

@@ -34,6 +34,7 @@ use Features\Compliance\GdprDelete\Providers\GdprDeleteServiceProvider;
 use Features\Compliance\GdprDownload\Providers\GdprDownloadServiceProvider;
 use Features\Compliance\GdprExport\Providers\GdprExportServiceProvider;
 use Features\Compliance\GdprRequestDeletion\Providers\GdprRequestDeletionServiceProvider;
+use Features\Mcp\McpServiceProvider;
 use Features\Monitoring\MonitoringServiceProvider;
 use Features\Site\SiteServiceProvider;
 use Features\StatusPage\StatusPageServiceProvider;
@@ -125,6 +126,7 @@ return [
     SubscriptionServiceProvider::class,
 
     // Application modules built on top of the boilerplate.
+    McpServiceProvider::class,
     MonitoringServiceProvider::class,
     StatusPageServiceProvider::class,
     SiteServiceProvider::class,

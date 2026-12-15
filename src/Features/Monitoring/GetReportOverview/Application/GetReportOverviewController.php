@@ -2,16 +2,11 @@
 
 namespace Features\Monitoring\GetReportOverview\Application;
 
-use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Attributes\Group;
-use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
-use Features\Monitoring\Shared\Support\OrganizationPreferences;
-use Features\Monitoring\Shared\Support\Reports\ReportBuilder;
 use Features\Monitoring\Shared\Support\Reports\ReportExport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Validation\ValidationException;
 use Infrastructure\Tenant\TenantContext;
 
 #[Group('Reports')]
@@ -31,7 +26,7 @@ class GetReportOverviewController
      * `format=csv` downloads one row per monitor; `format=pdf` the printed
      * report (503 when the server has no browser runner to print it).
      */
-    public function __invoke(Request $request, ReportBuilder $builder, ReportExport $export): JsonResponse|Response
+    public function __invoke(Request $request, GetReportOverviewHandler $handler, ReportExport $export): JsonResponse|Response
     {
         $data = $request->validate([
             'from' => ['sometimes', 'date_format:Y-m-d'],
@@ -43,26 +38,14 @@ class GetReportOverviewController
         ]);
 
         $organization = TenantContext::getOrganization();
-        $timezone = (new OrganizationPreferences($organization))->timezone();
-        $today = CarbonImmutable::now($timezone)->startOfDay();
-        $to = isset($data['to']) ? CarbonImmutable::parse($data['to'], $timezone)->min($today) : $today;
-        $from = isset($data['from']) ? CarbonImmutable::parse($data['from'], $timezone) : $to->subDays(29);
-
-        if ($from->greaterThan($to)) {
-            throw ValidationException::withMessages(['from' => __('The start of the range must be on or before its end.')]);
-        }
-
-        if ((int) round($from->diffInDays($to)) + 1 > ReportBuilder::MAX_DAYS) {
-            throw ValidationException::withMessages(['from' => __('A report covers at most :days days.', ['days' => ReportBuilder::MAX_DAYS])]);
-        }
-
-        $tag = isset($data['tag']) && $data['tag'] !== '' ? mb_strtolower($data['tag']) : null;
-        $monitorId = $data['monitor'] ?? null;
-
-        // Another organization's monitor reads as missing.
-        abort_if($monitorId !== null && ! Monitor::query()->forOrganization($organization->id)->withTrashed()->whereKey($monitorId)->exists(), 404);
-
-        $report = $builder->build($organization, $from, $to, $monitorId === null ? $tag : null, (bool) ($data['compare'] ?? true), $monitorId);
+        $report = $handler(
+            organization: $organization,
+            from: $data['from'] ?? null,
+            to: $data['to'] ?? null,
+            tag: $data['tag'] ?? null,
+            monitorId: $data['monitor'] ?? null,
+            compare: (bool) ($data['compare'] ?? true),
+        );
         $format = $data['format'] ?? 'json';
 
         if ($format === 'csv') {

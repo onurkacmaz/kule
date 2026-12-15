@@ -67,6 +67,18 @@ http://api.internal:8081 {
 	}
 }
 
+# The MCP host exposes only protocol and OAuth routes.
+{$MCP_HOST:mcp.kule.watch} {
+	@mcp path /mcp /oauth/authorize /oauth/token /oauth/register /oauth/mcp/complete /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+	handle @mcp {
+		import api_php
+	}
+
+	handle {
+		respond 404
+	}
+}
+
 # The app's own hosts (marketing site, dashboard, public status pages).
 {$FE_HOSTS} {
 	encode zstd gzip

@@ -73,7 +73,7 @@ class PlanSeeder extends Seeder
                 'paddle_price_id' => env('PADDLE_PRICE_PRO_MONTHLY'),
                 'paddle_trial_price_id' => env('PADDLE_TRIAL_PRICE_PRO_MONTHLY'),
                 'polar_product_id' => env('POLAR_PRODUCT_PRO_MONTHLY'),
-                'features' => ['basic-support', 'priority-support', 'webhooks', 'audit-logs'],
+                'features' => ['basic-support', 'priority-support', 'webhooks', 'audit-logs', 'mcp-access'],
                 'limits' => ['users' => 25, 'projects' => 25, 'api_calls' => 100000, 'requests_per_minute' => 600],
             ],
             [
@@ -88,7 +88,7 @@ class PlanSeeder extends Seeder
                 'paddle_price_id' => env('PADDLE_PRICE_PRO_YEARLY'),
                 'paddle_trial_price_id' => env('PADDLE_TRIAL_PRICE_PRO_YEARLY'),
                 'polar_product_id' => env('POLAR_PRODUCT_PRO_YEARLY'),
-                'features' => ['basic-support', 'priority-support', 'webhooks', 'audit-logs'],
+                'features' => ['basic-support', 'priority-support', 'webhooks', 'audit-logs', 'mcp-access'],
                 'limits' => ['users' => 25, 'projects' => 25, 'api_calls' => 100000, 'requests_per_minute' => 600],
             ],
         ];
