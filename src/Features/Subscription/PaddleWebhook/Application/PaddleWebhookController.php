@@ -5,12 +5,15 @@ namespace Features\Subscription\PaddleWebhook\Application;
 use App\Models\Organization;
 use Dedoc\Scramble\Attributes\Group;
 use Features\Subscription\Infrastructure\Eloquent\Models\Plan;
+use Features\Subscription\Infrastructure\Paddle\PaddleBillable;
 use Features\Subscription\Shared\Events\PaymentFailed;
 use Features\Subscription\Shared\Events\PaymentSucceeded;
 use Features\Subscription\Shared\Events\SubscriptionCanceled;
 use Features\Subscription\Shared\Events\SubscriptionCreated;
 use Features\Subscription\Shared\Events\SubscriptionUpdated;
 use Features\Subscription\Shared\Events\SubscriptionUpgraded;
+use Features\Subscription\Shared\Support\ProviderSubscriptionPayment;
+use Features\Subscription\Shared\Support\SubscriptionPaymentEvidence;
 use Features\Subscription\Subscribe\Application\AssignFreePlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -120,6 +123,21 @@ class PaddleWebhookController extends WebhookController
     protected function handleTransactionCompleted(array $payload)
     {
         $data = $payload['data'];
+
+        if (config('cashier.webhook_secret') && $payment = ProviderSubscriptionPayment::paddle($data)) {
+            $customerId = $data['customer_id'] ?? null;
+            $billable = is_string($customerId) ? Cashier::findBillable($customerId) : null;
+
+            if ($billable instanceof PaddleBillable && $organization = $billable->organization) {
+                app(SubscriptionPaymentEvidence::class)->record(
+                    $organization,
+                    'paddle',
+                    $payment->subscriptionId,
+                    $payment->paymentId,
+                    $payment->amount,
+                );
+            }
+        }
 
         if ($this->transactionExists($data['id'])) {
             return;

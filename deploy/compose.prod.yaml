@@ -32,6 +32,7 @@ services:
       - "443:443/udp"
     environment:
       API_HOST: ${API_HOST:?set API_HOST in .env}
+      MCP_HOST: ${MCP_HOST:-mcp.kule.watch}
       FE_HOSTS: ${FE_HOSTS:?set FE_HOSTS in .env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
       TLS_ASK_TOKEN: ${TLS_ASK_TOKEN:?set TLS_ASK_TOKEN in .env}

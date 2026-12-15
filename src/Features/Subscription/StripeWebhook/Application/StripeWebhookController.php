@@ -12,6 +12,8 @@ use Features\Subscription\Shared\Events\SubscriptionCanceled;
 use Features\Subscription\Shared\Events\SubscriptionCreated;
 use Features\Subscription\Shared\Events\SubscriptionUpdated;
 use Features\Subscription\Shared\Events\SubscriptionUpgraded;
+use Features\Subscription\Shared\Support\ProviderSubscriptionPayment;
+use Features\Subscription\Shared\Support\SubscriptionPaymentEvidence;
 use Features\Subscription\Subscribe\Application\AssignFreePlan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -195,6 +197,16 @@ class StripeWebhookController extends CashierController
         if ($customerId) {
             $organization = Organization::query()->where('stripe_id', $customerId)->first();
             if ($organization) {
+                if (config('cashier.webhook.secret') && $payment = ProviderSubscriptionPayment::stripe($data)) {
+                    app(SubscriptionPaymentEvidence::class)->record(
+                        $organization,
+                        'stripe',
+                        $payment->subscriptionId,
+                        $payment->paymentId,
+                        $payment->amount,
+                    );
+                }
+
                 event(new PaymentSucceeded($organization, $data));
             }
         }

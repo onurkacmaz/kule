@@ -16,5 +16,6 @@ class GetMonitors
         public ?int $expiringWithin,
         public int $page,
         public int $perPage,
+        public bool $searchTargets = true,
     ) {}
 }

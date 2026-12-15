@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\OrganizationSetting;
+use Features\Monitoring\GetReportOverview\Application\GetReportOverviewHandler;
+use Features\Monitoring\GetSlaReport\Application\GetSlaReportHandler;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Incident;
 use Features\Monitoring\Infrastructure\Eloquent\Models\MaintenanceWindow;
 use Features\Monitoring\Infrastructure\Eloquent\Models\Monitor;
@@ -11,6 +13,7 @@ use Features\Monitoring\Shared\Enums\CheckStatus;
 use Features\Monitoring\Shared\Enums\IncidentStatus;
 use Features\Monitoring\Shared\Notifications\MonthlyReportNotification;
 use Features\Monitoring\Shared\Support\Reports\FailureClassifier;
+use Features\Monitoring\Shared\Support\Reports\ReportToolOutput;
 use Features\Monitoring\Shared\Support\Reports\ResponseHistogram;
 use Features\Monitoring\Shared\Tests\Support\MonitoringFixtures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -376,4 +379,36 @@ it('e-mails last month\'s report with its pdf on the first of the month', functi
             && $mail->subject === 'Monthly uptime report for September 2026: '.$this->organization->name
             && count($mail->rawAttachments) === 2;
     });
+});
+
+it('shares report metrics with tools without exposing monitor targets', function (): void {
+    $this->travelTo('2026-09-30 12:00:00');
+    $secretUrl = 'https://example.com/private?token=secret';
+    $monitor = Monitor::factory()->forOrganization($this->organization)
+        ->create(['name' => 'Alpha', 'url' => $secretUrl, 'created_at' => '2026-09-07']);
+    Monitor::factory()->forOrganization($this->organization)->create(['name' => 'Beta', 'created_at' => '2026-09-07']);
+    Monitor::factory()->create(['name' => 'Foreign monitor', 'created_at' => '2026-09-07']);
+
+    $overview = app(GetReportOverviewHandler::class)($this->organization, from: '2026-09-01', to: '2026-09-29');
+    $sla = app(GetSlaReportHandler::class)($this->organization, '2026-09');
+
+    foreach ([
+        [$overview, ReportToolOutput::overview($overview, perPage: 1)],
+        [$sla, ReportToolOutput::sla($sla, perPage: 1)],
+    ] as [$report, $output]) {
+        expect($report['monitors'])->toHaveCount(2);
+        expect($report['monitors'][0]['target'])->toBe($secretUrl)
+            ->and($output['totals'])->toBe($report['totals'])
+            ->and($output['monitors'])->toHaveCount(1)
+            ->and($output['monitors'][0]['monitor_id'])->toBe($monitor->id)
+            ->and($output['monitors'][0]['uptime_percentage'])->toBeNull()
+            ->and($output['monitors'][0])->not->toHaveKey('target')
+            ->and($output['monitors'][0])->not->toHaveKey('daily')
+            ->and($output['pagination'])->toBe(['page' => 1, 'per_page' => 1, 'total' => 2, 'next_page' => 2]);
+    }
+
+    $secondPage = ReportToolOutput::overview($overview, page: 2, perPage: 1);
+
+    expect($secondPage['monitors'][0]['name'])->toBe('Beta')
+        ->and($secondPage['pagination']['next_page'])->toBeNull();
 });

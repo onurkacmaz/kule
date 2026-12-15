@@ -13,10 +13,16 @@ class GetMonitorsHandler
 
         return Monitor::query()
             ->forOrganization($command->organization->id)
-            ->when($search, function ($query, string $search) {
+            ->when($search, function ($query, string $search) use ($command) {
                 $term = '%'.addcslashes($search, '%_\\').'%';
 
-                $query->where(fn ($query) => $query->whereLike('name', $term)->orWhereLike('url', $term)->orWhereLike('host', $term));
+                $query->where(function ($query) use ($command, $term): void {
+                    $query->whereLike('name', $term);
+
+                    if ($command->searchTargets) {
+                        $query->orWhereLike('url', $term)->orWhereLike('host', $term);
+                    }
+                });
             })
             ->when($command->status, fn ($query, string $status) => $query->where('status', $status))
             ->when($command->type, fn ($query, string $type) => $query->where('type', $type))

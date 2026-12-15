@@ -101,3 +101,11 @@ Each deploy pins the image it deployed (`KULE_API_IMAGE` / `KULE_WEB_IMAGE` in `
 - Postgres publishes no ports. Reach it with `docker compose exec`.
 - Cache, queue and sessions use the database, as they did on Laravel Cloud. There is no Redis/Valkey; if it is ever added, switch `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER` deliberately (queued jobs and sessions do not carry over).
 - Backups: `backup.sh` runs nightly (03:15 UTC), keeps 14 days off-server and 3 days locally. Run `restore-test.sh <dump>` now and then.
+
+### Remote MCP
+
+Laravel MCP is disabled by default. On staging, point the MCP DNS name at Caddy and set `MCP_HOST` when it differs from `mcp.kule.watch`. Set `MCP_SERVER_ORIGIN` to the matching HTTPS origin in both the application and web environments. Keep `FRONTEND_URL` set to the same-site dashboard origin.
+
+Provide stable Passport RSA keys using `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` in the application secret environment, or use `php artisan passport:keys` against persistent Laravel storage. Back up the keys with other service secrets. Run the normal migrations before setting `MCP_ENABLED=true`. If needed, verify existing customer payments with `php artisan subscriptions:reconcile-mcp-payments --dry-run` before persisting the verification results.
+
+Configure `MCP_REDIRECT_DOMAINS` and `MCP_REDIRECT_SCHEMES` with the intended clients' verified callback origins and schemes. Validate the OAuth flow from those clients on staging. Caddy exposes only protocol and OAuth paths on the MCP host. The dashboard talks to its internal API as usual. Set `MCP_ENABLED=false` to turn off remote entry points.

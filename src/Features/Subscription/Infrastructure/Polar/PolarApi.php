@@ -73,6 +73,20 @@ class PolarApi
         ]))->json();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function paidOrders(string $subscriptionId, string $customerId, int $page): array
+    {
+        return $this->request()->get('orders/', [
+            'subscription_id' => $subscriptionId,
+            'customer_id' => $customerId,
+            'status' => 'paid',
+            'limit' => 100,
+            'page' => $page,
+        ])->json();
+    }
+
     public static function baseUrl(): string
     {
         return config('services.polar.sandbox') ? self::SANDBOX_URL : self::PRODUCTION_URL;
