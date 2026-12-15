@@ -7,7 +7,7 @@ Kule kullanıcıları ChatGPT, Claude, Cursor ve Codex üzerinden kendi raporlar
 | Konu | Kesinleşen karar |
 |---|---|
 | Paket ve erişim | Resmî Laravel MCP, uzak sunucu, OAuth 2.1 |
-| Abonelik | Yalnızca ücretli planlar, ilk başarılı ödemeden sonra |
+| Abonelik | Geçerli, MCP içeren ücretli planlar. Sağlayıcı aboneliğinde ilk başarılı ödeme gerekir. |
 | Organizasyon | Her organizasyon için ayrı bağlantı |
 | Üyeler | Her üye kendi güncel rolü dahilinde bağlanabilir |
 | İzinler | Her modülün okuma ve yazma izinleri bağımsız seçilir |
@@ -77,9 +77,10 @@ Pro Monthly ve Pro Yearly planlarına `mcp-access` eklenecek. Merkezi `McpEligib
 | Aylık veya yıllık Pro denemesi | Kapalı |
 | İlk ödeme bekleniyor, başarısız veya doğrulanamıyor | Kapalı |
 | Geçerli, denemesi bitmiş ve ödemesi doğrulanmış Pro | Açık |
+| Elle verilmiş geçerli Pro | Açık |
 | İptal edilmiş ancak ödenmiş dönem sürüyor | Dönem sonuna kadar açık |
 
-Aktif abonelik kontrolüne ek olarak plan özelliği ve ilgili aboneliğe ait sıfırdan büyük başarılı tahsilat aranacak. Paddle, Stripe ve Polar'ın doğrulanmış ödeme olaylarından sağlayıcıdan bağımsız ödeme kanıtı tutulacak. Tek seferlik, ilgisiz ve sıfır tutarlı ödemeler erişim sağlamayacak. Migration sonrasında mevcut müşterilerin geçmiş ödemeleri doğrulanarak kayıtlar tamamlanacak.
+Geçerli ücretli abonelik ve MCP plan özelliği aranır. Ödeme sağlayıcısından alınan aboneliklerde ilgili aboneliğe ait sıfırdan büyük başarılı tahsilat gerekir. Elle verilen geçerli ücretli planlarda tahsilat kaydı aranmaz. Paddle, Stripe ve Polar'ın doğrulanmış ödeme olaylarından sağlayıcıdan bağımsız ödeme kanıtı tutulacak. Tek seferlik, ilgisiz ve sıfır tutarlı ödemeler erişim sağlamayacak. Migration sonrasında mevcut müşterilerin geçmiş ödemeleri doğrulanarak kayıtlar tamamlanacak.
 
 Free ve trial kullanıcıları ayarlar sayfasında özelliği ve açılma koşulunu görecek ancak bağlanamayacak.
 
