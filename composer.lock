@@ -709,16 +709,16 @@
         },
         {
             "name": "firebase/php-jwt",
-            "version": "v7.2.2",
+            "version": "v7.3.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/googleapis/php-jwt.git",
-                "reference": "99efeb17d6def8c0295777f2d45b07ff4fdb4e40"
+                "reference": "3fa0862d301f0a84395ae359332315206ae64bf3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/googleapis/php-jwt/zipball/99efeb17d6def8c0295777f2d45b07ff4fdb4e40",
-                "reference": "99efeb17d6def8c0295777f2d45b07ff4fdb4e40",
+                "url": "https://api.github.com/repos/googleapis/php-jwt/zipball/3fa0862d301f0a84395ae359332315206ae64bf3",
+                "reference": "3fa0862d301f0a84395ae359332315206ae64bf3",
                 "shasum": ""
             },
             "require": {
@@ -727,7 +727,7 @@
             "require-dev": {
                 "guzzlehttp/guzzle": "^7.4||^8.0",
                 "phpfastcache/phpfastcache": "^9.2",
-                "phpseclib/phpseclib": "~3.0",
+                "phpseclib/phpseclib": "^3.0||^4.0.1",
                 "phpspec/prophecy-phpunit": "^2.2",
                 "phpunit/phpunit": "^9.5",
                 "psr/cache": "^2.0||^3.0",
@@ -777,9 +777,9 @@
             ],
             "support": {
                 "issues": "https://github.com/googleapis/php-jwt/issues",
-                "source": "https://github.com/googleapis/php-jwt/tree/v7.2.2"
+                "source": "https://github.com/googleapis/php-jwt/tree/v7.3.1"
             },
-            "time": "2026-11-17T00:25:19+00:00"
+            "time": "2026-12-16T02:48:32+00:00"
         },
         {
             "name": "fruitcake/php-cors",
@@ -1333,16 +1333,16 @@
         },
         {
             "name": "laravel/cashier",
-            "version": "v16.11.0",
+            "version": "v16.12.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/cashier-stripe.git",
-                "reference": "581308462dff6ced7ecf4a6bdea961d7c10d0467"
+                "reference": "878e38cd0882176df637bba275e91a9830471280"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/cashier-stripe/zipball/581308462dff6ced7ecf4a6bdea961d7c10d0467",
-                "reference": "581308462dff6ced7ecf4a6bdea961d7c10d0467",
+                "url": "https://api.github.com/repos/laravel/cashier-stripe/zipball/878e38cd0882176df637bba275e91a9830471280",
+                "reference": "878e38cd0882176df637bba275e91a9830471280",
                 "shasum": ""
             },
             "require": {
@@ -1418,7 +1418,7 @@
                 "issues": "https://github.com/laravel/cashier/issues",
                 "source": "https://github.com/laravel/cashier"
             },
-            "time": "2026-11-17T15:14:44+00:00"
+            "time": "2026-12-08T16:27:09+00:00"
         },
         {
             "name": "laravel/cashier-paddle",
@@ -3024,21 +3024,20 @@
         },
         {
             "name": "minishlink/web-push",
-            "version": "v11.0.0",
+            "version": "v11.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/web-push-libs/web-push-php.git",
-                "reference": "f8410afb73486ab895bb4792b879bdca62025b47"
+                "reference": "86eda6680ac9ad7650cb9f6198a4240387d14a59"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/web-push-libs/web-push-php/zipball/f8410afb73486ab895bb4792b879bdca62025b47",
-                "reference": "f8410afb73486ab895bb4792b879bdca62025b47",
+                "url": "https://api.github.com/repos/web-push-libs/web-push-php/zipball/86eda6680ac9ad7650cb9f6198a4240387d14a59",
+                "reference": "86eda6680ac9ad7650cb9f6198a4240387d14a59",
                 "shasum": ""
             },
             "require": {
                 "ext-curl": "*",
-                "ext-json": "*",
                 "ext-mbstring": "*",
                 "ext-openssl": "*",
                 "php": ">=8.2",
@@ -3050,7 +3049,7 @@
                 "psr/log": "^2.0|^3.0",
                 "spomky-labs/base64url": "^2.0.4",
                 "symfony/polyfill-php83": "^1.33",
-                "web-token/jwt-library": "^3.4.9|^4.0.6"
+                "web-token/jwt-library": "^4.3"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^v3.92.2",
@@ -3097,9 +3096,9 @@
             ],
             "support": {
                 "issues": "https://github.com/web-push-libs/web-push-php/issues",
-                "source": "https://github.com/web-push-libs/web-push-php/tree/v11.0.0"
+                "source": "https://github.com/web-push-libs/web-push-php/tree/v11.0.1"
             },
-            "time": "2026-07-23T16:10:05+00:00"
+            "time": "2026-12-05T16:09:05+00:00"
         },
         {
             "name": "moneyphp/money",
@@ -9682,7 +9681,7 @@
         },
         {
             "name": "web-auth/webauthn-lib",
-            "version": "5.3.18",
+            "version": "5.3.19",
             "source": {
                 "type": "git",
                 "url": "https://github.com/web-auth/webauthn-lib.git",
@@ -9752,7 +9751,7 @@
                 "webauthn"
             ],
             "support": {
-                "source": "https://github.com/web-auth/webauthn-lib/tree/5.3.18"
+                "source": "https://github.com/web-auth/webauthn-lib/tree/5.3.19"
             },
             "funding": [
                 {
@@ -10745,16 +10744,16 @@
         },
         {
             "name": "laravel/sail",
-            "version": "v1.71.0",
+            "version": "v1.72.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/sail.git",
-                "reference": "6b56b4f316d1e8048fac6840819b49eaef00cda1"
+                "reference": "d54969d15214053fa2286f59eeb4921da1257ecf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/sail/zipball/6b56b4f316d1e8048fac6840819b49eaef00cda1",
-                "reference": "6b56b4f316d1e8048fac6840819b49eaef00cda1",
+                "url": "https://api.github.com/repos/laravel/sail/zipball/d54969d15214053fa2286f59eeb4921da1257ecf",
+                "reference": "d54969d15214053fa2286f59eeb4921da1257ecf",
                 "shasum": ""
             },
             "require": {
@@ -10804,7 +10803,7 @@
                 "issues": "https://github.com/laravel/sail/issues",
                 "source": "https://github.com/laravel/sail"
             },
-            "time": "2026-11-11T14:19:59+00:00"
+            "time": "2026-12-07T15:36:17+00:00"
         },
         {
             "name": "mockery/mockery",
