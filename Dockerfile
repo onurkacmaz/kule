@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM php:8.4-fpm AS base
+FROM php:8.4.29-fpm AS base
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/install-php-extensions
 # sockets + iputils-ping: ping monitors send ICMP through an unprivileged socket, or the ping program as a fallback.
 RUN install-php-extensions pdo_pgsql redis intl bcmath pcntl zip opcache sockets \
