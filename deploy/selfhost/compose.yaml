@@ -7,7 +7,7 @@
 name: kule
 
 x-api: &api
-  image: ${KULE_API_IMAGE:-ghcr.io/onurkacmaz/kule-api:${KULE_VERSION:-latest}}
+  image: ${KULE_API_IMAGE:-ghcr.io/onurkacmaz/kule-api:${KULE_VERSION:-stable}}
   env_file: .env
   # Fixed for this stack; everything else comes from .env.
   environment: &api-env
@@ -77,7 +77,7 @@ services:
   # docs/SELF_HOSTING.md before turning it on for people you do not trust.
   browser-runner:
     profiles: ["browser"]
-    image: ${KULE_BROWSER_RUNNER_IMAGE:-ghcr.io/onurkacmaz/kule-browser-runner:${KULE_VERSION:-latest}}
+    image: ${KULE_BROWSER_RUNNER_IMAGE:-ghcr.io/onurkacmaz/kule-browser-runner:${KULE_VERSION:-stable}}
     restart: unless-stopped
     environment:
       BROWSER_RUNNER_TOKEN: ${BROWSER_RUNNER_TOKEN:-}
@@ -86,7 +86,7 @@ services:
         ipv4_address: 172.28.0.20
 
   web:
-    image: ${KULE_WEB_IMAGE:-ghcr.io/onurkacmaz/kule-web:${KULE_VERSION:-latest}}
+    image: ${KULE_WEB_IMAGE:-ghcr.io/onurkacmaz/kule-web:${KULE_VERSION:-stable}}
     restart: unless-stopped
     environment:
       BACKEND_URL: http://api.internal:8081

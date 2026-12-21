@@ -79,8 +79,9 @@ sudo bash ../install-browser-runner-firewall.sh
 
 ## Upgrading
 
-Images are tagged by release (`v1.0.0`, ...); `latest` follows the main branch. Pin a release in
-`.env` with `KULE_VERSION`, then:
+Images are published for amd64 and arm64 on every release: `stable` is the newest one, and
+each release also has its own tag (`v1.0.0`, ...). To stay on a release, set `KULE_VERSION` to it
+in `.env`. To upgrade:
 
 ```bash
 git pull                      # picks up changes to compose.yaml and the Caddyfile
