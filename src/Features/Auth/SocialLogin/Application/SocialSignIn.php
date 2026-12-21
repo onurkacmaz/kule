@@ -6,6 +6,7 @@ use App\Models\User;
 use Features\Audit\Infrastructure\Support\AuditLogger;
 use Features\Auth\Login\Application\LoginUserHandler;
 use Features\Auth\Login\Events\LoginSucceeded;
+use Features\Auth\Register\Application\RegistrationPolicy;
 use Features\Auth\Register\Events\UserRegisterSucceeded;
 use Features\Auth\Shared\Infrastructure\Eloquent\Models\SocialIdentity;
 use Features\Auth\Shared\Notifications\SignInMethodAddedNotification;
@@ -81,6 +82,10 @@ class SocialSignIn
 
         if ($existing !== null) {
             return $this->existingAccount($existing, $account);
+        }
+
+        if (! RegistrationPolicy::allows($account->email)) {
+            throw ValidationException::withMessages(['email' => [RegistrationPolicy::refusal()]]);
         }
 
         return $this->signIn($this->signUp($account), $account->provider, newUser: true);
