@@ -5,6 +5,7 @@ name: Release images
 #   ghcr.io/onurkacmaz/kule-browser-runner:v1.2.3 and :stable
 # Each architecture builds on its own native runner (no QEMU), then one manifest joins them.
 # Nothing is deployed: production follows main through "CI and Deploy".
+# Then the tag gets a GitHub release page.
 
 on:
   push:
@@ -103,3 +104,26 @@ jobs:
           if [[ "$VERSION" != *-* ]]; then tags+=(-t "$IMAGE:stable"); fi
           docker buildx imagetools create "${tags[@]}" "${refs[@]}"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  github-release:
+    # The release page for the tag, once its images are published. Notes come from the merged
+    # pull requests; a release written by hand before the run is left as it is.
+    needs: manifest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ github.ref_name }}
+          TITLE: Kule
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "Release $VERSION already exists, leaving it as it is."
+            exit 0
+          fi
+          flags=(--verify-tag --generate-notes --title "$TITLE $VERSION")
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$VERSION" "${flags[@]}"
