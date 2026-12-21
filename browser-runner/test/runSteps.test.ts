@@ -52,6 +52,9 @@ const PAGES: Record<string, (port: number) => string> = {
   </script></body></html>`,
 };
 
+// A Map, not the object itself: a path such as /constructor must not reach Object.prototype.
+const PAGE_BY_PATH = new Map(Object.entries(PAGES));
+
 let server: http.Server;
 let port = 0;
 let hits = 0;
@@ -60,7 +63,7 @@ let browser: Browser;
 beforeAll(async () => {
   server = http.createServer((request, response) => {
     hits++;
-    const page = PAGES[request.url?.split("?")[0] ?? ""];
+    const page = PAGE_BY_PATH.get(request.url?.split("?")[0] ?? "");
 
     if (page) {
       response.writeHead(200, { "Content-Type": "text/html" });
