@@ -13,7 +13,7 @@ COPY src ./src
 RUN npm run build
 
 # The official Playwright image carries the pinned browsers.
-FROM mcr.microsoft.com/playwright:v1.65.1-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./

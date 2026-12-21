@@ -39,6 +39,16 @@ jobs:
           cache: npm
           cache-dependency-path: browser-runner/package-lock.json
 
+      # The image ships the browsers for one Playwright version; the library must be that version,
+      # or every browser check fails in production with "Executable doesn't exist".
+      - name: The Playwright image matches the library
+        run: |
+          lib=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          grep -q "mcr.microsoft.com/playwright:v$lib-" Dockerfile || {
+            echo "::error file=browser-runner/Dockerfile::Playwright is $lib in package-lock.json but the Dockerfile uses another image. Use mcr.microsoft.com/playwright:v$lib-noble."
+            exit 1
+          }
+
       - run: npm ci
 
       # The step tests drive a real Chromium.
