@@ -82,6 +82,7 @@ function udpTestServer(?string $reply, string $receivedFile): array
 }
 
 it('accepts a 220 smtp banner and sets the response time', function (): void {
+    config(['site.host' => 'kule.watch']);
     [$port, $pid, $commands] = smtpTestServer('220 ok');
 
     $result = loopbackNetworkProbe()->smtp('smtp.test', $port, 'none', 2);
@@ -93,6 +94,33 @@ it('accepts a 220 smtp banner and sets the response time', function (): void {
 
     unlink($commands);
 });
+
+it('greets the smtp server with the host of the instance', function (): void {
+    config(['site.host' => 'status.example.org']);
+    [$port, $pid, $commands] = smtpTestServer('220 ok');
+
+    loopbackNetworkProbe()->smtp('smtp.test', $port, 'none', 2);
+    pcntl_waitpid($pid, $status);
+
+    expect(file_get_contents($commands))->toBe("EHLO status.example.org\r\nQUIT\r\n");
+
+    unlink($commands);
+});
+
+it('greets the smtp server with an address literal when the instance runs on an ip', function (string $host, string $greeting): void {
+    config(['site.host' => $host]);
+    [$port, $pid, $commands] = smtpTestServer('220 ok');
+
+    loopbackNetworkProbe()->smtp('smtp.test', $port, 'none', 2);
+    pcntl_waitpid($pid, $status);
+
+    expect(file_get_contents($commands))->toBe("EHLO {$greeting}\r\nQUIT\r\n");
+
+    unlink($commands);
+})->with([
+    'ipv4' => ['192.168.1.5', '[192.168.1.5]'],
+    'ipv6' => ['2001:db8::1', '[IPv6:2001:db8::1]'],
+]);
 
 it('rejects a 554 smtp banner with its text', function (): void {
     [$port, $pid, $commands] = smtpTestServer('554 no service');

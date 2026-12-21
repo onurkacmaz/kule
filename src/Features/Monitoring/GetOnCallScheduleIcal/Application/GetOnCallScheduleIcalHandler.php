@@ -37,7 +37,7 @@ class GetOnCallScheduleIcalHandler
         );
         $names = User::query()->whereIn('id', array_unique(array_column($shifts, 'user_id')))->pluck('name', 'id');
         $events = array_map(fn (array $shift) => [
-            'uid' => $schedule->id.'-'.$shift['starts_at']->getTimestamp().'@kule.watch',
+            'uid' => $schedule->id.'-'.$shift['starts_at']->getTimestamp().'@'.config('site.host'),
             'start' => $shift['starts_at'],
             'end' => $shift['ends_at'],
             // A removed member shows as unknown: their id must not leak into a link anyone can open.

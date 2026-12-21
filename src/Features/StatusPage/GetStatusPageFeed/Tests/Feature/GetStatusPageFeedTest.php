@@ -15,7 +15,7 @@ uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->freezeTime();
-    config(['monitoring.status_page_cache_seconds' => 0]);
+    config(['monitoring.status_page_cache_seconds' => 0, 'site.host' => 'kule.watch']);
 
     [$this->owner, $this->organization] = MonitoringFixtures::organization('pro-monthly');
     $this->page = StatusPage::factory()->forOrganization($this->organization)->create([
@@ -191,4 +191,14 @@ it('falls back to the api route when there is no frontend', function (): void {
 
     expect(statusFeedSelfLink($response->getContent()))
         ->toBe(route('api.v1.public.status-pages.feed', ['slug' => 'acme']));
+});
+
+it('tags entry ids with the host of the instance', function (): void {
+    config(['site.host' => 'status.example.org']);
+    $maintenance = MaintenanceWindow::factory()->forOrganization($this->organization)->create(['title' => 'Database upgrade']);
+    $maintenance->monitors()->attach($this->monitor->id);
+
+    $feed = statusFeedDocument($this->get('/api/v1/public/status-pages/acme/feed.atom')->assertOk()->getContent());
+
+    expect((string) $feed->entry[0]->id)->toBe("tag:status.example.org,2026:maintenance:{$maintenance->id}");
 });

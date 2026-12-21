@@ -46,4 +46,17 @@ return [
 
     'past_due_grace_days' => (int) env('BILLING_PAST_DUE_GRACE_DAYS', 7),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Self-hosted
+    |--------------------------------------------------------------------------
+    |
+    | On a self-hosted instance the plan seeder adds a "self-hosted" plan with
+    | no resource caps and every feature, and new organizations start on it
+    | instead of the free plan. Leave it off on the hosted service.
+    |
+    */
+
+    'self_hosted' => (bool) env('KULE_SELF_HOSTED', false),
+
 ];

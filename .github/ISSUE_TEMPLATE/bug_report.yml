@@ -17,19 +17,30 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Requests (method, endpoint, payload) or commands that trigger the problem.
+      description: What you clicked, or the request (method, endpoint, payload) or command that triggers the problem.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - kule.watch (hosted)
+        - Self-hosted (deploy/selfhost)
+        - Self-hosted (other setup)
+        - Local development
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Commit / version
-      placeholder: e.g. main @ abc1234
+      label: Version
+      placeholder: e.g. v1.0.0, or main @ abc1234 (KULE_VERSION on a self-hosted instance)
   - type: input
     id: environment
     attributes:
       label: Environment
-      placeholder: PHP 8.4, PostgreSQL 16, Redis 7, Sail...
+      placeholder: Browser, OS, Docker version...
   - type: textarea
     id: logs
     attributes:

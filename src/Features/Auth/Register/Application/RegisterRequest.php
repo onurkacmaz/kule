@@ -3,6 +3,7 @@
 namespace Features\Auth\Register\Application;
 
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
@@ -14,7 +15,14 @@ class RegisterRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $email = $this->input('email');
+
+        return RegistrationPolicy::allows(is_string($email) ? $email : null);
+    }
+
+    protected function failedAuthorization(): never
+    {
+        throw new AuthorizationException(RegistrationPolicy::refusal());
     }
 
     /**

@@ -14,14 +14,24 @@ class AssignFreePlan
         private readonly SubscribeHandler $subscribe,
     ) {}
 
+    public const SELF_HOSTED_PLAN = 'self-hosted';
+
     /**
-     * The active free plan new organizations start on: the oldest one.
+     * The active plan new organizations start on: the self-hosted plan on a
+     * self-hosted instance, otherwise the oldest free plan. The self-hosted
+     * plan is free too, so it is excluded explicitly on the hosted service.
      */
     public static function freePlanId(): ?string
     {
-        return Plan::query()
-            ->where('is_active', true)
+        $plans = Plan::query()->where('is_active', true);
+
+        if (config('billing.self_hosted')) {
+            return $plans->where('slug', self::SELF_HOSTED_PLAN)->value('id');
+        }
+
+        return $plans
             ->where('price', 0)
+            ->where('slug', '!=', self::SELF_HOSTED_PLAN)
             ->orderBy('created_at')
             ->value('id');
     }

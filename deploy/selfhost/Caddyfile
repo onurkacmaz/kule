@@ -1,0 +1,40 @@
+{
+	email {$ACME_EMAIL}
+
+	# Trust X-Forwarded-For only from the web container (fixed address in compose.yaml):
+	# it forwards the visitor's IP on its calls to the API.
+	servers {
+		trusted_proxies static 172.28.0.10/32
+	}
+}
+
+# FastCGI to php-fpm; every request goes through index.php.
+(api_php) {
+	rewrite * /index.php
+	reverse_proxy app:9000 {
+		transport fastcgi {
+			root /var/www/html/public
+			split .php
+		}
+	}
+}
+
+# The web app calls the API here over the internal network (port not published).
+http://api.internal:8081 {
+	import api_php
+}
+
+# One public host. The API answers only what the outside world calls directly:
+# heartbeat pings, alerts from other tools and the health check. The web app serves the rest.
+{$KULE_DOMAIN} {
+	encode zstd gzip
+
+	@api path /up /api/v1/heartbeats/* /api/v1/inbound/*
+	handle @api {
+		import api_php
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

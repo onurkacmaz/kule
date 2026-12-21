@@ -9,7 +9,7 @@ the latest version before reporting an issue.
 
 **Please do not open a public GitHub issue for security vulnerabilities.**
 
-Use GitHub's [private vulnerability reporting](https://github.com/onurkacmaz/laravel-saas-boilerplate/security/advisories/new)
+Use GitHub's [private vulnerability reporting](https://github.com/onurkacmaz/kule/security/advisories/new)
 to send us the details. Include:
 
 - a description of the issue and its impact,
@@ -20,7 +20,12 @@ You can expect an acknowledgement within a few days. We will keep you informed
 while the fix is prepared and credit you in the release notes unless you prefer
 to stay anonymous.
 
+Issues in the web app ([kule-fe](https://github.com/onurkacmaz/kule-fe)) are reported here as well.
+
 ## Hardening checklist for deployments
+
+For a self-hosted instance started from `deploy/selfhost`, most of this is already set; see
+[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). For any other deployment:
 
 - Set a strong `APP_KEY` (and optionally `JWT_SECRET`) and keep `APP_DEBUG=false` in production.
 - Configure the webhook secret of your payment provider (`STRIPE_WEBHOOK_SECRET`, `PADDLE_WEBHOOK_SECRET` or `POLAR_WEBHOOK_SECRET`) so webhook signatures are verified.

@@ -11,6 +11,7 @@ uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-11-27 09:00:00', 'UTC'));
+    config(['site.host' => 'kule.watch']);
     [$this->owner, $this->organization] = MonitoringFixtures::organization();
     $this->alice = MonitoringFixtures::member($this->organization);
     $this->alice->forceFill(['name' => 'Alice'])->save();
@@ -161,4 +162,11 @@ test('shift crossing a DST change uses UTC times', function (): void {
         ->and($matches[0])->toContain("DTSTART:20260328T090000Z\r\n")
         ->toContain("DTEND:20260329T090000Z\r\n")
         ->not->toContain('DTSTART;TZID');
+});
+
+test('event ids carry the host of the instance', function (): void {
+    config(['site.host' => 'status.example.org']);
+    $uid = $this->schedule->id.'-'.now()->subHour()->getTimestamp().'@status.example.org';
+
+    $this->get($this->feed)->assertOk()->assertSee('UID:'.$uid, false);
 });

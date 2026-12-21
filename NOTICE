@@ -1,0 +1,11 @@
+Kule
+Copyright (c) 2025-2026 Onur Kacmaz and contributors
+
+Kule is free software: you can redistribute it and/or modify it under the terms
+of the GNU Affero General Public License, version 3 only, as published by the
+Free Software Foundation. See LICENSE.
+
+Kule is built on laravel-saas-boilerplate
+(https://github.com/onurkacmaz/laravel-saas-boilerplate), which is released under
+the MIT License. The parts that come from it remain available under that license
+as well; its text is in LICENSES/MIT-laravel-saas-boilerplate.txt.

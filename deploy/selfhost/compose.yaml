@@ -1,0 +1,149 @@
+# Self-hosted Kule: the API, its workers, the web app, PostgreSQL and Caddy on one machine.
+#   cp .env.example .env   # fill in KULE_DOMAIN, ACME_EMAIL, APP_KEY, DB_PASSWORD
+#   docker compose up -d
+# Browser checks (a headless Chromium) are optional: docker compose --profile browser up -d
+# See docs/SELF_HOSTING.md.
+
+name: kule
+
+x-api: &api
+  image: ${KULE_API_IMAGE:-ghcr.io/onurkacmaz/kule-api:${KULE_VERSION:-stable}}
+  env_file: .env
+  # Fixed for this stack; everything else comes from .env.
+  environment: &api-env
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: https://${KULE_DOMAIN:?set KULE_DOMAIN in .env}
+    APP_KEY: ${APP_KEY:?set APP_KEY in .env (see .env.example)}
+    FRONTEND_URL: https://${KULE_DOMAIN}
+    KULE_SELF_HOSTED: "true"
+    BILLING_PAID_PLANS_ENABLED: "false"
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_DATABASE: kule
+    DB_USERNAME: kule
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    SESSION_DRIVER: database
+    # Caddy and the web app are the proxies in front of the API.
+    TRUSTED_PROXIES: 172.28.0.0/16
+    BROWSER_RUNNER_URL: http://browser-runner:8085
+  restart: unless-stopped
+  # Lets the PHP user (www-data) open an unprivileged ICMP socket, which ping monitors use.
+  sysctls:
+    net.ipv4.ping_group_range: "0 2147483647"
+  # Shared by every API container: a browser check's screenshot written by a worker is served by app.
+  volumes:
+    - storage:/var/www/html/storage/app/private
+  networks: [internal]
+
+x-after-init: &after-init
+  depends_on:
+    postgres: { condition: service_healthy }
+    init: { condition: service_completed_successfully }
+
+services:
+  # Runs on every `up`: applies migrations and seeds roles, permissions and plans
+  # (idempotent), then exits.
+  init:
+    <<: *api
+    restart: "no"
+    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  app:
+    <<: [*api, *after-init]
+
+  queue:
+    <<: [*api, *after-init]
+    command: ["php", "artisan", "queue:work", "--tries=3", "--max-time=3600", "--sleep=3"]
+    stop_grace_period: 60s
+
+  scheduler:
+    <<: [*api, *after-init]
+    command: ["php", "artisan", "schedule:work"]
+    stop_grace_period: 30s
+
+  queue-browser:
+    <<: [*api, *after-init]
+    profiles: ["browser"]
+    command: ["php", "artisan", "queue:work", "--queue=checks-browser", "--tries=1", "--max-time=3600", "--sleep=3"]
+    stop_grace_period: 60s
+
+  # Headless Chromium for browser monitors, reachable only from the internal network with
+  # BROWSER_RUNNER_TOKEN. It loads whatever URL a monitor names: see the firewall note in
+  # docs/SELF_HOSTING.md before turning it on for people you do not trust.
+  browser-runner:
+    profiles: ["browser"]
+    image: ${KULE_BROWSER_RUNNER_IMAGE:-ghcr.io/onurkacmaz/kule-browser-runner:${KULE_VERSION:-stable}}
+    restart: unless-stopped
+    environment:
+      BROWSER_RUNNER_TOKEN: ${BROWSER_RUNNER_TOKEN:-}
+    networks:
+      internal:
+        ipv4_address: 172.28.0.20
+
+  web:
+    image: ${KULE_WEB_IMAGE:-ghcr.io/onurkacmaz/kule-web:${KULE_VERSION:-stable}}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://api.internal:8081
+      APP_HOSTS: ${KULE_DOMAIN}
+      KULE_SELF_HOSTED: "true"
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      MCP_SERVER_ORIGIN: ${MCP_SERVER_ORIGIN:-https://${KULE_DOMAIN}}
+    depends_on: [app]
+    networks:
+      internal:
+        # Fixed: the Caddyfile trusts X-Forwarded-For from this address only.
+        ipv4_address: 172.28.0.10
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      KULE_DOMAIN: ${KULE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app, web]
+    networks:
+      internal:
+        aliases: [api.internal]
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kule
+      POSTGRES_USER: kule
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kule -d kule"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  pgdata:
+  storage:
+  caddy_data:
+  caddy_config:

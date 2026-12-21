@@ -93,6 +93,25 @@ class PlanSeeder extends Seeder
             ],
         ];
 
+        if (config('billing.self_hosted')) {
+            $plans[] = [
+                'slug' => 'self-hosted',
+                'name' => 'Self-hosted',
+                'description' => 'Everything, on your own server.',
+                'price' => 0,
+                'interval' => PlanInterval::MONTHLY,
+                'trial_days' => 0,
+                'stripe_product_id' => null,
+                'stripe_price_id' => null,
+                'paddle_price_id' => null,
+                'paddle_trial_price_id' => null,
+                'polar_product_id' => null,
+                // No mcp-access: a self-hosted stack does not serve the MCP host.
+                'features' => ['basic-support', 'priority-support', 'webhooks', 'audit-logs'],
+                'limits' => ['users' => -1, 'projects' => -1, 'api_calls' => -1, 'requests_per_minute' => -1],
+            ];
+        }
+
         foreach ($plans as $plan) {
             $extension = self::$extensions[$plan['slug']] ?? ['limits' => [], 'features' => []];
             $plan['limits'] = [...$plan['limits'], ...$extension['limits']];
