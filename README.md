@@ -9,7 +9,7 @@
 > An open-source, API-first, multi-tenant SaaS starter kit built with Laravel 12. It ships organizations, roles and permissions, Stripe, Paddle or Polar billing, 2FA, outgoing webhooks, audit logs and GDPR tooling, organized as vertical feature slices.
 
 [![CI](https://github.com/onurkacmaz/laravel-saas-boilerplate/actions/workflows/ci.yml/badge.svg)](https://github.com/onurkacmaz/laravel-saas-boilerplate/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
 ## Table of Contents
 - [Overview](#overview)
@@ -638,4 +638,4 @@ Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [GNU AGPL-3.0](LICENSE). The parts that come from laravel-saas-boilerplate are also available under the MIT License; see [NOTICE](NOTICE).

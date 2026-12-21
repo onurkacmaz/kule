@@ -13,7 +13,7 @@
         "starter-kit"
     ],
     "homepage": "https://github.com/onurkacmaz/laravel-saas-boilerplate",
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "support": {
         "issues": "https://github.com/onurkacmaz/laravel-saas-boilerplate/issues",
         "source": "https://github.com/onurkacmaz/laravel-saas-boilerplate"
