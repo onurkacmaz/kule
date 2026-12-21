@@ -75,3 +75,13 @@ it('gives a self-hosted organization unlimited resources and the paid features',
         ->and($limits->hasFeature('webhooks'))->toBeTrue()
         ->and($limits->hasFeature('audit-logs'))->toBeTrue();
 });
+
+it('leaves out what a self-hosted stack does not serve: MCP and custom status page domains', function (): void {
+    config(['billing.self_hosted' => true]);
+    $this->seed(DatabaseSeeder::class);
+
+    $limits = new MonitoringLimits(registerSelfHostedFounder());
+
+    expect($limits->hasFeature('mcp-access'))->toBeFalse()
+        ->and($limits->hasFeature('status-page-custom-domain'))->toBeFalse();
+});

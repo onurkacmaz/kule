@@ -14,6 +14,7 @@ x-api: &api
     APP_ENV: production
     APP_DEBUG: "false"
     APP_URL: https://${KULE_DOMAIN:?set KULE_DOMAIN in .env}
+    APP_KEY: ${APP_KEY:?set APP_KEY in .env (see .env.example)}
     FRONTEND_URL: https://${KULE_DOMAIN}
     KULE_SELF_HOSTED: "true"
     BILLING_PAID_PLANS_ENABLED: "false"
@@ -109,7 +110,7 @@ services:
       - "443:443/udp"
     environment:
       KULE_DOMAIN: ${KULE_DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

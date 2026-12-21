@@ -98,5 +98,8 @@ jobs:
         run: |
           refs=()
           for digest in *; do refs+=("$IMAGE@sha256:$digest"); done
-          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:stable" "${refs[@]}"
+          tags=(-t "$IMAGE:$VERSION")
+          # A pre-release (v1.2.0-rc.1) gets its own tag only; stable moves on final releases.
+          if [[ "$VERSION" != *-* ]]; then tags+=(-t "$IMAGE:stable"); fi
+          docker buildx imagetools create "${tags[@]}" "${refs[@]}"
           docker buildx imagetools inspect "$IMAGE:$VERSION"

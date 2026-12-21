@@ -127,7 +127,8 @@ return [
         ],
         'self-hosted' => [
             'limits' => ['monitors' => -1, 'browser_monitors' => -1, 'status_pages' => -1, 'min_interval_seconds' => 30, 'check_retention_days' => 365, 'notification_channels' => -1],
-            'features' => ['heartbeat-monitors', 'browser-checks', 'multi-step-checks', 'status-page-branding', 'status-page-custom-domain', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private', 'ai-incident-summary'],
+            // No custom domains: the self-hosted stack serves status pages on its own domain only.
+            'features' => ['heartbeat-monitors', 'browser-checks', 'multi-step-checks', 'status-page-branding', 'advanced-alert-channels', 'status-page-subscribers', 'status-page-private', 'ai-incident-summary'],
         ],
     ],
 

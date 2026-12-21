@@ -160,4 +160,17 @@ return [
         'email_code_ttl' => (int) env('AUTH_EMAIL_CODE_TTL', 10),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Registration
+    |--------------------------------------------------------------------------
+    |
+    | "open": anyone can create an account. "invite-only": only the first
+    | account of the instance, and people with an open invitation, can sign up
+    | (for a self-hosted instance that should not take strangers).
+    |
+    */
+
+    'registration' => env('KULE_REGISTRATION', 'open'),
+
 ];

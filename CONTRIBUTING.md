@@ -66,6 +66,12 @@ Guidelines:
   and the production defaults from `OrganizationSetting::factory()`; use its
   `randomized()` state only when a test is about arbitrary settings.
 
+## Releases
+
+Releases tag both repositories with the same version (`v1.2.3`) at the same time, so
+`KULE_VERSION` names a matching API and web image. A tag builds the self-hosting images; a
+pre-release tag (`v1.2.3-rc.1`) never moves `stable`.
+
 ## Pull request checklist
 
 1. Add or update tests for your change (`composer test` must pass).

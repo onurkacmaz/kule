@@ -106,7 +106,8 @@ class PlanSeeder extends Seeder
                 'paddle_price_id' => null,
                 'paddle_trial_price_id' => null,
                 'polar_product_id' => null,
-                'features' => ['basic-support', 'priority-support', 'webhooks', 'audit-logs', 'mcp-access'],
+                // No mcp-access: a self-hosted stack does not serve the MCP host.
+                'features' => ['basic-support', 'priority-support', 'webhooks', 'audit-logs'],
                 'limits' => ['users' => -1, 'projects' => -1, 'api_calls' => -1, 'requests_per_minute' => -1],
             ];
         }

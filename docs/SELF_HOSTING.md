@@ -37,17 +37,22 @@ docker compose ps
 The `init` service runs the database migrations and seeds roles, permissions and plans, then
 exits with code 0. It runs on every `up`; that is safe.
 
-Open `https://<KULE_DOMAIN>` and create an account. Every organization on a self-hosted instance
-is on the **Self-hosted** plan: no limit on monitors, members, status pages or notification
-channels, checks as often as every 30 seconds, and a year of check history.
+Open `https://<KULE_DOMAIN>` and create the first account. Every organization on a self-hosted
+instance is on the **Self-hosted** plan: no limit on monitors, members, status pages or
+notification channels, checks as often as every 30 seconds, and a year of check history.
+
+With the default `KULE_REGISTRATION=invite-only`, nobody else can sign up after that first
+account, unless you invite them from the organization settings. Set it to `open` only if anyone
+who can reach the instance may create an account and run checks from your server.
 
 ## Configuration
 
 `.env` holds only what is yours to choose. The rest (database, queue, URLs) is fixed in
 `compose.yaml`.
 
-**Mail.** With `MAIL_MAILER=log` nothing is sent: e-mails, including password reset links, land in
-the app log (`docker compose logs app`). E-mail alerts and invitations need a real mailer: set
+**Mail.** With `MAIL_MAILER=log` nothing is sent: e-mails land in the logs instead. Password
+reset and verification links are in `docker compose logs app`; invitations and alerts are sent
+from the queue, so they are in `docker compose logs queue`. E-mail alerts and invitations need a real mailer: set
 `MAIL_MAILER=smtp` and the `MAIL_*` keys. Signing up does not need e-mail; the address can be
 verified later from the link in the log.
 
@@ -57,6 +62,12 @@ verified later from the link in the log.
 and set `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY` and `WEBPUSH_SUBJECT`.
 
 **User-Agent.** HTTP checks identify as Kule. Set `MONITORING_USER_AGENT` to name your instance.
+
+**Private addresses.** Monitors refuse private and internal addresses (`192.168.x.x`, `10.x.x.x`,
+`localhost`, cloud metadata) so that nobody can use your server to look inside your network. To
+monitor services on your own network, set `SECURITY_ALLOW_PRIVATE_URLS=true`. Do it only if
+everyone with an account on the instance is trusted: they can then also reach the containers of
+this stack and anything else the server can reach. Keep `KULE_REGISTRATION=invite-only` with it.
 
 After changing `.env`, apply it with `docker compose up -d`. A plain restart does not re-read the file.
 
@@ -80,11 +91,13 @@ sudo bash ../install-browser-runner-firewall.sh
 ## Upgrading
 
 Images are published for amd64 and arm64 on every release: `stable` is the newest one, and
-each release also has its own tag (`v1.0.0`, ...). To stay on a release, set `KULE_VERSION` to it
-in `.env`. To upgrade:
+each release also has its own tag (`v1.0.0`, ...). The API and the web app are released together
+under the same tag. To stay on a release, set `KULE_VERSION` to it in `.env`, and check out the
+same tag so `compose.yaml` and the Caddyfile match the images. To upgrade:
 
 ```bash
-git pull                      # picks up changes to compose.yaml and the Caddyfile
+git fetch --tags
+git checkout v1.1.0           # the release you move to
 docker compose pull
 docker compose up -d
 ```
@@ -122,6 +135,7 @@ docker compose exec app php artisan subscriptions:grant-plan <organization id> s
 ## What the hosted service has and this does not
 
 - **Custom domains for status pages.** Status pages are served on your `KULE_DOMAIN`.
+- **The MCP server for AI assistants.** It runs on its own host on kule.watch.
 - **Billing.** There is nothing to buy; plans and billing pages are hidden.
 - **SMS and voice alerts.** They need provider credentials, which are not part of this guide.
 
@@ -131,3 +145,6 @@ docker compose exec app php artisan subscriptions:grant-plan <organization id> s
 - No certificate: check that the DNS record points at this server and that ports 80 and 443 are
   open, then read `docker compose logs caddy`.
 - `docker compose exec app php artisan about` prints the configuration the API sees.
+- The stack uses the Docker network `172.28.0.0/16`. If your server's own network overlaps it,
+  change the subnet and the fixed addresses (`172.28.0.10`, `172.28.0.20`) in `compose.yaml` and
+  the Caddyfile together.

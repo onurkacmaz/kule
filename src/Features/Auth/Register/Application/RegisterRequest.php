@@ -2,7 +2,9 @@
 
 namespace Features\Auth\Register\Application;
 
+use App\Models\Invitation;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
@@ -14,7 +16,19 @@ class RegisterRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        if (config('auth.registration') !== 'invite-only') {
+            return true;
+        }
+
+        $email = $this->input('email');
+
+        return ! User::query()->exists()
+            || (is_string($email) && Invitation::query()->open()->where('email', $email)->exists());
+    }
+
+    protected function failedAuthorization(): never
+    {
+        throw new AuthorizationException(__('Sign-up on this instance is by invitation only.'));
     }
 
     /**

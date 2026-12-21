@@ -227,6 +227,7 @@ Decisions:
 
 ### Task 9: Release and go public (Onur)
 
+- [ ] Before merging `kule`: confirm production `FRONTEND_URL` is exactly `https://kule.watch`, or set `SITE_URL=https://kule.watch` in `/opt/kule/.env`. `site.host` comes from it; any other host changes existing iCal UIDs and feed ids.
 - [ ] Open PRs per repo. Merge to `main` one repo at a time with Onur's approval, waiting for each prod deploy to finish. Confirm kule.watch is unchanged: a new sign-up still lands on `Free`.
 - [ ] Tag `v1.0.0` in `kule` and `kule-fe`, and check that the versioned images appear in GHCR.
 - [ ] GitHub → Packages: set `kule-api`, `kule-web` and `kule-browser-runner` to public.

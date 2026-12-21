@@ -290,7 +290,7 @@ class NetworkProbe
                 return CheckResult::down($code === null ? 'The SMTP banner could not be read.' : "SMTP banner rejected: {$response}", null, $elapsed());
             }
 
-            if (! $this->smtpWrite($socket, 'EHLO '.config('site.host')."\r\n")) {
+            if (! $this->smtpWrite($socket, 'EHLO '.$this->ehloName()."\r\n")) {
                 return CheckResult::down('The SMTP EHLO command could not be sent.', null, $elapsed());
             }
 
@@ -316,7 +316,7 @@ class NetworkProbe
                 }
 
                 // SMTP requires a new EHLO after the TLS handshake.
-                if (! $this->smtpWrite($socket, 'EHLO '.config('site.host')."\r\n")) {
+                if (! $this->smtpWrite($socket, 'EHLO '.$this->ehloName()."\r\n")) {
                     return CheckResult::down('The SMTP EHLO command after STARTTLS could not be sent.', null, $elapsed());
                 }
 
@@ -504,5 +504,20 @@ class NetworkProbe
         }
 
         return $ips[0];
+    }
+
+    /**
+     * This instance's name in the SMTP greeting: its host, or an address
+     * literal (RFC 5321 4.1.3) when it runs on a bare IP address.
+     */
+    private function ehloName(): string
+    {
+        $host = (string) config('site.host');
+
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            return "[IPv6:{$host}]";
+        }
+
+        return filter_var($host, FILTER_VALIDATE_IP) ? "[{$host}]" : $host;
     }
 }

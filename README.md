@@ -18,8 +18,8 @@ this repository is the whole thing, under the AGPL.
 - **On-call:** rotations, overrides and a calendar feed per schedule.
 - **Status pages:** public or password-protected, grouped components, maintenance windows, e-mail
   subscribers, an Atom feed and status badges.
-- **Teams:** organizations, roles and permissions, two-factor auth and passkeys, audit log, an API
-  and an MCP server for AI assistants.
+- **Teams:** organizations, roles and permissions, two-factor auth and passkeys, audit log and an
+  API. On kule.watch, an MCP server lets AI assistants work with your monitors.
 
 ## Run it yourself
 
