@@ -1,5 +1,9 @@
 # Kule
 
+[![GitHub stars](https://img.shields.io/github/stars/onurkacmaz/kule?style=flat)](https://github.com/onurkacmaz/kule/stargazers)
+[![License: AGPL-3.0](https://img.shields.io/github/license/onurkacmaz/kule)](LICENSE)
+[![Kule](https://kule.watch/api/status-badges/kule)](https://kule.watch/status/kule)
+
 Uptime monitoring, incidents, on-call and status pages, in one app you can run on your own server.
 
 Kule checks your sites and services, opens an incident when one goes down, tells the right person,
