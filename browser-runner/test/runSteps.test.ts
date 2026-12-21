@@ -52,7 +52,8 @@ const PAGES: Record<string, (port: number) => string> = {
   </script></body></html>`,
 };
 
-// A Map, not the object itself: a path such as /constructor must not reach Object.prototype.
+// A Map, not the object itself, and a function check before the call: a path such as
+// /constructor must never reach Object.prototype or call something that is not a page.
 const PAGE_BY_PATH = new Map(Object.entries(PAGES));
 
 let server: http.Server;
@@ -65,7 +66,7 @@ beforeAll(async () => {
     hits++;
     const page = PAGE_BY_PATH.get(request.url?.split("?")[0] ?? "");
 
-    if (page) {
+    if (typeof page === "function") {
       response.writeHead(200, { "Content-Type": "text/html" });
       response.end(page(port));
       return;
