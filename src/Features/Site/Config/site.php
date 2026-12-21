@@ -1,5 +1,7 @@
 <?php
 
+$url = rtrim((string) (env('SITE_URL') ?: env('FRONTEND_URL') ?: env('FE_URL') ?: 'https://kule.watch'), '/');
+
 return [
 
     /*
@@ -13,7 +15,11 @@ return [
     |
     */
 
-    'url' => rtrim((string) (env('SITE_URL') ?: env('FRONTEND_URL') ?: env('FE_URL') ?: 'https://kule.watch'), '/'),
+    'url' => $url,
+
+    // The bare host of the main site (no scheme or port): this instance's
+    // name in SMTP greetings, calendar event ids and feed entry ids.
+    'host' => parse_url($url, PHP_URL_HOST) ?: 'kule.watch',
 
     'contact_email' => env('SITE_CONTACT_EMAIL') ?: 'contact@kule.watch',
 

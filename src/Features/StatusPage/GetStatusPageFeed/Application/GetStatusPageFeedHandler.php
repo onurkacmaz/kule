@@ -125,6 +125,6 @@ class GetStatusPageFeedHandler
 
     private function id(string $type, string $id): string
     {
-        return "tag:kule.watch,2026:{$type}:{$id}";
+        return 'tag:'.config('site.host').",2026:{$type}:{$id}";
     }
 }

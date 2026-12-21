@@ -290,7 +290,7 @@ class NetworkProbe
                 return CheckResult::down($code === null ? 'The SMTP banner could not be read.' : "SMTP banner rejected: {$response}", null, $elapsed());
             }
 
-            if (! $this->smtpWrite($socket, "EHLO kule.watch\r\n")) {
+            if (! $this->smtpWrite($socket, 'EHLO '.config('site.host')."\r\n")) {
                 return CheckResult::down('The SMTP EHLO command could not be sent.', null, $elapsed());
             }
 
@@ -316,7 +316,7 @@ class NetworkProbe
                 }
 
                 // SMTP requires a new EHLO after the TLS handshake.
-                if (! $this->smtpWrite($socket, "EHLO kule.watch\r\n")) {
+                if (! $this->smtpWrite($socket, 'EHLO '.config('site.host')."\r\n")) {
                     return CheckResult::down('The SMTP EHLO command after STARTTLS could not be sent.', null, $elapsed());
                 }
 
