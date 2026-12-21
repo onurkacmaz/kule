@@ -9,11 +9,18 @@ documentation improvements and pull requests are all welcome.
 - Report security issues privately, see [SECURITY.md](SECURITY.md).
 - Open an issue to discuss larger changes before investing a lot of time.
 
+Kule is two repositories: this one (the API, workers and browser runner) and
+[kule-fe](https://github.com/onurkacmaz/kule-fe) (the web app). Issues for both are
+tracked here.
+
+By contributing you agree that your contribution is released under the
+[GNU AGPL-3.0](LICENSE), like the rest of the project.
+
 ## Local setup
 
 ```bash
-git clone https://github.com/onurkacmaz/laravel-saas-boilerplate.git
-cd laravel-saas-boilerplate
+git clone https://github.com/onurkacmaz/kule.git
+cd kule
 composer install
 cp .env.example .env
 php artisan key:generate
@@ -63,5 +70,5 @@ Guidelines:
 
 1. Add or update tests for your change (`composer test` must pass).
 2. Format the code: `composer format` (CI runs `pint --test`).
-3. Update the README / CHANGELOG when behavior or configuration changes.
+3. Update the docs (README, docs/UPTIME.md, docs/SELF_HOSTING.md) and the CHANGELOG when behavior or configuration changes.
 4. Write a clear description: the problem, the solution and how you tested it.

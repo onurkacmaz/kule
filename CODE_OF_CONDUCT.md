@@ -8,6 +8,6 @@ attacks are not tolerated in issues, pull requests, discussions or any other
 project space.
 
 Instances of unacceptable behavior may be reported to the maintainers through a
-[private security advisory](https://github.com/onurkacmaz/laravel-saas-boilerplate/security/advisories/new)
+[private security advisory](https://github.com/onurkacmaz/kule/security/advisories/new)
 or by contacting them directly on GitHub. All reports will be reviewed and
 handled confidentially.
